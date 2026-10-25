@@ -1,0 +1,86 @@
+# ============================================================================
+# Python Core & Bytecode
+# ============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# ============================================================================
+# Virtual Environments (Never commit these dependencies)
+# ============================================================================
+.venv/
+venv/
+ENV/
+env/
+/bin/
+/lib/
+/include/
+/share/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ============================================================================
+# Environment Variables & Secrets (Crucial for Security!)
+# ============================================================================
+.env
+.env.*
+.secrets
+*.pem
+*.key
+
+# ============================================================================
+# Testing, Coverage, and Linting
+# ============================================================================
+.target/
+.pytest_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+htmlcov/
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.ruff_cache/
+
+# ============================================================================
+# Popular Jupyter Notebooks Checkpoints
+# ============================================================================
+.ipynb_checkpoints
+*/.ipynb_checkpoints/*
+
+# ============================================================================
+# Common IDEs (VS Code, PyCharm) & OS Metadata
+# ============================================================================
+# Editors
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Operating System Files
+.DS_Store
+Thumbs.db
