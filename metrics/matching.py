@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from inference.llm_inference import BugReport
+    from inference.utils import BugReport
 
 
 def compute_line_distance(

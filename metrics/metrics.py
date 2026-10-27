@@ -13,7 +13,7 @@ from metrics.matching import (
 )
 
 if TYPE_CHECKING:
-    from inference.llm_inference import BugReport
+    from inference.utils import BugReport
 
 
 MatchingStrategy = Literal[

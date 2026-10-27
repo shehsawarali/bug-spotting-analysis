@@ -2,13 +2,13 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
-from typing import Any, TypedDict
+from typing import Any
 
 if __package__:
-    from .llm_inference import BugReport, validate_llm_response
+    from .utils import BugReport, validate_llm_response
     from .prompt_builder import build_system_prompt, build_user_prompt
 else:
-    from llm_inference import BugReport, validate_llm_response
+    from inference.utils import BugReport, validate_llm_response
     from prompt_builder import build_system_prompt, build_user_prompt
 
 
@@ -25,9 +25,15 @@ class InferenceProvider(ABC):
     def generate_response(self, case: Mapping[str, Any]) -> list[BugReport]:
         """Generate and validate a bug report for a pull-request test case."""
         system_prompt = build_system_prompt()
-        user_prompt = build_user_prompt(case)
+        user_prompt = self._augment_user_prompt(case, build_user_prompt(case))
         raw_response = self._request_completion(system_prompt, user_prompt)
         return validate_llm_response(raw_response)
+
+    def _augment_user_prompt(
+        self, _case: Mapping[str, Any], user_prompt: str
+    ) -> str:
+        """Allow providers to add case-specific context to the user prompt."""
+        return user_prompt
 
     @abstractmethod
     def _request_completion(self, system_prompt: str, user_prompt: str) -> str:

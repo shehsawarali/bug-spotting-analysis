@@ -8,12 +8,10 @@ from typing import TYPE_CHECKING, TypedDict
 if TYPE_CHECKING:
     from .inference_provider import InferenceProvider
 
-
 class BugReport(TypedDict):
     file_path: str
     lines: list[int]
     explanation: str
-
 
 def validate_llm_response(response: str) -> list[BugReport]:
     """Parse and validate the JSON bug report specified by the system prompt."""

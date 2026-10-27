@@ -29,7 +29,13 @@ def build_system_prompt() -> str:
 
 def build_user_prompt(case: Mapping[str, Any]) -> str:
     pull_request_json = json.dumps(
-        case["pull_request"], indent=2, ensure_ascii=False
+        {
+            key: case[key]
+            for key in ("title", "description", "diff")
+            if key in case
+        },
+        indent=2,
+        ensure_ascii=False,
     )
     return (
         "Review this pull request and report any actionable bugs.\n\n"
