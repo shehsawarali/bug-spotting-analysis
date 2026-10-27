@@ -18,7 +18,19 @@ and `diff`.
 
 `bug_injection.BugInjector` is the base class for adding synthetic bugs to a
 test case. Implementations override `_inject_bug(test_case, repository_path)` to
-modify the supplied isolated worktree and return a ground-truth bug report. The
-base class checks out the case's `base_commit_sha`, captures the resulting patch,
-appends it to the case's `diff`, and returns the case with its `ground_truth`
-report. The original cloned repository remains unchanged.
+modify the supplied isolated worktree and return a ground-truth bug report.
+`inject_bug(test_case)` is a context manager: it creates a worktree at the PR's
+`head_commit_sha`, yields a case whose diff covers the base-to-injected state
+and whose `workspace_path` remains available for provider retrieval, then
+removes the worktree on context exit. Run inference and scoring inside the
+context. The original cloned repository remains unchanged.
+
+Run `python -m unittest discover -s tests -p test_bug_injector_lifecycle.py`
+to verify injected diff creation, provider retrieval while the worktree exists,
+and cleanup after normal completion or inference failure.
+
+The live NumPy/GitHub integration test exercises `generate_test_cases()` and
+bug injection against recent NumPy pull requests. It is opt-in because it
+accesses GitHub and clones a repository into a temporary directory:
+`$env:RUN_NUMPY_GITHUB_INTEGRATION = "1"; python -m unittest discover -s tests -p test_numpy_bug_injection_integration.py -v`
+(PowerShell).
