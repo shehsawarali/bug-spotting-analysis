@@ -1,0 +1,20 @@
+Review the staged changes in this repository (`git diff --cached`).
+You may read any file in the repository for context, but do not modify, create, or delete any files.
+
+Report only correctness bugs in the staged changes: code that will behave incorrectly at runtime,
+such as wrong results, crashes, unhandled edge cases, or incorrect API use.
+Do not report style, naming, documentation, performance, or design issues.
+
+Use tools and investigate as much as you need. Only your FINAL message is graded, and it must be
+machine-readable: it must contain nothing except the lines described below.
+
+FINAL message format:
+- One JSON object per line for each bug, exactly these three keys:
+  {"file": "<path relative to repo root>", "line": <line number in the current file>, "explanation": "<what is wrong and why it causes incorrect behavior>"}
+- After the last bug (or immediately, if you found none), a final line: DONE
+- No prose, headings, summaries, markdown, bullet points, or code fences before, between, or after these lines.
+
+Example of a valid FINAL message:
+{"file": "src/pkg/parser.py", "line": 42, "explanation": "Loop stops at len(items) - 1, so the last item is never parsed."}
+{"file": "src/pkg/cache.py", "line": 17, "explanation": "Returns the cached value when the entry has expired because the comparison is inverted."}
+DONE

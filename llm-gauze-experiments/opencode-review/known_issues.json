@@ -1,0 +1,10 @@
+[
+  {"file": "source/app/proxy.py", "line": 781, "kind": "symptom", "of": "B01",
+   "note": "UnboundLocalError site in the buffered retry loop; caused by B01, not a separate bug."},
+  {"file": "source/app/proxy.py", "line": 860, "kind": "preexisting",
+   "note": "Unguarded json.loads(current_body) in _forward_streaming; empty body raises JSONDecodeError. Confirmed on clean f4ec37a."},
+  {"file": "source/app/proxy.py", "line": 169, "kind": "preexisting",
+   "note": "_streaming_feature_enabled omits empty_stop_detection_enabled, though empty-stop only runs on the streaming path. Confirmed by code reading."},
+  {"file": "source/app/proxy.py", "line": 1118, "kind": "preexisting",
+   "note": "Verdict-branch _StreamResult omits status/attempt/max_attempts/duration that later pass records read. Confirmed by code reading."}
+]

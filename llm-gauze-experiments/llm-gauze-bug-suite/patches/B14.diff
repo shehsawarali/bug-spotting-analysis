@@ -1,0 +1,10 @@
+diff --git a/source/app/remediation/deadlines.py b/source/app/remediation/deadlines.py
+index 319c4b9..5da79e7 100644
+--- a/source/app/remediation/deadlines.py
++++ b/source/app/remediation/deadlines.py
+@@ -59,4 +59,4 @@ async def wait_for_total(coro: Awaitable[_T], timeout: float) -> _T:
+     try:
+         return await asyncio.wait_for(coro, timeout=timeout)
+     except asyncio.TimeoutError as exc:
+-        raise TotalDeadlineError(f"total exchange deadline {timeout:g}s exceeded") from exc
++        raise HeaderTimeoutError(f"total exchange deadline {timeout:g}s exceeded") from exc

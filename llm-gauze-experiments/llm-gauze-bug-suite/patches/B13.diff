@@ -1,0 +1,13 @@
+diff --git a/source/app/analysis/classify.py b/source/app/analysis/classify.py
+index b324d47..d59d2d0 100644
+--- a/source/app/analysis/classify.py
++++ b/source/app/analysis/classify.py
+@@ -150,7 +150,7 @@ def payload_objects(value: Any) -> Iterator[dict]:
+     try:
+         decoded = json.loads(value)
+     except (json.JSONDecodeError, ValueError):
+-        decoded = None
++        return
+     if decoded is not None:
+         if isinstance(decoded, dict):
+             yield decoded

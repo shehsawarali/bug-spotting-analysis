@@ -1,0 +1,318 @@
+#!/usr/bin/env bash
+# One entry point for the llm-gauze review experiments. Settings: experiment.conf
+#
+#   ./exp.sh setup      clone llm-gauze at the pinned commit, log in to OpenCode
+#   ./exp.sh settings   show the settings this experiment will use
+#   ./exp.sh check      preflight: clone, login, reviewer isolation, paths
+#   ./exp.sh build      build the review workspaces for the design settings
+#   ./exp.sh test       one review each of the smallest and largest workspace
+#   ./exp.sh run        all reviews, in the background (resumable)
+#   ./exp.sh status     progress of the background batch
+#   ./exp.sh stop       stop the background batch
+#   ./exp.sh score [results-dir ...]   score results (default: this experiment)
+#
+# Override any setting for one command, e.g.  REPEATS=3 ./exp.sh run
+set -euo pipefail
+
+EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+COMMIT="f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb"
+UPSTREAM="https://github.com/ggeorgovassilis/llm-gauze"
+CLEAN="$EXP/llm-gauze-clean"
+SUITE="$EXP/llm-gauze-bug-suite/bug_suite.json"
+CONFIG="$EXP/env-setup/opencode.json"
+DATA="$EXP/env-setup/opencode-data"
+SCRIPTS="$EXP/opencode-review"
+PROMPT="$SCRIPTS/review_prompt.txt"
+CONF="$EXP/experiment.conf"
+
+# --- settings: experiment.conf, with environment variables taking precedence ---
+KEYS="RUN_NAME BUG_SET N_MIN N_MAX N_STEP CLEAN_NS SEED REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT"
+for k in $KEYS; do eval "if [ -n \"\${$k+x}\" ]; then __env_$k=\"\${$k}\"; fi"; done
+# shellcheck disable=SC1090
+[ -f "$CONF" ] && . "$CONF"
+for k in $KEYS; do eval "if [ -n \"\${__env_$k+x}\" ]; then $k=\"\${__env_$k}\"; fi"; done
+RUN_NAME="${RUN_NAME:-${USER:-me}}"
+BUG_SET="${BUG_SET:-all}"; N_MIN="${N_MIN:-14}"; N_MAX="${N_MAX:-34}"; N_STEP="${N_STEP:-1}"
+CLEAN_NS="${CLEAN_NS-14 24 34}"; SEED="${SEED:-621}"
+REPEATS="${REPEATS:-5}"; TIMEOUT="${TIMEOUT:-10800}"; RETRIES="${RETRIES:-2}"; PAUSE="${PAUSE:-5}"
+
+case "$RUN_NAME" in *[!A-Za-z0-9._-]*|"") echo "error: RUN_NAME may only use letters, digits, . _ -" >&2; exit 1 ;; esac
+
+REPO_TOP="$(git -C "$EXP" rev-parse --show-toplevel 2>/dev/null || echo "$EXP")"
+if [ -z "${WORKSPACES_ROOT:-}" ]; then
+  WORKSPACES_ROOT="$(dirname "$REPO_TOP")/llm-gauze-workspaces"
+fi
+WORKSPACES_ROOT="$(cd "$EXP" && python3 -c 'import os,sys; print(os.path.abspath(os.path.expanduser(sys.argv[1])))' "$WORKSPACES_ROOT")"
+WORKSPACES="$WORKSPACES_ROOT/$RUN_NAME"
+STATE="$EXP/state/$RUN_NAME"
+INDEX="$STATE/index.json"
+DESIGN_FILE="$STATE/design.txt"
+PIDFILE="$STATE/run.pid"
+RESULTS="$EXP/results/$RUN_NAME"
+SETTINGS_FILE="$RESULTS/settings.txt"
+
+say()  { printf '%s\n' "$*"; }
+ok()   { printf '  ok    %s\n' "$*"; }
+bad()  { printf '  FAIL  %s\n' "$*"; FAILED=1; }
+die()  { printf 'error: %s\n' "$*" >&2; exit 1; }
+sha()  { python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest()[:16])' "$1"; }
+
+# What the workspaces depend on. Changing any of it needs a new RUN_NAME (or build --force).
+design() {
+  printf 'BUG_SET=%s\nN_MIN=%s\nN_MAX=%s\nN_STEP=%s\nCLEAN_NS=%s\nSEED=%s\nCOMMIT=%s\nBUG_SUITE=%s\n' \
+    "$BUG_SET" "$N_MIN" "$N_MAX" "$N_STEP" "$CLEAN_NS" "$SEED" "$COMMIT" "$(sha "$SUITE")"
+}
+# What the results depend on: the design plus the reviewer config and prompt.
+settings() {
+  design
+  printf 'OPENCODE_JSON=%s\nREVIEW_PROMPT=%s\n' "$(sha "$CONFIG")" "$(sha "$PROMPT")"
+}
+
+logged_in() {
+  python3 - "$DATA/opencode/auth.json" <<'PY'
+import json, sys
+try:
+    sys.exit(0 if "opencode" in json.load(open(sys.argv[1])) else 1)
+except Exception:
+    sys.exit(1)
+PY
+}
+
+runner_args() {
+  printf '%s\n' --workspaces "$WORKSPACES" --index "$INDEX" --results "$RESULTS" \
+    --config "$CONFIG" --data-dir "$DATA" --prompt "$PROMPT" \
+    --timeout "$TIMEOUT" --retries "$RETRIES" --pause "$PAUSE"
+}
+
+cmd_settings() {
+  say "Experiment: $RUN_NAME   (settings from experiment.conf; environment variables override)"
+  say ""
+  say "  Design (fixed once workspaces are built)"
+  say "    BUG_SET     $BUG_SET"
+  say "    N           $N_MIN to $N_MAX, step $N_STEP  (files in the pull request)"
+  say "    CLEAN_NS    ${CLEAN_NS:-none}"
+  say "    SEED        $SEED"
+  say "  Running"
+  say "    REPEATS     $REPEATS"
+  say "    TIMEOUT     $TIMEOUT s"
+  say "    RETRIES     $RETRIES"
+  say "    PAUSE       $PAUSE s"
+  say "  Reviewer (env-setup/opencode.json)"
+  python3 - "$CONFIG" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1])); a = c.get("agent", {}).get("reviewer", {})
+print(f"    model       {a.get('model') or c.get('model')}")
+print(f"    temperature {a.get('temperature', 'model default')}")
+PY
+  say "  Folders"
+  say "    workspaces  $WORKSPACES"
+  say "    results     $RESULTS"
+}
+
+cmd_setup() {
+  command -v python3 >/dev/null || die "python3 is required"
+  command -v git >/dev/null || die "git is required"
+  command -v opencode >/dev/null || die "OpenCode CLI not found. Install it with: curl -fsSL https://opencode.ai/install | bash"
+  if [ ! -d "$CLEAN/.git" ]; then
+    say "Cloning llm-gauze into llm-gauze-clean/ ..."
+    git clone -q "$UPSTREAM" "$CLEAN"
+  fi
+  git -C "$CLEAN" checkout -q "$COMMIT"
+  say "llm-gauze-clean is at $COMMIT"
+  mkdir -p "$DATA"
+  if logged_in; then
+    say "OpenCode credentials found in env-setup/opencode-data."
+  else
+    say ""
+    say "OpenCode needs your credentials. You need an OpenCode Zen API key:"
+    say "  sign in at https://opencode.ai, open the console, and create an API key"
+    say "  (Zen may ask for billing details even for free models)."
+    say "Choose 'OpenCode' (Zen) when asked for a provider, then paste the key."
+    say ""
+    if [ -t 0 ]; then
+      XDG_DATA_HOME="$DATA" opencode auth login
+    else
+      say "Run this yourself:  XDG_DATA_HOME=\"$DATA\" opencode auth login"
+      exit 1
+    fi
+  fi
+  say ""
+  say "Setup done. Next: check experiment.conf, then ./exp.sh check"
+}
+
+cmd_check() {
+  FAILED=0
+  say "Preflight for $RUN_NAME"
+  if command -v opencode >/dev/null; then
+    ver="$(opencode --version 2>/dev/null | tail -1)"
+    ok "opencode $ver"
+    case "$ver" in 1.*) ;; *) say "  note  tested with OpenCode 1.x; on $ver check ./exp.sh test results carefully" ;; esac
+  else
+    bad "OpenCode CLI not installed (curl -fsSL https://opencode.ai/install | bash)"
+  fi
+  if [ -d "$CLEAN/.git" ]; then
+    head="$(git -C "$CLEAN" rev-parse HEAD)"
+    [ "$head" = "$COMMIT" ] && ok "llm-gauze-clean at pinned commit" \
+      || bad "llm-gauze-clean is at $head, not $COMMIT (run ./exp.sh setup)"
+    [ -z "$(git -C "$CLEAN" status --porcelain --untracked-files=no)" ] && ok "llm-gauze-clean unmodified" \
+      || bad "llm-gauze-clean has local changes (git -C llm-gauze-clean checkout -- .)"
+  else
+    bad "llm-gauze-clean missing (run ./exp.sh setup)"
+  fi
+  [ -f "$SUITE" ] && ok "bug suite present" || bad "missing $SUITE"
+  logged_in && ok "OpenCode credentials in env-setup/opencode-data" \
+    || bad "not logged in (run ./exp.sh setup)"
+  problems="$(cd "$SCRIPTS" && python3 -c '
+import sys; from pathlib import Path; import run_reviews as rr
+print("\n".join(rr.isolation_problems([Path(sys.argv[1])], "reviewer")))' "$CONFIG")"
+  grep -q '"reviewer"' "$CONFIG" || problems="no reviewer agent in env-setup/opencode.json"
+  [ -z "$problems" ] && ok "reviewer is read-only and confined to its workspace" \
+    || bad "reviewer isolation: $problems"
+  probe="$WORKSPACES_ROOT"; while [ ! -e "$probe" ]; do probe="$(dirname "$probe")"; done
+  if top="$(git -C "$probe" rev-parse --show-toplevel 2>/dev/null)"; then
+    bad "workspaces folder $WORKSPACES_ROOT is inside the git repo $top; set WORKSPACES_ROOT outside every repo"
+  else
+    ok "workspaces folder $WORKSPACES_ROOT is outside every git repo"
+  fi
+  [ "$FAILED" = 0 ] && say "All checks passed." || { say "Fix the FAIL lines above first."; exit 1; }
+}
+
+cmd_build() {
+  ( cmd_check ) >/dev/null || die "preflight failed; run ./exp.sh check"
+  force=0; [ "${1:-}" = "--force" ] && force=1
+  mkdir -p "$STATE"
+  if [ -f "$DESIGN_FILE" ] && [ "$(design)" != "$(cat "$DESIGN_FILE")" ]; then
+    if [ "$force" = 0 ]; then
+      say "The design settings differ from the ones $RUN_NAME was built with:"
+      diff <(cat "$DESIGN_FILE") <(design) | sed -n 's/^</  was/p;s/^>/  now/p'
+      die "use a new RUN_NAME in experiment.conf, or ./exp.sh build --force to rebuild $RUN_NAME from scratch"
+    fi
+    [ -d "$RESULTS" ] && [ -n "$(ls -A "$RESULTS" 2>/dev/null)" ] && \
+      die "$RUN_NAME already has results; rebuilding would make them incomparable. Use a new RUN_NAME."
+    say "Rebuilding $RUN_NAME from scratch with the new design."
+    rm -rf "${WORKSPACES:?}" "$INDEX"
+  fi
+  case "$BUG_SET" in all|pilot|spare) sel=(--set "$BUG_SET") ;; *) sel=(--ids $BUG_SET) ;; esac
+  extra=(); [ "$force" = 1 ] && extra=(--force)
+  common=(--repo "$CLEAN" --suite "$SUITE" --out "$WORKSPACES" --index "$INDEX" --seed "$SEED" --tag gauze "${sel[@]}")
+  ns=(); for n in $(seq "$N_MIN" "$N_STEP" "$N_MAX"); do ns+=("$n"); done
+  python3 "$SCRIPTS/build_workspaces.py" "${common[@]}" --ns "${ns[@]}" ${extra[@]+"${extra[@]}"}
+  if [ -n "$CLEAN_NS" ]; then
+    python3 "$SCRIPTS/build_workspaces.py" "${common[@]}" --ns $CLEAN_NS --clean ${extra[@]+"${extra[@]}"}
+  fi
+  design > "$DESIGN_FILE"
+  say "Workspaces for $RUN_NAME are in $WORKSPACES. Next: ./exp.sh test"
+}
+
+# Refuse to add runs made with different settings to an experiment's results.
+check_settings() {
+  [ -f "$INDEX" ] || die "no workspaces for $RUN_NAME yet; run ./exp.sh build"
+  [ "$(design)" = "$(cat "$DESIGN_FILE")" ] || \
+    die "experiment.conf's design settings changed since $RUN_NAME was built; use a new RUN_NAME"
+  mkdir -p "$RESULTS"
+  if [ -f "$SETTINGS_FILE" ]; then
+    if [ "$(settings)" != "$(cat "$SETTINGS_FILE")" ]; then
+      say "These settings differ from the ones $RUN_NAME's existing results were made with:"
+      diff <(cat "$SETTINGS_FILE") <(settings) | sed -n 's/^</  was/p;s/^>/  now/p'
+      die "mixing them would make the results incomparable. Use a new RUN_NAME for the new settings."
+    fi
+  else
+    settings > "$SETTINGS_FILE"
+    cp "$CONF" "$RESULTS/experiment.conf.snapshot" 2>/dev/null || true
+  fi
+}
+
+workspace_names() {  # $1 = all | ends
+  python3 - "$INDEX" "$1" <<'PY'
+import json, sys
+idx = json.load(open(sys.argv[1]))
+if sys.argv[2] == "ends":
+    buggy = sorted((m["N"], name) for name, m in idx.items() if not m["clean"])
+    names = [buggy[0][1], buggy[-1][1]] if len(buggy) > 1 else [b[1] for b in buggy]
+else:
+    names = sorted(idx)
+print("\n".join(names))
+PY
+}
+
+cmd_test() {
+  check_settings
+  args=(); while IFS= read -r a; do args+=("$a"); done < <(runner_args)
+  names=(); while IFS= read -r a; do names+=("$a"); done < <(workspace_names ends)
+  python3 "$SCRIPTS/run_reviews.py" "${args[@]}" --only "${names[@]}" --repeats 1
+  say ""
+  say "Test results:"
+  python3 - "$RESULTS" "${names[@]}" <<'PY'
+import json, sys
+from pathlib import Path
+good = True
+for ws in sys.argv[2:]:
+    f = Path(sys.argv[1]) / ws / "r1.json"
+    if not f.exists():
+        print(f"  FAIL  {ws}: no result"); good = False; continue
+    r = json.loads(f.read_text())
+    checks = [r["status"] == "ok", bool(r["findings"]), bool(r["files_read"]), not r["leak_evidence"]]
+    good &= all(checks)
+    print(f"  {'ok  ' if all(checks) else 'FAIL'}  {ws}: status={r['status']} findings={len(r['findings'])} "
+          f"files_read={len(r['files_read'])} leaks={len(r['leak_evidence'])} "
+          f"blocked={len(r.get('blocked_outside_attempts', []))} took {r['duration_s']:.0f}s")
+print("Looks good. Next: ./exp.sh run" if good else "Something is off: look at the result files before a full run.")
+PY
+}
+
+cmd_run() {
+  check_settings
+  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+    die "a batch for $RUN_NAME is already running (pid $(cat "$PIDFILE")); see ./exp.sh status"
+  fi
+  args=(); while IFS= read -r a; do args+=("$a"); done < <(runner_args)
+  keep_awake=(); command -v caffeinate >/dev/null && keep_awake=(caffeinate -i)
+  nohup ${keep_awake[@]+"${keep_awake[@]}"} python3 "$SCRIPTS/run_reviews.py" "${args[@]}" \
+    --repeats "$REPEATS" > "$RESULTS/batch.log" 2>&1 &
+  echo $! > "$PIDFILE"
+  say "Batch for $RUN_NAME started (pid $!). Log: results/$RUN_NAME/batch.log"
+  say "Check progress with ./exp.sh status. Keep the computer awake and online."
+}
+
+cmd_status() {
+  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+    say "Batch for $RUN_NAME running (pid $(cat "$PIDFILE"))."
+  else
+    say "No batch running for $RUN_NAME."
+  fi
+  if [ -f "$INDEX" ]; then
+    total=$(( $(workspace_names all | wc -l) * REPEATS ))
+    n_ok="$(grep -l '"status": "ok"' "$RESULTS"/*/r*.json 2>/dev/null | wc -l | tr -d ' ')"
+    say "Finished reviews: $n_ok of $total"
+  fi
+  [ -f "$RESULTS/batch.log" ] && { say "--- last lines of batch.log ---"; tail -n 15 "$RESULTS/batch.log"; }
+  return 0
+}
+
+cmd_stop() {
+  if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+    kill "$(cat "$PIDFILE")" && say "Stopped. Run ./exp.sh run to resume."
+  else
+    say "No batch running for $RUN_NAME."
+  fi
+  rm -f "$PIDFILE"
+}
+
+cmd_score() {
+  dirs=("$@"); [ ${#dirs[@]} -eq 0 ] && dirs=("$RESULTS")
+  python3 "$SCRIPTS/score.py" "$SUITE" "$SCRIPTS/known_issues.json" "${dirs[@]}" \
+    --csv "${dirs[0]}/scores.csv"
+}
+
+case "${1:-help}" in
+  setup)    cmd_setup ;;
+  settings) cmd_settings ;;
+  check)    cmd_check ;;
+  build)    shift; cmd_build "$@" ;;
+  test)     cmd_test ;;
+  run)      cmd_run ;;
+  status)   cmd_status ;;
+  stop)     cmd_stop ;;
+  score)    shift; cmd_score "$@" ;;
+  *)        sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

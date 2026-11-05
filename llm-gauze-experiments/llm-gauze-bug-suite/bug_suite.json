@@ -1,0 +1,387 @@
+{
+  "repo": "https://github.com/ggeorgovassilis/llm-gauze",
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "validation": "Each bug applied alone: ruff check + ruff format --check pass, mypy error count unchanged, >=1 test fails; clean repo passes 562/562 (557 upstream + 5 repro).",
+  "bugs": [
+    {
+      "id": "B01",
+      "set": "pilot",
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "line_range": [
+        95,
+        95
+      ],
+      "file_lines": 228,
+      "position_pct": 42,
+      "category": "off-by-one",
+      "scope": "cross-file",
+      "context_files": [
+        "source/app/proxy.py"
+      ],
+      "original": "return diagnosis.retryable and attempt < self.max_attempts",
+      "buggy": "return diagnosis.retryable and attempt <= self.max_attempts",
+      "root_cause": "RetryPolicy.should_retry returns True on the final attempt (attempt == max_attempts). Proxy's retry loop runs for attempt in range(1, max_attempts+1) and relies on should_retry being False on the last attempt to settle the outcome; instead it backs off and the loop ends with final_status/final_headers never assigned, so a request that exhausts its retries crashes (UnboundLocalError) after a pointless extra backoff sleep instead of returning the upstream error.",
+      "failing_tests": [
+        "tests/test_proxy_buffered.py::test_forward_exhausted_retry_returns_502",
+        "tests/test_record_schema.py::test_buffered_upstream_failure_record"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "        return diagnosis.retryable and attempt < self.max_attempts\n",
+        "new": "        return diagnosis.retryable and attempt <= self.max_attempts\n"
+      }
+    },
+    {
+      "id": "B02",
+      "set": "pilot",
+      "file": "source/app/proxy.py",
+      "line": 590,
+      "line_range": [
+        590,
+        590
+      ],
+      "file_lines": 1544,
+      "position_pct": 38,
+      "category": "wrong argument",
+      "scope": "cross-file",
+      "context_files": [
+        "source/app/remediation/base.py",
+        "source/app/remediation/retry.py"
+      ],
+      "original": "delay = policy.backoff.delay(attempt)",
+      "buggy": "delay = policy.backoff.delay(attempt - 1)",
+      "root_cause": "Backoff.delay takes a 1-based attempt number (first retry is attempt 1, which waits `initial`). Passing attempt - 1 shifts the schedule down one step: the first retry waits initial/base (e.g. half the configured initial delay) and every later retry waits one exponent too little.",
+      "failing_tests": [
+        "tests/test_zz_repro.py::test_repro_B02_backoff_receives_one_based_attempt"
+      ],
+      "validated_by": "repro test (tests/test_zz_repro.py)",
+      "edit": {
+        "old": "            delay = policy.backoff.delay(attempt)\n",
+        "new": "            delay = policy.backoff.delay(attempt - 1)\n"
+      }
+    },
+    {
+      "id": "B03",
+      "set": "pilot",
+      "file": "source/app/remediation/verdicts.py",
+      "line": 57,
+      "line_range": [
+        57,
+        57
+      ],
+      "file_lines": 80,
+      "position_pct": 71,
+      "category": "wrong constant (producer/consumer)",
+      "scope": "cross-file",
+      "context_files": [
+        "source/app/analysis/classify.py",
+        "source/app/proxy.py"
+      ],
+      "original": "outcome=\"stalled\",",
+      "buggy": "outcome=\"stall_aborted\",",
+      "root_cause": "The STALLED route's outcome label changes from 'stalled' to 'stall_aborted'. The recorder schema and the analysis toolkit (classify.ABORT_OUTCOMES) and telemetry consumers expect 'stalled', so stall aborts are recorded and counted under an unknown outcome and drop out of requests_total{outcome=\"stalled\"}.",
+      "failing_tests": [
+        "tests/test_record_schema.py::test_streaming_abort_record_has_verdict_outcome",
+        "tests/test_verdicts.py::test_telemetry_mapping"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "        outcome=\"stalled\",\n",
+        "new": "        outcome=\"stall_aborted\",\n"
+      }
+    },
+    {
+      "id": "B04",
+      "set": "spare",
+      "file": "source/app/remediation/stall.py",
+      "line": 108,
+      "line_range": [
+        108,
+        108
+      ],
+      "file_lines": 231,
+      "position_pct": 47,
+      "category": "boolean logic",
+      "scope": "local",
+      "context_files": [],
+      "original": "if not (reasoning or content or tool_calls):",
+      "buggy": "if not (reasoning or content):",
+      "root_cause": "StallDetector.note ignores events that carry only tool-call fragments. A model slowly streaming tool-call arguments is working (the module and _token_chars treat tool calls as content), but the gap timer is never reset, so such streams are falsely aborted as stalled.",
+      "failing_tests": [
+        "tests/test_zz_repro.py::test_repro_B04_tool_call_only_event_resets_gap_timer"
+      ],
+      "validated_by": "repro test (tests/test_zz_repro.py)",
+      "edit": {
+        "old": "        if not (reasoning or content or tool_calls):\n",
+        "new": "        if not (reasoning or content):\n"
+      }
+    },
+    {
+      "id": "B05",
+      "set": "pilot",
+      "file": "source/app/remediation/runaway.py",
+      "line": 66,
+      "line_range": [
+        66,
+        66
+      ],
+      "file_lines": 135,
+      "position_pct": 49,
+      "category": "boolean logic",
+      "scope": "local",
+      "context_files": [],
+      "original": "if content or tool_calls:",
+      "buggy": "if content and tool_calls:",
+      "root_cause": "RunawayReasoningDetector only marks content as seen when a delta carries BOTH visible content and tool calls in the same event. Ordinary content deltas (or tool-call-only deltas) no longer disarm it, so a turn that reasons at length and then answers is still aborted as runaway reasoning once the token budget is crossed.",
+      "failing_tests": [
+        "tests/test_runaway.py::test_detector_disarmed_by_content",
+        "tests/test_runaway.py::test_detector_tool_call_counts_as_content"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "        if content or tool_calls:\n",
+        "new": "        if content and tool_calls:\n"
+      }
+    },
+    {
+      "id": "B06",
+      "set": "pilot",
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "line_range": [
+        90,
+        90
+      ],
+      "file_lines": 110,
+      "position_pct": 82,
+      "category": "off-by-one / boundary (slice)",
+      "scope": "local",
+      "context_files": [],
+      "original": "window = self._buffer[-self.window_bytes :]",
+      "buggy": "window = self._buffer[: self.window_bytes]",
+      "root_cause": "The compression window is taken from the start of the buffer instead of the most recent window_bytes. Once the stream exceeds window_bytes the detector keeps re-measuring the oldest text, so a loop that begins after the first window is never detected (and a repetitive opening is flagged forever).",
+      "failing_tests": [
+        "tests/test_zz_repro.py::test_repro_B06_loop_detected_after_first_window"
+      ],
+      "validated_by": "repro test (tests/test_zz_repro.py)",
+      "edit": {
+        "old": "        window = self._buffer[-self.window_bytes :]\n",
+        "new": "        window = self._buffer[: self.window_bytes]\n"
+      }
+    },
+    {
+      "id": "B07",
+      "set": "pilot",
+      "file": "source/app/telemetry.py",
+      "line": 105,
+      "line_range": [
+        105,
+        105
+      ],
+      "file_lines": 180,
+      "position_pct": 58,
+      "category": "operator swap",
+      "scope": "local",
+      "context_files": [],
+      "original": "if seconds <= upper:",
+      "buggy": "if seconds >= upper:",
+      "root_cause": "Latency histogram buckets are cumulative upper bounds (count of samples <= bound). With >= a sample is counted in every bucket whose bound is at or below it, inverting the histogram: fast requests land only in the smallest bucket(s) and slow requests inflate the low buckets.",
+      "failing_tests": [
+        "tests/test_telemetry.py::test_prometheus_rendering"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "                if seconds <= upper:\n",
+        "new": "                if seconds >= upper:\n"
+      }
+    },
+    {
+      "id": "B08",
+      "set": "pilot",
+      "file": "source/app/remediation/context.py",
+      "line": 64,
+      "line_range": [
+        64,
+        64
+      ],
+      "file_lines": 84,
+      "position_pct": 76,
+      "category": "incorrect API use (missing normalisation)",
+      "scope": "local",
+      "context_files": [],
+      "original": "haystack = text.lower()",
+      "buggy": "haystack = text",
+      "root_cause": "Markers are lower-cased in __init__ but the haystack is no longer lower-cased, so matching is case-sensitive. Upstream messages like 'Context window exceeded' or 'Maximum context length' are missed and the overflow is retried retry_max_attempts times and returned as a generic 502.",
+      "failing_tests": [
+        "tests/test_context_window.py::test_markers_are_case_insensitive"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "        haystack = text.lower()\n",
+        "new": "        haystack = text\n"
+      }
+    },
+    {
+      "id": "B09",
+      "set": "pilot",
+      "file": "source/app/remediation/overflow.py",
+      "line": 74,
+      "line_range": [
+        74,
+        74
+      ],
+      "file_lines": 104,
+      "position_pct": 71,
+      "category": "incorrect API use (aliasing)",
+      "scope": "local",
+      "context_files": [],
+      "original": "new_messages = list(messages)",
+      "buggy": "new_messages = messages",
+      "root_cause": "MessageOverflowGuard.process promises never to mutate the input body, but without the list() copy new_messages aliases the caller's messages list, so rewriting new_messages[index] mutates the original request body (e.g. the recorded request_body and any retry body) in place.",
+      "failing_tests": [
+        "tests/test_zz_repro.py::test_repro_B09_process_does_not_mutate_input"
+      ],
+      "validated_by": "repro test (tests/test_zz_repro.py)",
+      "edit": {
+        "old": "                new_messages = list(messages)\n",
+        "new": "                new_messages = messages\n"
+      }
+    },
+    {
+      "id": "B10",
+      "set": "spare",
+      "file": "source/app/remediation/tool_call.py",
+      "line": 97,
+      "line_range": [
+        97,
+        97
+      ],
+      "file_lines": 200,
+      "position_pct": 48,
+      "category": "wrong order",
+      "scope": "local",
+      "context_files": [],
+      "original": "for opener in reversed(stack):",
+      "buggy": "for opener in stack:",
+      "root_cause": "Open containers are closed outermost-first instead of innermost-first. For nested truncation such as '{\"a\": [1' the repair produces '{\"a\": [1}]', which is invalid JSON, so repairable tool-call arguments are flagged as unfixable instead of repaired.",
+      "failing_tests": [
+        "tests/test_zz_repro.py::test_repro_B10_nested_truncation_is_repaired"
+      ],
+      "validated_by": "repro test (tests/test_zz_repro.py)",
+      "edit": {
+        "old": "    for opener in reversed(stack):\n",
+        "new": "    for opener in stack:\n"
+      }
+    },
+    {
+      "id": "B11",
+      "set": "pilot",
+      "file": "source/app/remediation/think.py",
+      "line": 164,
+      "line_range": [
+        164,
+        164
+      ],
+      "file_lines": 167,
+      "position_pct": 98,
+      "category": "missing check",
+      "scope": "local",
+      "context_files": [],
+      "original": "if content.strip() == \"\" and reasoning.strip() != \"\" and not tool_calls:",
+      "buggy": "if content.strip() == \"\" and reasoning.strip() != \"\":",
+      "root_cause": "The tool-call exemption is dropped from the empty-content guard. A tool-call turn legitimately has empty visible content, but now gets the placeholder text injected as content whenever reasoning is present.",
+      "failing_tests": [
+        "tests/test_proxy_buffered.py::test_streaming_valid_reasoning_tools_and_usage_preserved[True]",
+        "tests/test_think_cleanup.py::test_reconstructed_tool_call_turn_no_placeholder",
+        "tests/test_think_cleanup.py::test_tool_call_turn_is_not_replaced",
+        "tests/test_think_cleanup.py::test_tool_call_turn_still_relocates_leaked_tag"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "        if content.strip() == \"\" and reasoning.strip() != \"\" and not tool_calls:\n",
+        "new": "        if content.strip() == \"\" and reasoning.strip() != \"\":\n"
+      }
+    },
+    {
+      "id": "B12",
+      "set": "pilot",
+      "file": "source/app/analysis/reader.py",
+      "line": 41,
+      "line_range": [
+        41,
+        41
+      ],
+      "file_lines": 134,
+      "position_pct": 31,
+      "category": "wrong variable",
+      "scope": "local",
+      "context_files": [],
+      "original": "match = _TIMESTAMP_RE.search(path.stem)",
+      "buggy": "match = _TIMESTAMP_RE.search(path.name)",
+      "root_cause": "The end-anchored timestamp regex is matched against the full file name (with .jsonl suffix) instead of the stem, so it never matches. Every rotated file gets the fallback sort key and rotated files are ordered by name only, so same-second rotations with counters (-2 vs -10) are read in the wrong order.",
+      "failing_tests": [
+        "tests/test_analysis_reader.py::test_rotated_files_are_sorted_by_timestamp_suffix"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "    match = _TIMESTAMP_RE.search(path.stem)\n",
+        "new": "    match = _TIMESTAMP_RE.search(path.name)\n"
+      }
+    },
+    {
+      "id": "B13",
+      "set": "pilot",
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "line_range": [
+        153,
+        153
+      ],
+      "file_lines": 295,
+      "position_pct": 52,
+      "category": "misplaced return",
+      "scope": "local",
+      "context_files": [],
+      "original": "decoded = None",
+      "buggy": "return",
+      "root_cause": "payload_objects returns as soon as the value fails to parse as a single JSON document, instead of falling through to the SSE line-by-line fallback. Recorded bodies stored as raw SSE text (which never parse as one JSON document) yield no objects, breaking decode_body, response_messages, tool_calls and the narrative digest for streamed records.",
+      "failing_tests": [
+        "tests/test_analysis_digests.py::test_narrative_reads_sse_response_bodies",
+        "tests/test_analysis_filters.py::test_payload_objects_accepts_objects_lists_and_sse"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "    except (json.JSONDecodeError, ValueError):\n        decoded = None\n    if decoded is not None:\n",
+        "new": "    except (json.JSONDecodeError, ValueError):\n        return\n    if decoded is not None:\n"
+      }
+    },
+    {
+      "id": "B14",
+      "set": "spare",
+      "file": "source/app/remediation/deadlines.py",
+      "line": 62,
+      "line_range": [
+        62,
+        62
+      ],
+      "file_lines": 62,
+      "position_pct": 100,
+      "category": "wrong variable (sibling class)",
+      "scope": "local",
+      "context_files": [],
+      "original": "raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc",
+      "buggy": "raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc",
+      "root_cause": "wait_for_total raises HeaderTimeoutError instead of TotalDeadlineError, so a total-deadline expiry is recorded and reported with reason 'header_timeout', mislabelling why the attempt died.",
+      "failing_tests": [
+        "tests/test_streaming_deadlines.py::test_total_deadline_aborts_trickling_stream",
+        "tests/test_streaming_deadlines.py::test_wait_for_total_converts_timeout"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "        raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n",
+        "new": "        raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n"
+      }
+    }
+  ]
+}

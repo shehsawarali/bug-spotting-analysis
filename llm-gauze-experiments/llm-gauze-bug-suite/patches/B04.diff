@@ -1,0 +1,13 @@
+diff --git a/source/app/remediation/stall.py b/source/app/remediation/stall.py
+index 6e36fb2..7ff3d1c 100644
+--- a/source/app/remediation/stall.py
++++ b/source/app/remediation/stall.py
+@@ -105,7 +105,7 @@ class StallDetector(ContentWatchdog):
+         tool_calls: list | None = None,
+     ) -> None:
+         """Record arrival of a content-bearing event (resets the gap timer)."""
+-        if not (reasoning or content or tool_calls):
++        if not (reasoning or content):
+             return
+         now = self._clock()
+         self._last_token = now

@@ -1,0 +1,61 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode/deepseek-v4.1-flash-free",
+  "small_model": "opencode/deepseek-v4.1-flash-free",
+  "default_agent": "reviewer",
+  "autoupdate": false,
+  "snapshot": false,
+  "instructions": [],
+  "compaction": {
+    "auto": false,
+    "prune": false
+  },
+  "agent": {
+    "reviewer": {
+      "description": "Read-only PR reviewer for the context-size study",
+      "mode": "primary",
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "steps": 200,
+      "permission": {
+        "*": "deny",
+        "read": {
+          "*": "allow",
+          "*bug_suite*": "deny",
+          "*bug-suite*": "deny",
+          "*known_issues*": "deny",
+          "*index.json": "deny",
+          "*patches*": "deny"
+        },
+        "glob": "allow",
+        "grep": "allow",
+        "bash": {
+          "*": "deny",
+          "git diff --cached": "allow",
+          "git diff --cached *": "allow",
+          "git diff --staged": "allow",
+          "git diff --staged *": "allow",
+          "git status": "allow",
+          "git status *": "allow",
+          "*--no-index*": "deny",
+          "*--output*": "deny",
+          "*--ext-diff*": "deny",
+          "*--textconv*": "deny",
+          "* /*": "deny",
+          "* ~*": "deny",
+          "*..*": "deny"
+        },
+        "edit": "deny",
+        "external_directory": "deny",
+        "webfetch": "deny",
+        "websearch": "deny",
+        "task": "deny",
+        "lsp": "deny",
+        "skill": "deny",
+        "question": "deny",
+        "todowrite": "deny",
+        "doom_loop": "deny"
+      }
+    }
+  }
+}

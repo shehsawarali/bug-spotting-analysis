@@ -1,0 +1,13 @@
+diff --git a/source/app/analysis/reader.py b/source/app/analysis/reader.py
+index 2f14fc6..5f8609e 100644
+--- a/source/app/analysis/reader.py
++++ b/source/app/analysis/reader.py
+@@ -38,7 +38,7 @@ def _rotate_order(path: Path) -> tuple[str, int]:
+     Files that do not carry a parseable timestamp (hand-renamed or copied)
+     sort first, then by name, rather than being silently ignored.
+     """
+-    match = _TIMESTAMP_RE.search(path.stem)
++    match = _TIMESTAMP_RE.search(path.name)
+     if match is None:
+         return ("", 0)
+     counter = int(match.group(2) or 0)

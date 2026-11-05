@@ -1,1 +1,0 @@
-# bug-spotting-analysis

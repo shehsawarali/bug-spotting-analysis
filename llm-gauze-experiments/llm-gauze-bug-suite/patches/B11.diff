@@ -1,0 +1,13 @@
+diff --git a/source/app/remediation/think.py b/source/app/remediation/think.py
+index e6e1c97..585a3cb 100644
+--- a/source/app/remediation/think.py
++++ b/source/app/remediation/think.py
+@@ -161,7 +161,7 @@ class ThinkContentGuard(Transform):
+         A tool-call turn has empty content by design, so it is exempt: the
+         model answered with a tool invocation, not prose.
+         """
+-        if content.strip() == "" and reasoning.strip() != "" and not tool_calls:
++        if content.strip() == "" and reasoning.strip() != "":
+             changes.append({"kind": "empty_content_placeholder"})
+             return self.placeholder, changes
+         return content, changes
