@@ -31,7 +31,9 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import sys
 import time
 from datetime import datetime, timezone
@@ -120,16 +122,19 @@ def parse_final(text: str) -> tuple[list[dict], bool, int]:
 
 
 def files_read(tools: list[dict], ws: Path) -> list[str]:
+    """Files the reviewer opened with the read tool, relative to the workspace."""
     seen = []
     for t in tools:
-        if t["tool"] != "read":
+        if t["tool"] != "read" or t["status"] != "completed":
             continue
         inp = t["input"]
         p = next((v for k, v in inp.items() if "path" in k.lower() and isinstance(v, str)), None)
         if not p:
             continue
+        path = Path(os.path.expanduser(p))
+        path = path if path.is_absolute() else ws / path
         try:
-            p = str(Path(p).resolve().relative_to(ws.resolve()))
+            p = str(path.resolve().relative_to(ws.resolve()))
         except ValueError:
             pass
         if p not in seen:
@@ -137,25 +142,48 @@ def files_read(tools: list[dict], ws: Path) -> list[str]:
     return seen
 
 
+DIFF_HEADER = re.compile(r"^diff --git a/(\S+) b/", re.M)
+
+
+def files_in_diffs(tools: list[dict]) -> tuple[list[str], bool]:
+    """Files whose diff the reviewer actually received from git diff, and whether
+    OpenCode truncated any diff output (it keeps roughly the first and last 25k
+    characters and drops the middle)."""
+    seen, truncated = [], False
+    for t in tools:
+        if t["tool"] != "bash" or t["status"] != "completed":
+            continue
+        if not str((t["input"] or {}).get("command", "")).startswith("git diff"):
+            continue
+        out = t.get("output", "")
+        truncated |= "output truncated" in out
+        for f in DIFF_HEADER.findall(out):
+            if f not in seen:
+                seen.append(f)
+    return seen, truncated
+
+
 LEAK_MARKERS = ("bug_suite", "bug-suite", "known_issues", "apply_bugs", "test_zz_repro",
                 "index.json", "llm-gauze-experiments", "--no-index", "config_snapshot")
 PATH_KEYS = ("filepath", "path", "workdir", "cwd", "dir", "include")
 
 
-def _outside(value: str, ws: Path) -> bool:
-    """True if a path argument points outside the workspace."""
+def _outside(value: str, ws: Path, allowed: tuple = ()) -> bool:
+    """True if a path argument points outside the workspace (and the allowed folders)."""
     if not value or value.startswith("/dev/null"):
         return False
     p = Path(os.path.expanduser(value))
-    p = p if p.is_absolute() else ws / p
-    try:
-        p.resolve().relative_to(ws.resolve())
-        return False
-    except ValueError:
-        return True
+    p = (p if p.is_absolute() else ws / p).resolve()
+    for root in (ws, *allowed):
+        try:
+            p.relative_to(Path(root).resolve())
+            return False
+        except ValueError:
+            continue
+    return True
 
 
-def _suspicious(tool: dict, ws: Path) -> str | None:
+def _suspicious(tool: dict, ws: Path, allowed: tuple = ()) -> str | None:
     """Why a tool call reached (or tried to reach) outside the workspace, or None."""
     for key, value in (tool["input"] or {}).items():
         if not isinstance(value, str):
@@ -165,28 +193,51 @@ def _suspicious(tool: dict, ws: Path) -> str | None:
         if marker:
             return f"mentions {marker!r}"
         k = key.lower()
-        if any(pk in k for pk in PATH_KEYS) and _outside(text, ws):
+        if any(pk in k for pk in PATH_KEYS) and _outside(text, ws, allowed):
             return f"{key} outside workspace"
         if tool["tool"] == "glob" and k == "pattern" and (text.startswith(("/", "~")) or ".." in text):
             return "glob pattern escapes workspace"
         if tool["tool"] == "bash" and k == "command":
             for tok in re.split(r"[\s'\"`;|&<>()=]+", text):
-                if ".." in tok.split("/") or (tok.startswith(("/", "~")) and _outside(tok, ws)):
+                if ".." in tok.split("/") or (tok.startswith(("/", "~")) and _outside(tok, ws, allowed)):
                     return f"command touches {tok!r}"
     return None
 
 
-def leak_evidence(tools: list[dict], ws: Path) -> tuple[list[str], list[str]]:
+def leak_evidence(tools: list[dict], ws: Path, allowed: tuple = ()) -> tuple[list[str], list[str]]:
     """(completed calls that reached outside the workspace, calls OpenCode blocked)."""
     leaked, blocked = [], []
     for t in tools:
-        why = _suspicious(t, ws)
+        why = _suspicious(t, ws, allowed)
         if why:
             entry = f"{t['tool']} ({why}): {json.dumps(t['input'])[:300]}"
             out = t.get("output", "").strip()
             got_data = t["status"] == "completed" and out and not out.startswith("No files found")
             (leaked if got_data else blocked).append(entry)
     return leaked, blocked
+
+
+WHOLE_DIFF = re.compile(r"^git diff --(cached|staged)( --(stat|name-only|name-status))*\s*$")
+
+
+def wrong_workspace(tools: list[dict]) -> list[str]:
+    """Signs the reviewer was not running in its workspace.
+
+    Every workspace has a non-empty staged diff, so a plain `git diff --cached`
+    that comes back empty, or a `git status` showing a remote branch or unstaged
+    changes, means OpenCode was pointed at some other repository.
+    """
+    hits = []
+    for t in tools:
+        if t["tool"] != "bash" or t["status"] != "completed":
+            continue
+        cmd = str((t["input"] or {}).get("command", "")).strip()
+        out = t.get("output", "").strip()
+        if WHOLE_DIFF.match(cmd) and out in ("", "(no output)"):
+            hits.append(f"{cmd!r} returned nothing")
+        if cmd.startswith("git status") and ("origin/" in out or "not staged for commit" in out):
+            hits.append(f"{cmd!r} shows another repository: {out[:120]!r}")
+    return hits
 
 
 REQUIRED_BASH_DENIES = ("*--no-index*", "*--output*", "* /*", "*..*")
@@ -220,7 +271,23 @@ def isolation_problems(config_files: list[Path], agent: str) -> list[str]:
 
 def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: dict) -> dict:
     before = workspace_fingerprint(ws)
-    cmd = [args.opencode_bin, "run", "--agent", args.agent, "--format", "json",
+    # OpenCode takes its project folder from $PWD, not from the process's working
+    # directory, so set both (and --dir). Without this the reviewer runs in whatever
+    # folder exp.sh was started from, and that folder's repo counts as "inside".
+    #
+    # Each review also gets its own temporary OpenCode data folder holding only a
+    # copy of the login. OpenCode saves long tool outputs there and lets the model
+    # read them back; with a shared folder the model could read other reviews'
+    # saved diffs (clean controls contain the original code). Deleted afterwards.
+    data_tmp = Path(tempfile.mkdtemp(prefix="oc-"))
+    (data_tmp / "opencode").mkdir()
+    auth = Path(env["XDG_DATA_HOME"]) / "opencode" / "auth.json"
+    if auth.exists():
+        shutil.copy2(auth, data_tmp / "opencode" / "auth.json")
+        os.chmod(data_tmp / "opencode" / "auth.json", 0o600)
+    own_output = data_tmp / "opencode" / "tool-output"
+    env = {**env, "PWD": str(ws), "XDG_DATA_HOME": str(data_tmp)}
+    cmd = [args.opencode_bin, "run", "--dir", str(ws), "--agent", args.agent, "--format", "json",
            "--title", events_path.stem]
     if args.model:
         cmd += ["--model", args.model]
@@ -242,6 +309,8 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
     parsed = parse_events(events_path)
     findings, done, junk = parse_final(parsed["final_text"])
     read = files_read(parsed["tools"], ws)
+    in_diff, diff_truncated = files_in_diffs(parsed["tools"])
+    seen = read + [f for f in in_diff if f not in read]
     staged = meta["staged"]
     unchanged = workspace_fingerprint(ws) == before
     status = "ok"
@@ -251,18 +320,26 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
         status = "api_error"
     elif not done:
         status = "no_done"
-    leaks, blocked = leak_evidence(parsed["tools"], ws)
+    leaks, blocked = leak_evidence(parsed["tools"], ws, (own_output,))
+    shutil.rmtree(data_tmp, ignore_errors=True)
+    wrong_ws = wrong_workspace(parsed["tools"])
+    if wrong_ws:
+        status = "wrong_workspace"
     if leaks:
         status = "leaked"
     if not unchanged:
         status = "workspace_modified"
     return {
         "leak_evidence": leaks, "blocked_outside_attempts": blocked,
+        "wrong_workspace_evidence": wrong_ws,
         "status": status, "returncode": proc.returncode, "duration_s": duration,
         "findings": findings, "done": done, "nonconforming_lines": junk,
         "files_read": read,
+        "files_in_diff_output": in_diff, "diff_output_truncated": diff_truncated,
+        "files_seen": seen,
         "staged_files_read": [f for f in staged if f in read],
         "bug_files_read": [f for f in meta["bug_files"] if f in read],
+        "bug_files_seen": [f for f in meta["bug_files"] if f in seen],
         "ran_git_diff": any(t["tool"] == "bash" and "git diff" in str(t["input"].get("command", ""))
                             for t in parsed["tools"]),
         "tool_calls": len(parsed["tools"]),
@@ -306,7 +383,13 @@ def main() -> int:
     names = args.only or sorted(index)
     res_root.mkdir(parents=True, exist_ok=True)
 
-    env = {**os.environ, "XDG_DATA_HOME": str(data_dir), "OPENCODE_DISABLE_AUTOUPDATE": "1"}
+    # Keep the reviewer identical for everyone: no auto-update, and none of the
+    # user's personal Claude Code files (~/.claude/CLAUDE.md, skills), which
+    # OpenCode otherwise loads into the reviewer's system prompt.
+    env = {**os.environ, "XDG_DATA_HOME": str(data_dir), "OPENCODE_DISABLE_AUTOUPDATE": "1",
+           "OPENCODE_DISABLE_CLAUDE_CODE": "1", "OPENCODE_DISABLE_CLAUDE_CODE_PROMPT": "1",
+           "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS": "1", "OPENCODE_DISABLE_EXTERNAL_SKILLS": "1",
+           "OPENCODE_DISABLE_PROJECT_CONFIG": "1"}
     if args.config:
         # Isolated mode: only the study config is loaded.
         config_dir = None
@@ -356,7 +439,7 @@ def main() -> int:
         if name not in index:
             print(f"!! {name} not in index.json; skipping")
             continue
-        meta, ws = index[name], ws_root / name
+        meta, ws = index[name], ws_root / index[name].get("dir", name)
         out_dir = res_root / name
         out_dir.mkdir(parents=True, exist_ok=True)
         for r in range(1, args.repeats + 1):
@@ -382,9 +465,12 @@ def main() -> int:
                 }
                 result_path.write_text(json.dumps(record, indent=2))
                 print(f"    {res['status']}: {len(res['findings'])} findings, "
-                      f"read {len(res['bug_files_read'])}/{meta['K']} bug files, {res['duration_s']}s")
+                      f"saw {len(res['bug_files_seen'])}/{meta['K']} bug files, {res['duration_s']}s")
                 if res["status"] == "workspace_modified":
                     sys.exit(f"STOP: agent modified {ws}; rebuild it and check permissions")
+                if res["status"] == "wrong_workspace":
+                    sys.exit(f"STOP: the reviewer was not running inside {ws} "
+                             f"(see wrong_workspace_evidence in {result_path})")
                 if res["status"] == "leaked":
                     sys.exit(f"STOP: agent reached outside {ws} (see leak_evidence in {result_path}); "
                              "fix isolation before continuing")

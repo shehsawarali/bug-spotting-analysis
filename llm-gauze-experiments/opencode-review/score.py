@@ -65,8 +65,8 @@ def main() -> int:
             else:
                 fps.append(f"{key[0]}:{key[1]}")
         missed = [i for i in ids if i not in found]
-        read = set(run.get("files_read") or [])
-        has_reads = "files_read" in run
+        read = set(run.get("files_seen") or run.get("files_read") or [])
+        has_reads = "files_seen" in run or "files_read" in run
         for i in ids:
             per_bug[i][run["n"]].append(i in found)
         rows.append({
@@ -77,18 +77,18 @@ def main() -> int:
             "recall": round(len(found) / len(ids), 3) if ids else "",
             "false_positives": len(fps), "known_other": len(other),
             "missed": " ".join(missed),
-            "missed_not_opened": " ".join(i for i in missed if has_reads and bugs[i]["file"] not in read),
-            "missed_opened": " ".join(i for i in missed if has_reads and bugs[i]["file"] in read),
+            "missed_never_seen": " ".join(i for i in missed if has_reads and bugs[i]["file"] not in read),
+            "missed_seen": " ".join(i for i in missed if has_reads and bugs[i]["file"] in read),
             "fp_locations": " ".join(fps), "other_locations": " ".join(other),
         })
 
     rows.sort(key=lambda r: (r["clean"], r["n"], str(r["repeat"])))
-    print(f"{'workspace':28} {'N':>3} {'rep':>3} {'det':>6} {'FP':>3}  missed (not opened | opened)")
+    print(f"{'workspace':28} {'N':>3} {'rep':>3} {'det':>6} {'FP':>3}  missed (never seen | seen)")
     for r in rows:
         det = f"{r['detected']}/{r['injected']}" if r["injected"] else "clean"
         miss = r["missed"] or "-"
-        if r["missed_not_opened"] or r["missed_opened"]:
-            miss += f"  ({r['missed_not_opened'] or '-'} | {r['missed_opened'] or '-'})"
+        if r["missed_never_seen"] or r["missed_seen"]:
+            miss += f"  ({r['missed_never_seen'] or '-'} | {r['missed_seen'] or '-'})"
         print(f"{r['workspace'] or Path(r['run']).name:28} {r['n']:>3} {str(r['repeat']):>3} "
               f"{det:>6} {r['false_positives']:>3}  {miss}")
 

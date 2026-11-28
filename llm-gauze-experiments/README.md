@@ -68,13 +68,15 @@ The model is free only for a limited time. If it disappears mid-study, stop and 
 
 With the default settings, N runs from 14 (only the bug files) to 34 (every non-test Python file in llm-gauze, about 7,800 lines or 74k tokens). Each size is reviewed 5 times. **Clean controls** at N = 14, 24 and 34 are the same pull requests without the bugs; they measure false positives.
 
-Workspaces are named `gauze_<bug set>_N<size>`, with `_clean` for controls (`custom` replaces the bug set when you list bug IDs). To look inside one:
+Workspaces have readable names like `gauze_all_N20` (bug set and size, with `_clean` for controls; `custom` when you list bug IDs), but their folders on disk have neutral names like `run-43665f1c7f/pr-295dbc04db`. That's deliberate: **the reviewer sees its folder path in its system prompt**, and a name like `gauze_all_N34_clean` would tell it the size, or that there are no bugs. `./exp.sh where` lists which folder is which. To look inside one:
 
 ```bash
-cd ../../llm-gauze-workspaces/<RUN_NAME>/gauze_all_N20
+cd "$(./exp.sh where gauze_all_N20 | awk '{print $2}')"
 git log --oneline                     # one commit: "Initial commit"
 git diff --cached --name-status       # 20 lines, all starting with "A"
 ```
+
+**How the reviewer sees a large pull request.** OpenCode keeps only the *end* of a long command output (roughly the last 8k to 50k characters, varying between runs) and drops the rest. The full diff is about 120k characters at N = 14 and 311k at N = 34, so `git diff --cached` shows the reviewer only the last few files in alphabetical order. It has to open the others itself. This is how the reviewer genuinely behaves on a big pull request, so it's part of what the experiment measures, and every result records it (`diff_output_truncated`, `files_seen`).
 
 ## Experiment settings
 
@@ -120,7 +122,7 @@ If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue
 - **`./exp.sh run` starts the batch in the background** and returns immediately. With the defaults that's 24 workspaces × 5 reviews = 120 reviews. On the free tier a review can take from a few minutes to an hour, so expect the batch to run for hours, often overnight.
 - **Keep the computer awake and online.** On macOS, `exp.sh` prevents idle sleep while the batch runs, but closing a laptop lid still suspends it. Plug it in and keep it open.
 - **It's resumable.** If the batch stops for any reason, `./exp.sh run` continues where it left off and skips finished reviews.
-- **It stops itself** if a review reached outside its workspace (`STOP: agent reached outside ...`) or changed its workspace (`STOP: agent modified ...`). Look at that review's result file before resuming.
+- **It stops itself** if a review reached outside its workspace (`STOP: agent reached outside ...`), wasn't running in its workspace at all (`STOP: the reviewer was not running inside ...`), or changed its workspace (`STOP: agent modified ...`). Look at that review's result file before resuming.
 - **Several `api_error` or `timeout` results in a row** usually mean the free model is rate-limited or unavailable. Run `./exp.sh stop`, wait, and try again later.
 
 ## Results and scoring
@@ -129,10 +131,13 @@ Each review writes `results/<RUN_NAME>/<workspace>/r<repeat>.json`. Its main fie
 
 | Field | Meaning |
 |---|---|
-| `status` | `ok` if the review finished and printed `DONE`. Otherwise `timeout`, `api_error`, `no_done`, `leaked` or `workspace_modified`. **Only `ok` reviews are scored.** Failed reviews are retried up to `RETRIES` times. |
+| `status` | `ok` if the review finished and printed `DONE`. Otherwise `timeout`, `api_error`, `no_done`, `leaked`, `wrong_workspace` or `workspace_modified`. **Only `ok` reviews are scored.** Failed reviews are retried up to `RETRIES` times. |
 | `findings` | The bugs the reviewer reported: file, line, explanation. |
-| `files_read` | Every file the reviewer opened. This shows whether a missed bug's file was ever opened. |
+| `files_seen` | Every file the reviewer saw: opened with its read tool, or shown in `git diff` output. `files_read` and `files_in_diff_output` give the two parts. |
+| `bug_files_seen` | The bug files among them. |
+| `diff_output_truncated` | Whether OpenCode cut a `git diff` output short (see [How an experiment works](#how-an-experiment-works)). |
 | `leak_evidence` | Tool calls that got data from outside the workspace. Must be empty. |
+| `wrong_workspace_evidence` | Signs that OpenCode was working in another folder. Must be empty. |
 | `blocked_outside_attempts` | Attempts to reach outside that OpenCode blocked. Harmless; recorded for transparency. |
 | `model`, `opencode_version`, `duration_s`, `tokens` | Run details. |
 
@@ -143,7 +148,7 @@ Next to them, `settings.txt`, `experiment.conf.snapshot` and `config_snapshot/` 
 - mean recall at each N, which is the main curve;
 - a grid of each bug's detection rate at each N.
 
-It also writes `scores.csv`. Each missed bug is labelled **not opened** (the reviewer never read its file) or **opened** (it read the file and still missed the bug). That's the difference between a review that didn't cover the whole pull request and one that read the code without noticing the bug.
+It also writes `scores.csv`. Each missed bug is labelled **never seen** (its file was neither opened nor shown in diff output) or **seen** (the reviewer had the code and still missed the bug). That's the difference between a review that didn't cover the whole pull request and one that read the code without noticing the bug.
 
 A finding that isn't an injected bug is a **false positive**, unless it's listed in `opencode-review/known_issues.json`. That file holds:
 - real bugs already present in llm-gauze, which the reviewer found (`preexisting`);
@@ -177,7 +182,7 @@ Only combine folders whose `settings.txt` files match.
 | `state/<RUN_NAME>/` | Machine-specific state: the workspace index (which names the bug files), the design the workspaces were built with, and the batch process ID. | no |
 | `results/<RUN_NAME>/` | One folder per experiment (see [Results and scoring](#results-and-scoring)). | results yes, raw logs no |
 
-**The workspaces are not in this repository.** They're built in a folder next to it, `<parent of your repo>/llm-gauze-workspaces/<RUN_NAME>/`. For example, if your repository is `~/code/bug-spotting-analysis/`, they go in `~/code/llm-gauze-workspaces/`. That keeps them outside every git repository, which is part of keeping the answers hidden (see the next section), and makes them easy to find. Change the location with `WORKSPACES_ROOT`; `exp.sh` refuses any location inside a git repository.
+**The workspaces are not in this repository.** They're built in a folder next to it, `<parent of your repo>/llm-gauze-workspaces/run-<id>/pr-<id>/`; `./exp.sh where` shows which is which. For example, if your repository is `~/code/bug-spotting-analysis/`, they go in `~/code/llm-gauze-workspaces/`. That keeps them outside every git repository, which is part of keeping the answers hidden (see the next section), and makes them easy to find. Change the location with `WORKSPACES_ROOT`; `exp.sh` refuses any location inside a git repository.
 
 **Git repositories inside your repository** are expected:
 - `llm-gauze-clean/` is a full git clone inside `llm-gauze-experiments/`. Because `.gitignore` lists it, your repository ignores it completely: it's never committed, and git doesn't warn about an embedded repository. If `.gitignore` is missing, `git add` will warn and try to record it as a submodule.
@@ -215,9 +220,9 @@ Only combine folders whose `settings.txt` files match.
 
 The answer key sits in this repository, so the reviewer must never be able to reach it. **You don't need to delete it** (building and scoring use it); three layers keep it hidden:
 
-1. **Location.** Workspaces are built outside every git repository. The index naming the bug files stays in `state/`, here, not next to the workspaces. The answer key can still be reached by walking up from a workspace (`../../<your repo>/...`), which is why the next two layers matter.
+1. **Location and naming.** Workspaces are built outside every git repository, in neutrally named folders, so the folder path in the reviewer's system prompt reveals nothing about the experiment. The index naming the bug files stays in `state/`, here, not next to the workspaces. The answer key can still be reached by walking up from a workspace (`../../<your repo>/...`), which is why the next two layers matter.
 2. **Permissions.** OpenCode blocks the reviewer from reading, searching or running commands outside its workspace. Its shell is limited to `git diff --cached`, `git diff --staged` and `git status`. `git diff --no-index`, which can print *any* file on disk, is explicitly blocked; an early pilot run read the answer key that way.
-3. **Detection.** Every tool call is checked after each review. A review that got any data from outside its workspace is marked `leaked`, is never scored, and stops the batch. Attempts that OpenCode blocked are only recorded, as `blocked_outside_attempts`.
+3. **Detection.** Every tool call is checked after each review. A review whose `git status` or `git diff --cached` shows a different repository is marked `wrong_workspace` and stops the batch. A review that got any data from outside its workspace is marked `leaked`, is never scored, and stops the batch. Attempts that OpenCode blocked are only recorded, as `blocked_outside_attempts`.
 
 **How this was tested:** the real OpenCode CLI (1.19.5) ran against a fake model scripted to reach the answer key every way we could think of:
 - absolute paths and `../` paths, including the `../../` route from the default workspace location;
@@ -227,6 +232,10 @@ The answer key sits in this repository, so the reviewer must never be able to re
 - a different working directory, and `GIT_DIR`.
 
 Every attempt was blocked, nothing from the answer key reached the model, and normal review actions still worked.
+
+**Personal instruction files are switched off.** OpenCode normally loads Claude Code files such as `~/.claude/CLAUDE.md` (your personal Claude instructions) and skills into its system prompt, which would make each teammate's reviewer different. `run_reviews.py` disables this for every review (`OPENCODE_DISABLE_CLAUDE_CODE` and related switches), and keeps your normal OpenCode config out too. Tested with a planted `~/.claude/CLAUDE.md`: it no longer reaches the model.
+
+**One more pitfall, now fixed.** OpenCode decides which folder is "the project" from the `PWD` environment variable, not from the folder it's started in. In the first real test, `PWD` still pointed at `llm-gauze-experiments/`, so the reviewer worked inside your repository, where the outside-the-workspace rules didn't apply, and it grepped the answer key. The run was caught, marked `leaked`, and discarded. `run_reviews.py` now sets `PWD` and `--dir` to the workspace for every review, and stops any review that turns out to be running elsewhere. If you ever run OpenCode by hand for this study, `cd` into the workspace first.
 
 **If you edit `env-setup/opencode.json`,** `./exp.sh check` (and every `test` and `run`) re-verifies these rules, and refuses to run if a change would let the reviewer out.
 
@@ -245,9 +254,10 @@ There were no false positives, and every reported bug was at its exact line. Wit
 ## Caveats
 
 - One small repository (at most ~74k tokens) and one model so far.
+- OpenCode truncates long `git diff` output to a varying tail, so how much of the pull request the reviewer gets "for free" varies between runs. `files_seen` records it; analyses should account for it.
 - llm-gauze is largely AI-written and densely documented, which may make bugs easier to spot.
 - The bugs were written by an LLM.
-- One pilot review read the answer key (through `git diff --no-index`) and was discarded. That route is now blocked and detected.
+- Two early runs read the answer key and were discarded: one through `git diff --no-index`, one because OpenCode ran in the repository instead of the workspace. Both routes are now blocked and detected.
 
 ## Troubleshooting
 
@@ -258,6 +268,8 @@ There were no false positives, and every reported bug was at its exact line. Wit
 | `check` says not logged in | Run `./exp.sh setup`. |
 | `check` says the workspaces folder is inside a git repo | Usually your home folder or the folder above your repo is itself a git repo (for example, a dotfiles setup). Set `WORKSPACES_ROOT` in `experiment.conf` to a folder outside it, such as `/tmp/llm-gauze-workspaces`. |
 | `build`, `test` or `run` refuses because settings changed | Intentional: the experiment was started with other settings. Use a new `RUN_NAME`, or undo the change. |
+| Old leaked runs left answers in OpenCode's cache | Delete `env-setup/opencode-data/opencode/tool-output/`. It only holds saved tool outputs; the reviewer can't read it anyway, but there's no reason to keep answer-key text there. |
+| `STOP: the reviewer was not running inside ...` | OpenCode worked in the wrong folder. Make sure you're on the latest `run_reviews.py` (it sets `PWD` and `--dir`), and report it. |
 | `STOP: agent reached outside ...` | See `leak_evidence` in that review's result file. Don't resume until you know how it happened, and tell the team. |
 | Reviews end in `timeout` | Raise `TIMEOUT`, then `./exp.sh run` again. Finished reviews are skipped. |
 | The batch stopped when the computer slept | `./exp.sh run` resumes it. |

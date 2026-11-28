@@ -25,6 +25,7 @@ Normally run through ../exp.sh build. Direct use:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -163,13 +164,17 @@ def main() -> int:
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
     for n in ns:
         name = f"{args.tag}_{args.set if not args.ids else 'custom'}_N{n:02d}{'_clean' if args.clean else ''}"
-        ws = out / name
+        # The reviewer sees its working-directory path in its system prompt, so the
+        # folder name must not reveal the size, the bug set or that it's a clean
+        # control. The index maps the readable name to this neutral folder.
+        ws = out / ("pr-" + hashlib.sha256(f"{out.name}:{name}".encode()).hexdigest()[:10])
         if ws.exists():
             if not args.force:
                 print(f"skip {name} (exists; use --force to rebuild)")
                 continue
             shutil.rmtree(ws)
         meta = build(repo, suite, bugs, visible, pool, n, args.clean, ws, args.seed, args.tag)
+        meta.update({"workspace": name, "dir": ws.name})
         index[name] = meta
         print(f"{name}: {meta['K']} bug + {meta['distractor_count']} distractor files, "
               f"{meta['staged_lines']} lines (~{meta['staged_tokens_est']} tokens)")

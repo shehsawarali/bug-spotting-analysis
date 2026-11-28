@@ -1,0 +1,57 @@
+# Rationale for experiment settings
+
+Why each setting in `experiment.conf` has the value it has. Settings are only listed here if we chose them on purpose.
+
+## Step size 4 (`N_STEP=4`)
+
+Pull-request sizes are 14, 18, 22, 26, 30, 34. The sizes are nested (each size contains the previous one's files), so adjacent sizes are strongly correlated. A step of 1 gave 21 sizes but not 21 independent observations; most of the cost bought redundancy. Step 4 keeps the shape of the recall-vs-size curve and cuts the buggy workspaces from 21 to 6.
+
+Step 3 was considered and rejected: it gives 14, 17, ..., 32 and never reaches 34, the full-codebase size. Step 4 lands on both endpoints.
+
+## Clean controls at 14 and 34 only (`CLEAN_NS="14 34"`)
+
+Clean controls are the same pull request without the bugs, so any finding on them is a false positive. They exist to check whether the false-positive rate changes with size, not to trace a curve.
+
+Both endpoints are on the size grid. The old values (14, 24, 34) were not, because 24 is not a multiple of 4 from 14. A third control at 26 was tried and dropped: with one review per control per seed, a middle point gives a very noisy rate and adds little. 34 is kept because it is the size where a false-positive check matters most.
+
+## Timeout of 1 hour (`TIMEOUT=3600`)
+
+The old cap was 3 hours, which lets one hung review stall a whole batch. The two test reviews we have took 254 s (N=14) and 403 s (N=34), so 1 hour leaves about 9× headroom over the largest.
+
+The risk of a cap is bias: if large-N reviews are the ones that time out, the surviving results skew toward easy runs. Check `duration_s` in the first real batch and raise the cap if any review gets close to it.
+
+## Three seeds, fixed in advance (630, 632, 637)
+
+The seed only controls the order in which the 20 distractor files are added. One seed means one ordering, so a single unlucky file could produce a step in the curve that looks like a threshold effect. Multiple seeds turn the ordering into something we can average over.
+
+Seeds are spent in preference to repeats because a new seed adds more independent information than re-sampling the model at the same ordering.
+
+Three is a minimum. It gives 2 degrees of freedom, so the 95% t-multiplier is about 4.3 and confidence intervals will be wide. It is enough to see a large effect, not a small slope. Seeds 4 and 5 can be added later without invalidating anything, since each seed is its own `RUN_NAME`.
+
+### How the values were picked
+
+With step 4, each size adds the next block of 4 distractors. We reproduced the shuffle using `build_workspaces.py`'s own logic for seeds 621 to 640 and chose the trio whose blocks overlap least across seeds. That trio is 630, 632 and 637, with only 3 shared files across all five blocks combined. The consecutive seeds 621, 622 and 623 were worse: 621 and 622 add several of the same files early (for example `prompt_trim.py`, `cli.py`, `pipeline.py`).
+
+The selection looked only at file order, never at results, so it does not bias the experiment. The seeds are fixed before any results exist, and should not be added to or swapped afterwards. Use the same seeds for every model so models are compared on identical workspaces.
+
+The check was done on the llm-gauze file pool. A second codebase has a different pool, so the same check has to be repeated there.
+
+## One experiment per seed, named from the seed (`RUN_NAME`)
+
+`exp.sh` locks the design settings per `RUN_NAME` and refuses to mix results made under different settings. A different seed is a different design, so each seed needs its own `RUN_NAME`.
+
+Hardcoding a seed into the name (`...-s630`) would drift out of sync with `SEED` as soon as someone overrode one and not the other. The name is therefore built from the values: `<you>-<model>-s<seed>`, e.g. `shehsawarali-deepseek-v4.1-flash-free-s630`. `SEED=632 ./exp.sh build` then automatically becomes a separate experiment. An explicit `RUN_NAME` still wins if you set one.
+
+The new naming also avoids the existing results under `results/shehsawarali-deepseek-all14/`, which were made with seed 621 and the old design, and which `build` would otherwise refuse to rebuild over.
+
+## `MODEL` as a setting
+
+We plan two models, and the model has to be part of what is locked: results from different models must never be mixed under one `RUN_NAME`. `MODEL` is now a setting in `experiment.conf`, passed to OpenCode with `--model` (which overrides `opencode.json`), included in the locked settings, and included in the experiment name. `MODEL=opencode/<name> ./exp.sh ...` runs another model.
+
+`opencode.json` still holds the reviewer's permissions and sampling settings, which should be the same for every model so that the model is the only thing that changes.
+
+`small_model` in `opencode.json` is not overridden by `--model`. Check that it does not influence reviews before running the second model.
+
+## One repeat per workspace (`REPEATS=1`)
+
+Compute is limited. At one repeat a run is 8 reviews (6 buggy sizes plus 2 clean controls). Repeats re-sample the model at the same ordering, which is the least valuable use of compute (see seeds above). The setting can be raised later and `./exp.sh run` will add the missing reviews, since finished reviews are skipped and `REPEATS` is not a locked setting.

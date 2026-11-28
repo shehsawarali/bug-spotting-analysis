@@ -10,6 +10,7 @@
 #   ./exp.sh status     progress of the background batch
 #   ./exp.sh stop       stop the background batch
 #   ./exp.sh score [results-dir ...]   score results (default: this experiment)
+#   ./exp.sh where <workspace>         folder of a workspace, e.g. gauze_all_N20
 #
 # Override any setting for one command, e.g.  REPEATS=3 ./exp.sh run
 set -euo pipefail
@@ -26,12 +27,17 @@ PROMPT="$SCRIPTS/review_prompt.txt"
 CONF="$EXP/experiment.conf"
 
 # --- settings: experiment.conf, with environment variables taking precedence ---
-KEYS="RUN_NAME BUG_SET N_MIN N_MAX N_STEP CLEAN_NS SEED REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT"
+KEYS="MODEL RUN_NAME BUG_SET N_MIN N_MAX N_STEP CLEAN_NS SEED REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT"
 for k in $KEYS; do eval "if [ -n \"\${$k+x}\" ]; then __env_$k=\"\${$k}\"; fi"; done
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF"
 for k in $KEYS; do eval "if [ -n \"\${__env_$k+x}\" ]; then $k=\"\${__env_$k}\"; fi"; done
 RUN_NAME="${RUN_NAME:-${USER:-me}}"
+# Reviewer model (provider/model). If experiment.conf leaves it empty, use the one in opencode.json.
+if [ -z "${MODEL:-}" ]; then
+  MODEL="$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); print(c.get("agent",{}).get("reviewer",{}).get("model") or c.get("model") or "")' "$CONFIG")"
+fi
+[ -n "$MODEL" ] || { echo "error: no MODEL set in experiment.conf and none in env-setup/opencode.json" >&2; exit 1; }
 BUG_SET="${BUG_SET:-all}"; N_MIN="${N_MIN:-14}"; N_MAX="${N_MAX:-34}"; N_STEP="${N_STEP:-1}"
 CLEAN_NS="${CLEAN_NS-14 24 34}"; SEED="${SEED:-621}"
 REPEATS="${REPEATS:-5}"; TIMEOUT="${TIMEOUT:-10800}"; RETRIES="${RETRIES:-2}"; PAUSE="${PAUSE:-5}"
@@ -43,7 +49,8 @@ if [ -z "${WORKSPACES_ROOT:-}" ]; then
   WORKSPACES_ROOT="$(dirname "$REPO_TOP")/llm-gauze-workspaces"
 fi
 WORKSPACES_ROOT="$(cd "$EXP" && python3 -c 'import os,sys; print(os.path.abspath(os.path.expanduser(sys.argv[1])))' "$WORKSPACES_ROOT")"
-WORKSPACES="$WORKSPACES_ROOT/$RUN_NAME"
+# The reviewer sees its folder path, so the folder name must not reveal the experiment.
+WORKSPACES="$WORKSPACES_ROOT/run-$(printf '%s' "$RUN_NAME" | python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:10])')"
 STATE="$EXP/state/$RUN_NAME"
 INDEX="$STATE/index.json"
 DESIGN_FILE="$STATE/design.txt"
@@ -65,7 +72,7 @@ design() {
 # What the results depend on: the design plus the reviewer config and prompt.
 settings() {
   design
-  printf 'OPENCODE_JSON=%s\nREVIEW_PROMPT=%s\n' "$(sha "$CONFIG")" "$(sha "$PROMPT")"
+  printf 'MODEL=%s\nOPENCODE_JSON=%s\nREVIEW_PROMPT=%s\n' "$MODEL" "$(sha "$CONFIG")" "$(sha "$PROMPT")"
 }
 
 logged_in() {
@@ -80,7 +87,7 @@ PY
 
 runner_args() {
   printf '%s\n' --workspaces "$WORKSPACES" --index "$INDEX" --results "$RESULTS" \
-    --config "$CONFIG" --data-dir "$DATA" --prompt "$PROMPT" \
+    --config "$CONFIG" --data-dir "$DATA" --prompt "$PROMPT" --model "$MODEL" \
     --timeout "$TIMEOUT" --retries "$RETRIES" --pause "$PAUSE"
 }
 
@@ -97,11 +104,11 @@ cmd_settings() {
   say "    TIMEOUT     $TIMEOUT s"
   say "    RETRIES     $RETRIES"
   say "    PAUSE       $PAUSE s"
-  say "  Reviewer (env-setup/opencode.json)"
+  say "  Reviewer (permissions and sampling: env-setup/opencode.json)"
+  say "    model       $MODEL"
   python3 - "$CONFIG" <<'PY'
 import json, sys
 c = json.load(open(sys.argv[1])); a = c.get("agent", {}).get("reviewer", {})
-print(f"    model       {a.get('model') or c.get('model')}")
 print(f"    temperature {a.get('temperature', 'model default')}")
 PY
   say "  Folders"
@@ -251,10 +258,10 @@ for ws in sys.argv[2:]:
     if not f.exists():
         print(f"  FAIL  {ws}: no result"); good = False; continue
     r = json.loads(f.read_text())
-    checks = [r["status"] == "ok", bool(r["findings"]), bool(r["files_read"]), not r["leak_evidence"]]
+    checks = [r["status"] == "ok", bool(r["findings"]), bool(r.get("files_seen", r["files_read"])), not r["leak_evidence"]]
     good &= all(checks)
     print(f"  {'ok  ' if all(checks) else 'FAIL'}  {ws}: status={r['status']} findings={len(r['findings'])} "
-          f"files_read={len(r['files_read'])} leaks={len(r['leak_evidence'])} "
+          f"bug_files_seen={len(r.get('bug_files_seen', []))}/{r['K']} leaks={len(r['leak_evidence'])} "
           f"blocked={len(r.get('blocked_outside_attempts', []))} took {r['duration_s']:.0f}s")
 print("Looks good. Next: ./exp.sh run" if good else "Something is off: look at the result files before a full run.")
 PY
@@ -298,6 +305,19 @@ cmd_stop() {
   rm -f "$PIDFILE"
 }
 
+cmd_where() {
+  [ -f "$INDEX" ] || die "no workspaces for $RUN_NAME yet; run ./exp.sh build"
+  python3 - "$INDEX" "$WORKSPACES" "${1:-}" <<'PY'
+import json, sys
+idx, root, want = json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3]
+for name in sorted(idx):
+    if not want or name == want:
+        print(f"{name:24} {root}/{idx[name].get('dir', name)}")
+if want and want not in idx:
+    sys.exit(f"no workspace named {want}; run ./exp.sh where to list them")
+PY
+}
+
 cmd_score() {
   dirs=("$@"); [ ${#dirs[@]} -eq 0 ] && dirs=("$RESULTS")
   python3 "$SCRIPTS/score.py" "$SUITE" "$SCRIPTS/known_issues.json" "${dirs[@]}" \
@@ -314,5 +334,6 @@ case "${1:-help}" in
   status)   cmd_status ;;
   stop)     cmd_stop ;;
   score)    shift; cmd_score "$@" ;;
-  *)        sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' ;;
+  where)    shift; cmd_where "$@" ;;
+  *)        sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
