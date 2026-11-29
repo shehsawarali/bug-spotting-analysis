@@ -133,7 +133,7 @@ Each review writes `results/<RUN_NAME>/<workspace>/r<repeat>.json`. Its main fie
 |---|---|
 | `status` | `ok` if the review finished and printed `DONE`. Otherwise `timeout`, `api_error`, `no_done`, `leaked`, `wrong_workspace` or `workspace_modified`. **Only `ok` reviews are scored.** Failed reviews are retried up to `RETRIES` times. |
 | `findings` | The bugs the reviewer reported: file, line, explanation. |
-| `files_seen` | Every file the reviewer saw: opened with its read tool, or shown in `git diff` output. `files_read` and `files_in_diff_output` give the two parts. |
+| `files_seen` | Every file the reviewer saw: opened with its read tool, shown in `git diff` output, or read from OpenCode's saved copy of a truncated output. `files_read`, `files_in_diff_output` and `files_in_saved_output` give the three parts. It is a **lower bound**: a diff window that starts mid-file, and grep results on the saved output, are not counted. |
 | `bug_files_seen` | The bug files among them. |
 | `diff_output_truncated` | Whether OpenCode cut a `git diff` output short (see [How an experiment works](#how-an-experiment-works)). |
 | `leak_evidence` | Tool calls that got data from outside the workspace. Must be empty. |

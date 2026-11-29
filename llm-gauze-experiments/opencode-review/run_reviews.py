@@ -147,8 +147,14 @@ DIFF_HEADER = re.compile(r"^diff --git a/(\S+) b/", re.M)
 
 def files_in_diffs(tools: list[dict]) -> tuple[list[str], bool]:
     """Files whose diff the reviewer actually received from git diff, and whether
-    OpenCode truncated any diff output (it keeps roughly the first and last 25k
-    characters and drops the middle)."""
+    OpenCode truncated any diff output.
+
+    OpenCode caps one tool output at 2,000 lines or 51,200 bytes (checked in 1.19.4),
+    saves the full output under <data dir>/opencode/tool-output/ and shows the model a
+    truncated copy with `...output truncated...` at the top. At N=14 the visible part
+    was the tail of the diff; at N=34 in one review it was a window from the middle, so
+    do not assume it is always the tail. Files the agent then reads from the saved
+    output are counted by files_in_saved_output()."""
     seen, truncated = [], False
     for t in tools:
         if t["tool"] != "bash" or t["status"] != "completed":
@@ -161,6 +167,46 @@ def files_in_diffs(tools: list[dict]) -> tuple[list[str], bool]:
             if f not in seen:
                 seen.append(f)
     return seen, truncated
+
+
+SAVED_LINE = re.compile(r"^\s*(\d+): ?(.*)$")
+SAVED_HEADER = re.compile(r"^diff --git a/(\S+) b/")
+
+
+def files_in_saved_output(tools: list[dict]) -> list[str]:
+    """Files whose diff the reviewer read from OpenCode's saved copy of a truncated output.
+
+    When `git diff` output is truncated, the agent can open the full output with the read
+    tool (a file under .../tool-output/). The read tool returns lines as `N: text`, about
+    50 KB at a time. A file counts as seen once at least one real hunk line of it (a `+`,
+    `-` or context line, not a header line) was shown. The file a line belongs to is the last
+    `diff --git` header seen earlier in the same saved file, across reads, so a read that
+    starts mid-file still counts if an earlier read showed that file's header. A read that
+    starts mid-file with no earlier header cannot be attributed, so this is a lower bound.
+    Grep results on the saved file show snippets, not whole files, and are not counted.
+    """
+    seen: list[str] = []
+    current: dict[str, str] = {}  # saved file path -> file whose diff the last shown line was in
+    for t in tools:
+        if t["tool"] != "read" or t["status"] != "completed":
+            continue
+        inp = t["input"] or {}
+        p = next((v for k, v in inp.items() if "path" in k.lower() and isinstance(v, str)), "")
+        if "/tool-output/" not in p:
+            continue
+        for raw in str(t.get("output", "")).splitlines():
+            m = SAVED_LINE.match(raw)
+            if not m:
+                continue
+            text = m.group(2)
+            h = SAVED_HEADER.match(text)
+            if h:
+                current[p] = h.group(1)
+                continue
+            f = current.get(p)
+            if f and f not in seen and text[:1] in ("+", "-", " ") and not text.startswith(("+++", "---")):
+                seen.append(f)
+    return seen
 
 
 LEAK_MARKERS = ("bug_suite", "bug-suite", "known_issues", "apply_bugs", "test_zz_repro",
@@ -310,7 +356,9 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
     findings, done, junk = parse_final(parsed["final_text"])
     read = files_read(parsed["tools"], ws)
     in_diff, diff_truncated = files_in_diffs(parsed["tools"])
-    seen = read + [f for f in in_diff if f not in read]
+    in_saved = files_in_saved_output(parsed["tools"])
+    seen = read + [f for f in in_diff + in_saved if f not in read]
+    seen = list(dict.fromkeys(seen))
     staged = meta["staged"]
     unchanged = workspace_fingerprint(ws) == before
     status = "ok"
@@ -336,6 +384,7 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
         "findings": findings, "done": done, "nonconforming_lines": junk,
         "files_read": read,
         "files_in_diff_output": in_diff, "diff_output_truncated": diff_truncated,
+        "files_in_saved_output": in_saved,
         "files_seen": seen,
         "staged_files_read": [f for f in staged if f in read],
         "bug_files_read": [f for f in meta["bug_files"] if f in read],
