@@ -55,3 +55,18 @@ We plan two models, and the model has to be part of what is locked: results from
 ## One repeat per workspace (`REPEATS=1`)
 
 Compute is limited. At one repeat a run is 8 reviews (6 buggy sizes plus 2 clean controls). Repeats re-sample the model at the same ordering, which is the least valuable use of compute (see seeds above). The setting can be raised later and `./exp.sh run` will add the missing reviews, since finished reviews are skipped and `REPEATS` is not a locked setting.
+
+## Keep OpenCode's default output cap
+
+OpenCode does not hand a long command output to the model in full: `git diff --cached` on a large pull request is cut down (the full diff is about 120k characters at N=14 and 311k at N=34). The agent has to open the files it didn't get itself. We do not raise or work around this limit.
+
+The reviewer here is an agent, and real agentic reviewers also decide what to open and run inside a tool harness with its own limits. Which files the agent chooses to look at, and what the harness shows it for free, is part of the system being measured, not noise to remove. Raising the cap would model a different kind of reviewer (one that gets the whole diff in its prompt).
+
+What this means for the analysis:
+
+- **Report it, don't correct for it.** Every result records `diff_output_truncated` and `files_seen`. `./exp.sh score` prints them next to recall: per review (`seen` = bug files the reviewer saw, `trunc` = whether OpenCode cut a diff short) and per N (mean recall, mean share of bug files seen, share of reviews with a truncated diff). It also labels each missed bug "never seen" or "seen", and writes the same columns to `scores.csv`. Always quote recall together with these.
+- **Scope the claim.** The result is about an OpenCode-style agent with default tool limits. It says how reviewer performance changes with PR size for that kind of system. It does not, on its own, show that the model's attention degrades with context, because part of any drop may be coverage the harness never gave it.
+- **Harness-specific.** How much of a PR is shown for free is a property of this harness. Other agentic reviewers may behave differently, so do not generalize the shape of the trend beyond that.
+- **Optional later:** a condition where the full diff is delivered would separate the tooling effect from the model effect. It is not part of the core design, because compute is limited.
+
+Open detail: the README says OpenCode keeps roughly the tail of a long output, while the `files_in_diffs` comment in `run_reviews.py` says the first and last 25k characters. One of them is wrong, and the truth should be confirmed before interpreting `files_seen`.
