@@ -2,7 +2,12 @@
 """Score review results against the bug suite.
 
 Usage:
-  python score.py bug_suite.json known_issues.json <results_dir_or_run.json> [...] [--csv out.csv]
+  python score.py bug_suite.json known_issues.json <results_dir_or_run.json> [...]
+                  [--csv out.csv] [--bug-csv bugs.csv]
+
+--csv writes one row per review. --bug-csv writes one row per (review, bug): whether
+it was detected, whether its line was shown, and its file's position in the diff the
+reviewer was given (presented_pos, 1 = first), for position analyses.
 
 A finding is a true positive when its file matches and its line is exactly the
 bug's line. Other findings are classed with known_issues.json:
@@ -38,11 +43,15 @@ def load_runs(paths: list[str]) -> list[tuple[Path, dict]]:
 
 def main() -> int:
     argv = sys.argv[1:]
-    csv_path = None
-    if "--csv" in argv:
-        i = argv.index("--csv")
-        csv_path = argv[i + 1]
-        del argv[i:i + 2]
+    csv_path = bug_csv_path = None
+    for flag in ("--csv", "--bug-csv"):
+        if flag in argv:
+            i = argv.index(flag)
+            if flag == "--csv":
+                csv_path = argv[i + 1]
+            else:
+                bug_csv_path = argv[i + 1]
+            del argv[i:i + 2]
     if len(argv) < 3:
         print(__doc__)
         return 1
@@ -50,7 +59,7 @@ def main() -> int:
     known = {(k["file"], k["line"]): k for k in json.loads(Path(argv[1]).read_text())}
     bugs = {b["id"]: b for b in suite["bugs"]}
 
-    rows, per_bug = [], defaultdict(lambda: defaultdict(list))
+    rows, bug_rows, per_bug = [], [], defaultdict(lambda: defaultdict(list))
     for path, run in load_runs(argv[2:]):
         clean = bool(run.get("clean"))
         ids = [] if clean else (run.get("bug_ids") or [b for b in bugs])
@@ -69,8 +78,21 @@ def main() -> int:
         # results made before that was recorded leave these columns blank)
         shown = run.get("bug_lines_shown")
         has_shown = shown is not None and bool(ids)
+        # Runs made before presented_order was recorded leave the position columns blank.
+        order = run.get("presented_order") or []
         for i in ids:
             per_bug[i][run["n"]].append(i in found)
+            pos = order.index(bugs[i]["file"]) + 1 if bugs[i]["file"] in order else ""
+            bug_rows.append({
+                "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
+                "repeat": run.get("repeat", ""), "order_mode": run.get("order_mode", "alpha"),
+                "bug": i, "detected": int(i in found),
+                "line_shown": int(bool(shown.get(i))) if has_shown else "",
+                "presented_pos": pos,
+                "presented_pos_pct": round(pos / len(order), 3) if pos else "",
+                "line_pos_pct": bugs[i].get("position_pct", ""),
+                "diff_output_truncated": run.get("diff_output_truncated", ""),
+            })
         rows.append({
             "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
             "clean": clean, "repeat": run.get("repeat", ""),
@@ -135,6 +157,12 @@ def main() -> int:
             w.writeheader()
             w.writerows(rows)
         print(f"\nwrote {csv_path}")
+    if bug_csv_path and bug_rows:
+        with open(bug_csv_path, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(bug_rows[0]))
+            w.writeheader()
+            w.writerows(bug_rows)
+        print(f"wrote {bug_csv_path}")
     return 0
 
 

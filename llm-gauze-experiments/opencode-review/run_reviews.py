@@ -12,6 +12,17 @@ For each workspace listed in the workspace index and each repeat, this:
 Runs that fail (no DONE, API error, timeout) are retried up to --retries times.
 Finished runs are skipped on re-launch, so it is safe to stop and restart.
 
+File order (--order): `git diff --cached` lists files alphabetically, which ties
+each bug file to a fixed position in the diff and moves it later as N grows.
+With --order shuffle (the default), every review gets its own random order of
+the staged files, seeded by (--order-seed, --order-key, workspace, repeat):
+retries and resumed batches see the same order, and experiments with different
+keys (exp.sh passes RUN_NAME) get different orders for the same workspace. The
+order reaches git as diff.orderFile through GIT_CONFIG_* environment variables,
+so nothing is written into the workspace and the order file stays outside it.
+Each result records the order presented and the order actually seen in the
+agent's own `git diff` output. See rationale.md, "File order in the pull request".
+
 Normally run through ../exp.sh (`./exp.sh test`, `./exp.sh run`). Direct use:
   python3 run_reviews.py --workspaces ../../../llm-gauze-workspaces/my-run --index ../state/my-run/index.json \
       --results results/<you> --config ../env-setup/opencode.json \
@@ -31,6 +42,7 @@ import bisect
 import hashlib
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -270,6 +282,60 @@ def lines_shown(tools: list[dict], ws: Path, sd: StagedDiff) -> set[tuple[str, i
     return shown
 
 
+# --- file order -------------------------------------------------------------
+
+def order_seed(base_seed: int, key: str, workspace: str, repeat: int) -> int:
+    """Per-review seed: the same across retries and resumed batches, different per review.
+
+    key (the RUN_NAME) keeps two experiments with the same design, e.g. two
+    teammates' runs, from drawing identical orders for the same review.
+    """
+    digest = hashlib.sha256(f"{base_seed}:{key}:{workspace}:{repeat}".encode()).hexdigest()
+    return int(digest[:16], 16)
+
+
+def presented_order(staged: list[str], mode: str, seed: int) -> list[str]:
+    """The order the staged files appear in `git diff --cached` for one review."""
+    files = sorted(staged)  # alphabetical is what git does by default
+    if mode == "shuffle":
+        random.Random(seed).shuffle(files)
+    return files
+
+
+def order_env(env: dict, order_file: Path) -> dict:
+    """Copy of env that makes every git call in the review list files in order_file's order.
+
+    Uses GIT_CONFIG_COUNT/KEY/VALUE (git >= 2.31), appending to any entries already
+    set, so the workspace's .git/config is never touched.
+    """
+    out = dict(env)
+    i = int(out.get("GIT_CONFIG_COUNT", "0") or 0)
+    out[f"GIT_CONFIG_KEY_{i}"] = "diff.orderFile"
+    out[f"GIT_CONFIG_VALUE_{i}"] = str(order_file)
+    out["GIT_CONFIG_COUNT"] = str(i + 1)
+    return out
+
+
+def git_diff_order(ws: Path, env: dict) -> list[str]:
+    """What `git diff --cached --name-only` lists with this env (to check the order took)."""
+    return subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=ws, env=env,
+                          capture_output=True, text=True, check=True).stdout.split()
+
+
+def diff_order_seen(tools: list[dict], staged: list[str]) -> list[str]:
+    """Staged files in the order their `diff --git` headers first appeared in the agent's
+    own `git diff` output. Used to check the order reached the agent's shell."""
+    staged_set, seen = set(staged), []
+    for t in tools:
+        if not (t["tool"] == "bash" and t["status"] == "completed"
+                and GIT_DIFF_CMD.search(str((t["input"] or {}).get("command", "")))):
+            continue
+        for m in re.finditer(r"(?m)^diff --git a/(\S+) b/", str(t.get("output", ""))):
+            if m.group(1) in staged_set and m.group(1) not in seen:
+                seen.append(m.group(1))
+    return seen
+
+
 def diff_output_truncated(tools: list[dict]) -> bool:
     """Whether OpenCode cut short the output of any `git diff` the reviewer ran."""
     return any(t["tool"] == "bash" and t["status"] == "completed"
@@ -459,6 +525,7 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
         "findings": findings, "done": done, "nonconforming_lines": junk,
         "files_read": read,
         "diff_output_truncated": diff_output_truncated(parsed["tools"]),
+        "diff_order_seen": diff_order_seen(parsed["tools"], staged),
         "bug_lines_shown": bug_shown, "bug_line_mismatch": bug_mismatch,
         "staged_files_read": [f for f in staged if f in read],
         "bug_files_read": [f for f in meta["bug_files"] if f in read],
@@ -496,6 +563,13 @@ def main() -> int:
     ap.add_argument("--opencode-bin", default="opencode")
     ap.add_argument("--opencode-version",
                     help="refuse to run unless `opencode --version` is exactly this (exp.sh pins it)")
+    ap.add_argument("--order", choices=["shuffle", "alpha"], default="shuffle",
+                    help="file order in `git diff --cached`: a new random order per review "
+                         "(default), or git's alphabetical order")
+    ap.add_argument("--order-seed", type=int, default=630,
+                    help="base seed for --order shuffle; combined with --order-key, workspace and repeat")
+    ap.add_argument("--order-key", default="",
+                    help="extra seed input, unique per experiment (exp.sh passes RUN_NAME)")
     ap.add_argument("--suite", type=Path,
                     help="bug_suite.json; needed to record, per bug, whether its line was shown")
     args = ap.parse_args()
@@ -580,10 +654,19 @@ def main() -> int:
             if result_path.exists() and json.loads(result_path.read_text()).get("status") == "ok":
                 print(f"[{done_count}/{total}] {name} r{r}: already done")
                 continue
+            # File order for this review: the same across its retry attempts.
+            seed = order_seed(args.order_seed, args.order_key, name, r)
+            order = presented_order(meta["staged"], args.order, seed)
+            order_file = out_dir / f"r{r}.order.txt"  # in results, outside the workspace
+            order_file.write_text("\n".join(order) + "\n")
+            run_env = order_env(env, order_file)
+            if git_diff_order(ws, run_env) != order:
+                sys.exit(f"STOP: git did not apply the file order for {name} r{r}; "
+                         "needs git >= 2.31 (GIT_CONFIG_COUNT support)")
             for attempt in range(1, args.retries + 2):
                 events_path = out_dir / f"r{r}.a{attempt}.events.jsonl"
                 print(f"[{done_count}/{total}] {name} r{r} attempt {attempt} ...", flush=True)
-                res = run_once(args, ws, meta, prompt, events_path, env)
+                res = run_once(args, ws, meta, prompt, events_path, run_env)
                 record = {
                     "model": model, "variant": args.variant, "opencode_version": version,
                     "workspace": name, "n": meta["N"], "K": meta["K"],
@@ -591,6 +674,7 @@ def main() -> int:
                     "bug_ids": [] if meta["clean"] else meta["bug_ids"],
                     "staged_lines": meta["staged_lines"], "staged_tokens_est": meta["staged_tokens_est"],
                     "repeat": r, "attempt": attempt, "commit": meta["commit"],
+                    "order_mode": args.order, "order_seed": seed, "presented_order": order,
                     "events_log": events_path.name,
                     "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     **res,
