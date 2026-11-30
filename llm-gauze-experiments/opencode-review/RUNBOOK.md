@@ -35,7 +35,7 @@ This takes a few seconds. With the default settings it creates 21 workspaces (N 
 ./exp.sh test
 ```
 
-This reviews the smallest and largest workspace once each. Both lines must say `ok`: status `ok`, at least one finding, at least one file seen, and `leaks=0`. `blocked=N` is fine; it means OpenCode stopped the agent from reaching outside its workspace. If either line says `FAIL`, stop and report the two `r1.json` result files under `results/<RUN_NAME>/`.
+This reviews the smallest and largest workspace once each. Both lines must say `ok`: status `ok`, at least one finding, at least one file read or bug line shown, and `leaks=0`. `blocked=N` is fine; it means OpenCode stopped the agent from reaching outside its workspace. If either line says `FAIL`, stop and report the two `r1.json` result files under `results/<RUN_NAME>/`.
 
 Note how long the 34-file review took. If it is over about an hour, tell the user that `TIMEOUT` (default 10800 s) may need raising.
 
@@ -65,6 +65,6 @@ Only after `./exp.sh status` says no batch is running:
 ./exp.sh score
 ```
 
-This prints a table per review, mean recall by N and a per-bug detection grid, and writes `results/<RUN_NAME>/scores.csv`. Each missed bug is labelled **never seen** (the agent neither opened its file nor saw it in diff output) or **seen** (it had the code and still missed the bug). To combine experiments, pass their folders, for example `./exp.sh score results/alice-deepseek-all14 results/bob-deepseek-all14`. Only combine folders whose `settings.txt` files match.
+This prints a table per review, mean recall by N and a per-bug detection grid, and writes `results/<RUN_NAME>/scores.csv`. Each missed bug is labelled **never shown** (its line was not in anything the agent was shown) or **shown** (it had the line and still missed the bug). To combine experiments, pass their folders, for example `./exp.sh score results/alice-deepseek-all14 results/bob-deepseek-all14`. Only combine folders whose `settings.txt` files match.
 
 Findings that aren't injected bugs count as false positives unless they're listed in `opencode-review/known_issues.json`. Report new candidates to the user instead of adding them yourself; each one has to be checked against the clean code first.

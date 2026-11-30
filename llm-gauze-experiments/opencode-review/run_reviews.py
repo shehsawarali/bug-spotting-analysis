@@ -27,6 +27,7 @@ blocked are only recorded, under "blocked_outside_attempts".
 from __future__ import annotations
 
 import argparse
+import bisect
 import hashlib
 import json
 import os
@@ -142,71 +143,138 @@ def files_read(tools: list[dict], ws: Path) -> list[str]:
     return seen
 
 
-DIFF_HEADER = re.compile(r"^diff --git a/(\S+) b/", re.M)
+# --- what the reviewer was shown ----------------------------------------------
+#
+# The question per bug is: was the bug's line in anything the agent was shown? A tool
+# output is mapped to (file, line number) pairs, exactly, and the bug's line is looked up.
+#
+# OpenCode caps one tool output at 2,000 lines or 51,200 bytes (checked in 1.19.4), saves the
+# full output under <data dir>/opencode/tool-output/ and shows the model a truncated copy that
+# starts with `...output truncated...`. At N=14 the visible part was the tail of the diff; at
+# N=34 in one review it was a window from the middle, so it is never assumed to be the tail.
+# The visible text is located inside the workspace's own staged diff instead.
+
+TRUNC_MARKER = "...output truncated..."
+GIT_DIFF_CMD = re.compile(r"\bgit\s+diff\b")
+DIFF_HEADER_LINE = re.compile(r"^diff --git a/(\S+) b/\S+$")
+HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+NUMBERED = re.compile(r"^\s*(\d+): ?(.*)$")          # read tool: "N: text"
+GREP_PATH = re.compile(r"^(\S.*):$")                  # grep tool: "<path>:"
+GREP_LINE = re.compile(r"^\s+Line (\d+): ?(.*)$")      # grep tool: "  Line N: text"
 
 
-def files_in_diffs(tools: list[dict]) -> tuple[list[str], bool]:
-    """Files whose diff the reviewer actually received from git diff, and whether
-    OpenCode truncated any diff output.
+class StagedDiff:
+    """A workspace's `git diff --cached`, indexed so that a piece of text can be placed in it
+    and mapped to (file, line number) pairs."""
 
-    OpenCode caps one tool output at 2,000 lines or 51,200 bytes (checked in 1.19.4),
-    saves the full output under <data dir>/opencode/tool-output/ and shows the model a
-    truncated copy with `...output truncated...` at the top. At N=14 the visible part
-    was the tail of the diff; at N=34 in one review it was a window from the middle, so
-    do not assume it is always the tail. Files the agent then reads from the saved
-    output are counted by files_in_saved_output()."""
-    seen, truncated = [], False
-    for t in tools:
-        if t["tool"] != "bash" or t["status"] != "completed":
-            continue
-        if not str((t["input"] or {}).get("command", "")).startswith("git diff"):
-            continue
-        out = t.get("output", "")
-        truncated |= "output truncated" in out
-        for f in DIFF_HEADER.findall(out):
-            if f not in seen:
-                seen.append(f)
-    return seen, truncated
-
-
-SAVED_LINE = re.compile(r"^\s*(\d+): ?(.*)$")
-SAVED_HEADER = re.compile(r"^diff --git a/(\S+) b/")
-
-
-def files_in_saved_output(tools: list[dict]) -> list[str]:
-    """Files whose diff the reviewer read from OpenCode's saved copy of a truncated output.
-
-    When `git diff` output is truncated, the agent can open the full output with the read
-    tool (a file under .../tool-output/). The read tool returns lines as `N: text`, about
-    50 KB at a time. A file counts as seen once at least one real hunk line of it (a `+`,
-    `-` or context line, not a header line) was shown. The file a line belongs to is the last
-    `diff --git` header seen earlier in the same saved file, across reads, so a read that
-    starts mid-file still counts if an earlier read showed that file's header. A read that
-    starts mid-file with no earlier header cannot be attributed, so this is a lower bound.
-    Grep results on the saved file show snippets, not whole files, and are not counted.
-    """
-    seen: list[str] = []
-    current: dict[str, str] = {}  # saved file path -> file whose diff the last shown line was in
-    for t in tools:
-        if t["tool"] != "read" or t["status"] != "completed":
-            continue
-        inp = t["input"] or {}
-        p = next((v for k, v in inp.items() if "path" in k.lower() and isinstance(v, str)), "")
-        if "/tool-output/" not in p:
-            continue
-        for raw in str(t.get("output", "")).splitlines():
-            m = SAVED_LINE.match(raw)
-            if not m:
-                continue
-            text = m.group(2)
-            h = SAVED_HEADER.match(text)
+    def __init__(self, text: str):
+        self.text = text
+        self.lines = text.split("\n")
+        self.starts: list[int] = []                       # char offset of each diff line
+        self.where: dict[int, tuple[str, int]] = {}       # diff line index -> (file, line number)
+        self.content: dict[tuple[str, int], str] = {}     # (file, line number) -> line text
+        pos, cur, new = 0, None, None
+        for i, line in enumerate(self.lines):
+            self.starts.append(pos)
+            pos += len(line) + 1
+            h = DIFF_HEADER_LINE.match(line)
             if h:
-                current[p] = h.group(1)
+                cur, new = h.group(1), None
                 continue
-            f = current.get(p)
-            if f and f not in seen and text[:1] in ("+", "-", " ") and not text.startswith(("+++", "---")):
-                seen.append(f)
-    return seen
+            m = HUNK_HEADER.match(line)
+            if m:
+                new = int(m.group(1))
+                continue
+            if cur is None or new is None:
+                continue                                   # still in the file header
+            if line.startswith("+"):
+                self.where[i] = (cur, new)
+                self.content[(cur, new)] = line[1:]
+                new += 1
+            elif line.startswith(" "):
+                new += 1
+
+    def lines_in(self, part: str) -> list[int]:
+        """Indexes of the diff lines that `part` shows in full. Empty if `part` cannot be placed
+        exactly once (a lower bound: a repeated snippet is not guessed at)."""
+        if not part:
+            return []
+        at = self.text.find(part)
+        if at < 0 or self.text.find(part, at + 1) >= 0:
+            return []
+        end, out = at + len(part), []
+        for i in range(bisect.bisect_left(self.starts, at), len(self.lines)):
+            if self.starts[i] + len(self.lines[i]) + 1 > end:   # line not fully inside `part`
+                break
+            out.append(i)
+        return out
+
+    def shown_in(self, text: str) -> set[tuple[str, int]]:
+        """(file, line) pairs shown by diff text. It is split at each `diff --git` header and
+        every piece is placed on its own, so output that skips files or starts mid-file works."""
+        shown: set[tuple[str, int]] = set()
+        for part in re.split(r"(?m)^(?=diff --git )", text):
+            shown.update(self.where[i] for i in self.lines_in(part) if i in self.where)
+        return shown
+
+
+def staged_diff(ws: Path, env: dict) -> StagedDiff:
+    out = subprocess.run(["git", "--no-pager", "diff", "--cached"], cwd=ws, env=env,
+                         capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         check=True).stdout
+    return StagedDiff(out)
+
+
+def _in_workspace(path: str, ws: Path) -> str | None:
+    p = Path(os.path.expanduser(path))
+    p = p if p.is_absolute() else ws / p
+    try:
+        return str(p.resolve().relative_to(ws.resolve()))
+    except ValueError:
+        return None
+
+
+def lines_shown(tools: list[dict], ws: Path, sd: StagedDiff) -> set[tuple[str, int]]:
+    """Every (file, line number) that a completed tool call showed the reviewer.
+
+    - bash `git diff ...`: the visible text (without the truncation notice), placed in the diff.
+    - read of a workspace file: the `N: text` lines, so exactly the lines returned.
+    - read of OpenCode's saved copy of a truncated output: its text, placed in the diff.
+    - grep: `Line N:` matches under each file path.
+    Not counted: anything that cannot be placed exactly once in the staged diff.
+    """
+    shown: set[tuple[str, int]] = set()
+    for t in tools:
+        if t["status"] != "completed":
+            continue
+        inp, out = t["input"] or {}, str(t.get("output", ""))
+        if t["tool"] == "bash" and GIT_DIFF_CMD.search(str(inp.get("command", ""))):
+            if out.startswith(TRUNC_MARKER):
+                pieces = out.split("\n\n", 2)    # notice, "Full output saved to ...", visible text
+                out = pieces[2] if len(pieces) == 3 else ""
+            shown |= sd.shown_in(out)
+        elif t["tool"] == "read" and "<type>file</type>" in out:
+            path = next((v for k, v in inp.items() if "path" in k.lower() and isinstance(v, str)), "")
+            rows = [m.groups() for m in map(NUMBERED.match, out.splitlines()) if m]
+            if "/tool-output/" in path:
+                shown |= sd.shown_in("\n".join(text for _, text in rows) + "\n")
+            elif (rel := _in_workspace(path, ws)) is not None:
+                shown.update((rel, int(n)) for n, _ in rows)
+        elif t["tool"] == "grep":
+            cur = None
+            for raw in out.splitlines():
+                if (g := GREP_LINE.match(raw)) and cur:
+                    shown.add((cur, int(g.group(1))))
+                elif (g := GREP_PATH.match(raw)):
+                    cur = _in_workspace(g.group(1), ws)
+    return shown
+
+
+def diff_output_truncated(tools: list[dict]) -> bool:
+    """Whether OpenCode cut short the output of any `git diff` the reviewer ran."""
+    return any(t["tool"] == "bash" and t["status"] == "completed"
+               and GIT_DIFF_CMD.search(str((t["input"] or {}).get("command", "")))
+               and "output truncated" in str(t.get("output", "")) for t in tools)
 
 
 LEAK_MARKERS = ("bug_suite", "bug-suite", "known_issues", "apply_bugs", "test_zz_repro",
@@ -355,11 +423,18 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
     parsed = parse_events(events_path)
     findings, done, junk = parse_final(parsed["final_text"])
     read = files_read(parsed["tools"], ws)
-    in_diff, diff_truncated = files_in_diffs(parsed["tools"])
-    in_saved = files_in_saved_output(parsed["tools"])
-    seen = read + [f for f in in_diff + in_saved if f not in read]
-    seen = list(dict.fromkeys(seen))
     staged = meta["staged"]
+    # Per bug: was its line in anything the reviewer was shown? Clean controls have no bugs.
+    sd = staged_diff(ws, env)
+    shown = lines_shown(parsed["tools"], ws, sd)
+    bug_shown, bug_mismatch = {}, []
+    for bid in ([] if meta["clean"] else meta["bug_ids"]):
+        if bid not in args.bug_lines:
+            continue
+        bug_file, bug_line, buggy_text = args.bug_lines[bid]
+        bug_shown[bid] = (bug_file, bug_line) in shown
+        if sd.content.get((bug_file, bug_line), "").strip() != buggy_text.strip():
+            bug_mismatch.append(bid)       # the suite's line number does not match the workspace
     unchanged = workspace_fingerprint(ws) == before
     status = "ok"
     if timed_out:
@@ -383,12 +458,10 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
         "status": status, "returncode": proc.returncode, "duration_s": duration,
         "findings": findings, "done": done, "nonconforming_lines": junk,
         "files_read": read,
-        "files_in_diff_output": in_diff, "diff_output_truncated": diff_truncated,
-        "files_in_saved_output": in_saved,
-        "files_seen": seen,
+        "diff_output_truncated": diff_output_truncated(parsed["tools"]),
+        "bug_lines_shown": bug_shown, "bug_line_mismatch": bug_mismatch,
         "staged_files_read": [f for f in staged if f in read],
         "bug_files_read": [f for f in meta["bug_files"] if f in read],
-        "bug_files_seen": [f for f in meta["bug_files"] if f in seen],
         "ran_git_diff": any(t["tool"] == "bash" and "git diff" in str(t["input"].get("command", ""))
                             for t in parsed["tools"]),
         "tool_calls": len(parsed["tools"]),
@@ -421,12 +494,18 @@ def main() -> int:
     ap.add_argument("--retries", type=int, default=2, help="extra attempts for a failed run")
     ap.add_argument("--pause", type=float, default=5.0, help="seconds between runs (rate limits)")
     ap.add_argument("--opencode-bin", default="opencode")
+    ap.add_argument("--suite", type=Path,
+                    help="bug_suite.json; needed to record, per bug, whether its line was shown")
     args = ap.parse_args()
 
     ws_root = args.workspaces.expanduser().resolve()
     res_root = args.results.expanduser().resolve()
     data_dir = args.data_dir.expanduser().resolve()
     prompt = args.prompt.expanduser().read_text()
+    args.bug_lines = {}
+    if args.suite:
+        args.bug_lines = {b["id"]: (b["file"], b["line"], b["buggy"])
+                          for b in json.loads(args.suite.expanduser().read_text())["bugs"]}
     index_path = (args.index.expanduser().resolve() if args.index else ws_root / "index.json")
     index = json.loads(index_path.read_text())
     names = args.only or sorted(index)
@@ -514,7 +593,7 @@ def main() -> int:
                 }
                 result_path.write_text(json.dumps(record, indent=2))
                 print(f"    {res['status']}: {len(res['findings'])} findings, "
-                      f"saw {len(res['bug_files_seen'])}/{meta['K']} bug files, {res['duration_s']}s")
+                      f"{'bug lines shown ' + str(sum(res['bug_lines_shown'].values())) + '/' + str(len(res['bug_lines_shown'])) if res['bug_lines_shown'] else 'clean control'}, {res['duration_s']}s")
                 if res["status"] == "workspace_modified":
                     sys.exit(f"STOP: agent modified {ws}; rebuild it and check permissions")
                 if res["status"] == "wrong_workspace":

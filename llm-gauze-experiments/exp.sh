@@ -87,7 +87,7 @@ PY
 
 runner_args() {
   printf '%s\n' --workspaces "$WORKSPACES" --index "$INDEX" --results "$RESULTS" \
-    --config "$CONFIG" --data-dir "$DATA" --prompt "$PROMPT" --model "$MODEL" \
+    --config "$CONFIG" --data-dir "$DATA" --prompt "$PROMPT" --model "$MODEL" --suite "$SUITE" \
     --timeout "$TIMEOUT" --retries "$RETRIES" --pause "$PAUSE"
 }
 
@@ -258,10 +258,12 @@ for ws in sys.argv[2:]:
     if not f.exists():
         print(f"  FAIL  {ws}: no result"); good = False; continue
     r = json.loads(f.read_text())
-    checks = [r["status"] == "ok", bool(r["findings"]), bool(r.get("files_seen", r["files_read"])), not r["leak_evidence"]]
+    shown = r.get("bug_lines_shown") or {}
+    checks = [r["status"] == "ok", bool(r["findings"]), bool(r["files_read"]) or any(shown.values()),
+              not r["leak_evidence"], not r.get("bug_line_mismatch")]
     good &= all(checks)
     print(f"  {'ok  ' if all(checks) else 'FAIL'}  {ws}: status={r['status']} findings={len(r['findings'])} "
-          f"bug_files_seen={len(r.get('bug_files_seen', []))}/{r['K']} leaks={len(r['leak_evidence'])} "
+          f"bug_lines_shown={sum(shown.values())}/{len(shown)} leaks={len(r['leak_evidence'])} "
           f"blocked={len(r.get('blocked_outside_attempts', []))} took {r['duration_s']:.0f}s")
 print("Looks good. Next: ./exp.sh run" if good else "Something is off: look at the result files before a full run.")
 PY

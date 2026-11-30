@@ -76,7 +76,7 @@ git log --oneline                     # one commit: "Initial commit"
 git diff --cached --name-status       # 20 lines, all starting with "A"
 ```
 
-**How the reviewer sees a large pull request.** OpenCode keeps only the *end* of a long command output (roughly the last 8k to 50k characters, varying between runs) and drops the rest. The full diff is about 120k characters at N = 14 and 311k at N = 34, so `git diff --cached` shows the reviewer only the last few files in alphabetical order. It has to open the others itself. This is how the reviewer genuinely behaves on a big pull request, so it's part of what the experiment measures, and every result records it (`diff_output_truncated`, `files_seen`).
+**How the reviewer sees a large pull request.** OpenCode caps one tool output at 2,000 lines or 51,200 bytes (checked in 1.19.4). Longer output is cut down, with `...output truncated...` at the top, and the full output is saved to a file the agent can open with its read tool. The full `git diff --cached` is 143,266 characters (3,638 lines) at N = 14 and 310,759 (8,003 lines) at N = 34, so the agent is shown at most about a third of it at N = 14 and about a sixth at N = 34. At N = 14 the visible part was exactly the end of the diff; at N = 34, in the one review we have, it was a window from about 47% to 63% of the diff (cause not verified), so do not assume it is the end. The agent has to open the rest itself. This is how the reviewer genuinely behaves on a big pull request, so it's part of what the experiment measures. Every result records `diff_output_truncated` and, for each bug, whether its line was shown to the agent at all (`bug_lines_shown`).
 
 ## Experiment settings
 
@@ -133,8 +133,9 @@ Each review writes `results/<RUN_NAME>/<workspace>/r<repeat>.json`. Its main fie
 |---|---|
 | `status` | `ok` if the review finished and printed `DONE`. Otherwise `timeout`, `api_error`, `no_done`, `leaked`, `wrong_workspace` or `workspace_modified`. **Only `ok` reviews are scored.** Failed reviews are retried up to `RETRIES` times. |
 | `findings` | The bugs the reviewer reported: file, line, explanation. |
-| `files_seen` | Every file the reviewer saw: opened with its read tool, shown in `git diff` output, or read from OpenCode's saved copy of a truncated output. `files_read`, `files_in_diff_output` and `files_in_saved_output` give the three parts. It is a **lower bound**: a diff window that starts mid-file, and grep results on the saved output, are not counted. |
-| `bug_files_seen` | The bug files among them. |
+| `bug_lines_shown` | For each injected bug, whether its line was in anything the reviewer was shown: a `git diff` output (the visible part), a `read` of a workspace file (exactly the lines returned), a `read` of OpenCode's saved copy of a truncated output, or a `grep` match. Exact, not per file. A line is not counted if the text cannot be placed exactly once in the staged diff, or if only part of the line was shown, so it can understate exposure but never overstate it. Empty for clean controls. |
+| `bug_line_mismatch` | Bugs whose line in the suite does not match the workspace. Must be empty. |
+| `files_read` | Files the reviewer opened with its read tool. Raw evidence only; it says nothing about which lines were shown. |
 | `diff_output_truncated` | Whether OpenCode cut a `git diff` output short (see [How an experiment works](#how-an-experiment-works)). |
 | `leak_evidence` | Tool calls that got data from outside the workspace. Must be empty. |
 | `wrong_workspace_evidence` | Signs that OpenCode was working in another folder. Must be empty. |
@@ -148,7 +149,7 @@ Next to them, `settings.txt`, `experiment.conf.snapshot` and `config_snapshot/` 
 - mean recall at each N, which is the main curve;
 - a grid of each bug's detection rate at each N.
 
-It also writes `scores.csv`. Each missed bug is labelled **never seen** (its file was neither opened nor shown in diff output) or **seen** (the reviewer had the code and still missed the bug). That's the difference between a review that didn't cover the whole pull request and one that read the code without noticing the bug.
+It also writes `scores.csv`. Each missed bug is labelled **never shown** (its line was not in anything the reviewer was shown) or **shown** (the reviewer had the line and still missed the bug). That's the difference between a review that didn't cover the whole pull request and one that read the code without noticing the bug.
 
 A finding that isn't an injected bug is a **false positive**, unless it's listed in `opencode-review/known_issues.json`. That file holds:
 - real bugs already present in llm-gauze, which the reviewer found (`preexisting`);
@@ -254,7 +255,7 @@ There were no false positives, and every reported bug was at its exact line. Wit
 ## Caveats
 
 - One small repository (at most ~74k tokens) and one model so far.
-- OpenCode truncates long `git diff` output to a varying tail, so how much of the pull request the reviewer gets "for free" varies between runs. `files_seen` records it; analyses should account for it.
+- OpenCode truncates long `git diff` output to a varying tail, so how much of the pull request the reviewer gets "for free" varies between runs. `diff_output_truncated` and `bug_lines_shown` record it; analyses should account for it.
 - llm-gauze is largely AI-written and densely documented, which may make bugs easier to spot.
 - The bugs were written by an LLM.
 - Two early runs read the answer key and were discarded: one through `git diff --no-index`, one because OpenCode ran in the repository instead of the workspace. Both routes are now blocked and detected.
