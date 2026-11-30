@@ -494,6 +494,8 @@ def main() -> int:
     ap.add_argument("--retries", type=int, default=2, help="extra attempts for a failed run")
     ap.add_argument("--pause", type=float, default=5.0, help="seconds between runs (rate limits)")
     ap.add_argument("--opencode-bin", default="opencode")
+    ap.add_argument("--opencode-version",
+                    help="refuse to run unless `opencode --version` is exactly this (exp.sh pins it)")
     ap.add_argument("--suite", type=Path,
                     help="bug_suite.json; needed to record, per bug, whether its line was shown")
     args = ap.parse_args()
@@ -560,6 +562,8 @@ def main() -> int:
                                  text=True, timeout=60).stdout.strip()
     except (OSError, subprocess.TimeoutExpired) as exc:
         sys.exit(f"cannot run {args.opencode_bin}: {exc}")
+    if args.opencode_version and version.splitlines()[-1:] != [args.opencode_version]:
+        sys.exit(f"STOP: opencode is {version!r}, but this experiment is pinned to {args.opencode_version}")
 
     total = len(names) * args.repeats
     done_count = 0

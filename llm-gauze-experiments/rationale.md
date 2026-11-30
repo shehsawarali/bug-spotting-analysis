@@ -71,3 +71,11 @@ What this means for the analysis:
 - **Optional later:** a condition where the full diff is delivered would separate the tooling effect from the model effect. It is not part of the core design, because compute is limited.
 
 Truncation, as measured on the two existing reviews (OpenCode 1.19.4): the cap is 2,000 lines or 51,200 bytes. At N=14 the visible part was exactly the last 35.7% of the diff. At N=34 it was a window from about 47% to 63% of the diff, which ends mid-line; 63% of the diff is about 196,608 bytes (3 x 64 KiB), which hints that the harness may stop capturing output there. That is a guess from one review. Either way, the bug-line flag does not depend on the visible part being the tail.
+
+## One pinned OpenCode version (1.19.4)
+
+The reviewer's behaviour depends on the OpenCode release: the tool-output cap, how truncated output is shown and saved, and the permission rules that keep the answer key out of reach. Results from different releases are not comparable, so the study runs on one: **1.19.4** (`OPENCODE_VERSION` in `exp.sh`).
+
+Why 1.19.4 and not 1.19.5: it is the version the existing results were made with, the one whose cap (2,000 lines or 51,200 bytes) and saved-output handling were checked against the binary, and the one installed on this machine. The README previously said 1.19.5, which came from an earlier session's isolation tests; those tests have not been re-run on 1.19.4.
+
+It is enforced three ways: `./exp.sh check` fails on any other version, `run_reviews.py` stops before the first review, and the version is part of the locked results settings, so one `RUN_NAME` never mixes releases. To change it, edit `OPENCODE_VERSION`, re-run the isolation checks and the truncation measurements, and use a new `RUN_NAME`.

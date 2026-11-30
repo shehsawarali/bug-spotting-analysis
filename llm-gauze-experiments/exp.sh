@@ -17,6 +17,9 @@ set -euo pipefail
 
 EXP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMMIT="f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb"
+# The one OpenCode version this study runs on. The reviewer's tool-output cap, truncation and
+# isolation behaviour were checked on this version; change it only on purpose, with a new RUN_NAME.
+OPENCODE_VERSION="1.19.4"
 UPSTREAM="https://github.com/ggeorgovassilis/llm-gauze"
 CLEAN="$EXP/llm-gauze-clean"
 SUITE="$EXP/llm-gauze-bug-suite/bug_suite.json"
@@ -72,7 +75,7 @@ design() {
 # What the results depend on: the design plus the reviewer config and prompt.
 settings() {
   design
-  printf 'MODEL=%s\nOPENCODE_JSON=%s\nREVIEW_PROMPT=%s\n' "$MODEL" "$(sha "$CONFIG")" "$(sha "$PROMPT")"
+  printf 'MODEL=%s\nOPENCODE_VERSION=%s\nOPENCODE_JSON=%s\nREVIEW_PROMPT=%s\n' "$MODEL" "$OPENCODE_VERSION" "$(sha "$CONFIG")" "$(sha "$PROMPT")"
 }
 
 logged_in() {
@@ -88,6 +91,7 @@ PY
 runner_args() {
   printf '%s\n' --workspaces "$WORKSPACES" --index "$INDEX" --results "$RESULTS" \
     --config "$CONFIG" --data-dir "$DATA" --prompt "$PROMPT" --model "$MODEL" --suite "$SUITE" \
+    --opencode-version "$OPENCODE_VERSION" \
     --timeout "$TIMEOUT" --retries "$RETRIES" --pause "$PAUSE"
 }
 
@@ -105,6 +109,7 @@ cmd_settings() {
   say "    RETRIES     $RETRIES"
   say "    PAUSE       $PAUSE s"
   say "  Reviewer (permissions and sampling: env-setup/opencode.json)"
+  say "    opencode    $OPENCODE_VERSION  (pinned)"
   say "    model       $MODEL"
   python3 - "$CONFIG" <<'PY'
 import json, sys
@@ -119,7 +124,7 @@ PY
 cmd_setup() {
   command -v python3 >/dev/null || die "python3 is required"
   command -v git >/dev/null || die "git is required"
-  command -v opencode >/dev/null || die "OpenCode CLI not found. Install it with: curl -fsSL https://opencode.ai/install | bash"
+  command -v opencode >/dev/null || die "OpenCode CLI not found. Install it with: curl -fsSL https://opencode.ai/install | bash -s -- --version $OPENCODE_VERSION"
   if [ ! -d "$CLEAN/.git" ]; then
     say "Cloning llm-gauze into llm-gauze-clean/ ..."
     git clone -q "$UPSTREAM" "$CLEAN"
@@ -152,10 +157,10 @@ cmd_check() {
   say "Preflight for $RUN_NAME"
   if command -v opencode >/dev/null; then
     ver="$(opencode --version 2>/dev/null | tail -1)"
-    ok "opencode $ver"
-    case "$ver" in 1.*) ;; *) say "  note  tested with OpenCode 1.x; on $ver check ./exp.sh test results carefully" ;; esac
+    [ "$ver" = "$OPENCODE_VERSION" ] && ok "opencode $ver (pinned version)" \
+      || bad "opencode is $ver, but this study is pinned to $OPENCODE_VERSION (install it with: curl -fsSL https://opencode.ai/install | bash -s -- --version $OPENCODE_VERSION)"
   else
-    bad "OpenCode CLI not installed (curl -fsSL https://opencode.ai/install | bash)"
+    bad "OpenCode CLI not installed (curl -fsSL https://opencode.ai/install | bash -s -- --version $OPENCODE_VERSION)"
   fi
   if [ -d "$CLEAN/.git" ]; then
     head="$(git -C "$CLEAN" rev-parse HEAD)"

@@ -10,10 +10,10 @@ This is part of the project *LLM Bug Detection in a Growing Review Diff*.
 
 ## Quick start
 
-You need macOS or Linux, Python 3.9+, git, and the OpenCode CLI. Everything was tested with OpenCode 1.19.5; `./exp.sh check` warns you if you're not on a 1.x version.
+You need macOS or Linux, Python 3.9+, git, and the OpenCode CLI. The study is pinned to **OpenCode 1.19.4** (`OPENCODE_VERSION` in `exp.sh`): `./exp.sh check` fails on any other version, `run_reviews.py` refuses to start, and the version is part of the locked results settings.
 
 ```bash
-curl -fsSL https://opencode.ai/install | bash
+curl -fsSL https://opencode.ai/install | bash -s -- --version 1.19.4
 ```
 
 Then, from this folder (`llm-gauze-experiments/`):
@@ -225,7 +225,7 @@ The answer key sits in this repository, so the reviewer must never be able to re
 2. **Permissions.** OpenCode blocks the reviewer from reading, searching or running commands outside its workspace. Its shell is limited to `git diff --cached`, `git diff --staged` and `git status`. `git diff --no-index`, which can print *any* file on disk, is explicitly blocked; an early pilot run read the answer key that way.
 3. **Detection.** Every tool call is checked after each review. A review whose `git status` or `git diff --cached` shows a different repository is marked `wrong_workspace` and stops the batch. A review that got any data from outside its workspace is marked `leaked`, is never scored, and stops the batch. Attempts that OpenCode blocked are only recorded, as `blocked_outside_attempts`.
 
-**How this was tested:** the real OpenCode CLI (1.19.5) ran against a fake model scripted to reach the answer key every way we could think of:
+**How this was tested:** an earlier session reported that the real OpenCode CLI (1.19.5) ran against a fake model scripted to reach the answer key every way we could think of:
 - absolute paths and `../` paths, including the `../../` route from the default workspace location;
 - glob and grep outside the workspace;
 - `cat` and chained commands;
