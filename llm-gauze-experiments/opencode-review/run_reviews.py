@@ -16,12 +16,13 @@ File order (--order): `git diff --cached` lists files alphabetically, which ties
 each bug file to a fixed position in the diff and moves it later as N grows.
 With --order shuffle (the default), every review gets its own random order of
 the staged files, seeded by (--order-seed, --order-key, workspace, repeat):
-retries and resumed batches see the same order, and experiments with different
-keys (exp.sh passes RUN_NAME) get different orders for the same workspace. The
+retries and resumed batches see the same order. exp.sh passes ORDER_KEY
+(<you>-s<seed> by default, without the model), so one person's runs of different
+models get the same orders and teammates get different ones. The
 order reaches git as diff.orderFile through GIT_CONFIG_* environment variables,
 so nothing is written into the workspace and the order file stays outside it.
-Each result records the order presented and the order actually seen in the
-agent's own `git diff` output. See rationale.md, "File order in the pull request".
+Each result records the order presented and, per `git diff` call, the order of
+the file headers in the agent's own output. See rationale.md, "File order in the pull request".
 
 Normally run through ../exp.sh (`./exp.sh test`, `./exp.sh run`). Direct use:
   python3 run_reviews.py --workspaces ../../../llm-gauze-workspaces/my-run --index ../state/my-run/index.json \
@@ -287,8 +288,9 @@ def lines_shown(tools: list[dict], ws: Path, sd: StagedDiff) -> set[tuple[str, i
 def order_seed(base_seed: int, key: str, workspace: str, repeat: int) -> int:
     """Per-review seed: the same across retries and resumed batches, different per review.
 
-    key (the RUN_NAME) keeps two experiments with the same design, e.g. two
-    teammates' runs, from drawing identical orders for the same review.
+    key (ORDER_KEY from exp.sh, <you>-s<seed> by default) keeps two people's runs of the
+    same design from drawing identical orders, while one person's runs of different
+    models share orders, so models are compared on the same file orders.
     """
     digest = hashlib.sha256(f"{base_seed}:{key}:{workspace}:{repeat}".encode()).hexdigest()
     return int(digest[:16], 16)
@@ -322,18 +324,21 @@ def git_diff_order(ws: Path, env: dict) -> list[str]:
                           capture_output=True, text=True, check=True).stdout.split()
 
 
-def diff_order_seen(tools: list[dict], staged: list[str]) -> list[str]:
-    """Staged files in the order their `diff --git` headers first appeared in the agent's
-    own `git diff` output. Used to check the order reached the agent's shell."""
-    staged_set, seen = set(staged), []
+def diff_order_calls(tools: list[dict], staged: list[str]) -> list[list[str]]:
+    """For each `git diff` call, the staged files in the order their `diff --git` headers
+    appear in its output. Order can only be checked within one call: a later per-file
+    diff may show a file that comes earlier in the order. Calls showing no header
+    (--stat, --name-only, empty) are left out."""
+    staged_set, calls = set(staged), []
     for t in tools:
         if not (t["tool"] == "bash" and t["status"] == "completed"
                 and GIT_DIFF_CMD.search(str((t["input"] or {}).get("command", "")))):
             continue
-        for m in re.finditer(r"(?m)^diff --git a/(\S+) b/", str(t.get("output", ""))):
-            if m.group(1) in staged_set and m.group(1) not in seen:
-                seen.append(m.group(1))
-    return seen
+        files = [f for f in re.findall(r"(?m)^diff --git a/(\S+) b/", str(t.get("output", "")))
+                 if f in staged_set]
+        if files:
+            calls.append(files)
+    return calls
 
 
 def diff_output_truncated(tools: list[dict]) -> bool:
@@ -525,7 +530,7 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
         "findings": findings, "done": done, "nonconforming_lines": junk,
         "files_read": read,
         "diff_output_truncated": diff_output_truncated(parsed["tools"]),
-        "diff_order_seen": diff_order_seen(parsed["tools"], staged),
+        "diff_order_calls": diff_order_calls(parsed["tools"], staged),
         "bug_lines_shown": bug_shown, "bug_line_mismatch": bug_mismatch,
         "staged_files_read": [f for f in staged if f in read],
         "bug_files_read": [f for f in meta["bug_files"] if f in read],
@@ -569,7 +574,7 @@ def main() -> int:
     ap.add_argument("--order-seed", type=int, default=630,
                     help="base seed for --order shuffle; combined with --order-key, workspace and repeat")
     ap.add_argument("--order-key", default="",
-                    help="extra seed input, unique per experiment (exp.sh passes RUN_NAME)")
+                    help="extra seed input (exp.sh passes ORDER_KEY: <you>-s<seed>, no model)")
     ap.add_argument("--suite", type=Path,
                     help="bug_suite.json; needed to record, per bug, whether its line was shown")
     args = ap.parse_args()

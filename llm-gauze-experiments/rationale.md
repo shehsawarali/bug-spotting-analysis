@@ -298,7 +298,7 @@ That causes three confounds:
 2. **Position grows with N.** Distractors fall in between alphabetically, so most bug files drift later as N grows. Part of a "detection drops with N" result could just be a position effect, which is the alternative explanation a reviewer of the paper would raise first.
 3. **Repeats of a workspace see the same order**, so repeats can't average position out.
 
-**Truncation makes it worse.** OpenCode shows the model the end of a long `git diff`. With alphabetical order, the end is always the same files: when the N=14 diff is captured in full, its visible part holds the headers of B06, B09, B05, B04, B11, B10, B03 and B07, and never B13, B12, B02, B01, B08 or B14. Which bugs the agent gets "for free" would be decided by file path.
+**Truncation makes it worse.** OpenCode shows the model the end of what it captured of a long `git diff`. When the whole diff is captured, that's the end of the diff, and with alphabetical order it's always the same files: the visible part of the full N=14 diff holds the headers of B06, B09, B05, B04, B11, B10, B03 and B07, and never B13, B12, B02, B01, B08 or B14. (When OpenCode loses the end of the output, the visible part is a window further up; see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap).) Which bugs the agent gets "for free" would be decided by file path.
 
 ### Why position matters
 
@@ -308,11 +308,12 @@ That causes three confounds:
 
 ### What the code does
 
-- **One random order per review.** `run_reviews.py` shuffles the staged files with a seed derived from `(SEED, RUN_NAME, workspace, repeat)`. Retries and resumed batches get the same order; different repeats get different orders. `RUN_NAME` is in the seed so that teammates running the same design (same `SEED`, so the same distractor files) still draw different orders, and their results can be pooled.
+- **One random order per review.** `run_reviews.py` shuffles the staged files with a seed derived from `(SEED, ORDER_KEY, workspace, repeat)`. Retries and resumed batches get the same order; different repeats get different orders.
+- **Paired across models, different across people.** `ORDER_KEY` defaults to `<you>-s<seed>`, without the model. So one person's runs of two models see identical orders, paired just like the workspaces (the seeds are shared across models for the same reason), and position differences can't masquerade as model differences. Teammates running the same design get a different key, so pooling their results adds new orders instead of duplicating them. To pair across people too, set the same `ORDER_KEY`.
 - **Applied without touching the workspace.** The order is written to `results/<RUN_NAME>/<workspace>/r<repeat>.order.txt`, outside the workspace, and passed to git as `diff.orderFile` through `GIT_CONFIG_*` environment variables. OpenCode's shell tool passes its process environment on (checked in the 1.19.4 and 1.19.5 binaries), so every `git diff` the agent runs uses the order. The agent can't read the order file, because `external_directory` is denied, and it only lists staged file names anyway. `git status` stays alphabetical, which git does regardless.
-- **Verified twice.** Before each review, `run_reviews.py` checks that `git diff --cached --name-only` returns the intended order, and stops if not. After each review, `diff_order_seen` records the order the files' headers appeared in the agent's own `git diff` output, and `./exp.sh test` fails if it doesn't follow the order set.
+- **Verified twice.** Before each review, `run_reviews.py` checks that `git diff --cached --name-only` returns the intended order, and stops if not. After each review, `diff_order_calls` records, for each `git diff` call, the order of the file headers in the agent's own output, and `./exp.sh test` fails if any call doesn't follow the order set. The check is per call: a later per-file diff can show a file that comes earlier in the order. OpenCode's bash tool passing `GIT_CONFIG_*` on was also confirmed directly, by running the tool itself (`opencode debug agent build --tool bash`) in a workspace.
 - **Recorded for analysis.** Each result stores `presented_order`, `order_mode` and `order_seed`. `./exp.sh score` writes `bug_scores.csv`, one row per (review, bug): detected, `line_shown`, and the bug file's position in the diff (`presented_pos`, `presented_pos_pct`).
-- **No mixing.** `ORDER` is part of the results settings, so shuffled and alphabetical reviews never end up in one `RUN_NAME`. Experiments started earlier can be resumed with `ORDER=alpha`.
+- **No mixing.** `ORDER` and `ORDER_KEY` are part of the results settings, so shuffled and alphabetical reviews never end up in one `RUN_NAME`. Experiments started earlier can be resumed with `ORDER=alpha`.
 
 ### Order is a randomized variable, not a setting
 

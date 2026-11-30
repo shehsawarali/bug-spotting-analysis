@@ -89,7 +89,8 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 | `N_MIN`, `N_MAX`, `N_STEP` | `14`, `34`, `1` | Pull-request sizes, in files. `N_MIN` must be at least the number of bug files; `N_MAX` at most 34. |
 | `CLEAN_NS` | `"14 24 34"` | Sizes that also get a bug-free control. `""` for none. |
 | `SEED` | `630` | Order in which distractor files are added, and the base seed for `ORDER=shuffle`. |
-| `ORDER` | `shuffle` | File order in the reviewer's `git diff --cached`. `shuffle`: a new random order per review, seeded by `SEED`, `RUN_NAME`, workspace and repeat; retries see the same order and teammates' runs different ones. `alpha`: git's alphabetical order, which ties each bug file to a fixed position. |
+| `ORDER` | `shuffle` | File order in the reviewer's `git diff --cached`. `shuffle`: a new random order per review, seeded by `SEED`, `ORDER_KEY`, workspace and repeat; retries see the same order. |
+| `ORDER_KEY` | `<you>-s<SEED>` | Extra seed input for `shuffle`. Runs with the same key get the same orders: by default your runs of different models are paired, and teammates' runs differ. `alpha`: git's alphabetical order, which ties each bug file to a fixed position. |
 | `REPEATS` | `5` | Reviews per workspace. |
 | `TIMEOUT` | `10800` | Seconds before one review is killed (3 hours). |
 | `RETRIES` | `2` | Extra attempts for a review that fails. |
@@ -106,7 +107,7 @@ For a one-off change, set a variable on the command line, for example `REPEATS=3
 ### One `RUN_NAME` = one set of settings
 
 - **Fixed at build:** the design settings (`BUG_SET`, the N range, `CLEAN_NS`, `SEED`).
-- **Fixed at the first review:** the reviewer config, the prompt and `ORDER`. Experiments started before `ORDER` existed used alphabetical order; resume them with `ORDER=alpha`.
+- **Fixed at the first review:** the reviewer config, the prompt, `ORDER` and `ORDER_KEY`. Experiments started before `ORDER` existed used alphabetical order; resume them with `ORDER=alpha`.
 - **Free to change at any time:** `REPEATS`, `TIMEOUT`, `RETRIES` and `PAUSE`. Raising `REPEATS` and running again just adds reviews.
 
 If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue, so results made under different settings never end up mixed. To try something new, pick a new `RUN_NAME`. `./exp.sh build --force` rebuilds an experiment's workspaces with new design settings, but only while it has no results yet.
@@ -118,7 +119,7 @@ If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue
   - reported at least one finding,
   - read at least one file,
   - had no leaks,
-  - saw its files in the order that was set (`order=ok`), checked against the agent's own `git diff` output. `order=not checked` means it never ran a full `git diff`.
+  - saw its files in the order that was set (`order=ok`), checked within each `git diff` output the agent got. `order=not checked` means no output showed two or more files.
 
   These test reviews count as repeat 1 and aren't redone by `run`. Note how long the largest review took: if it's more than about an hour, raise `TIMEOUT`.
 - **`./exp.sh run` starts the batch in the background** and returns immediately. With the defaults that's 24 workspaces × 5 reviews = 120 reviews. On the free tier a review can take from a few minutes to an hour, so expect the batch to run for hours, often overnight.
@@ -140,7 +141,7 @@ Each review writes `results/<RUN_NAME>/<workspace>/r<repeat>.json`. Its main fie
 | `files_read` | Files the reviewer opened with its read tool. Raw evidence only; it says nothing about which lines were shown. |
 | `diff_output_truncated` | Whether OpenCode cut a `git diff` output short (see [How an experiment works](#how-an-experiment-works)). |
 | `presented_order` | The order of the staged files in `git diff --cached` for this review (also saved as `r<repeat>.order.txt`). `order_mode` and `order_seed` record how it was made. |
-| `diff_order_seen` | The staged files in the order their headers appeared in the agent's own `git diff` output. It must follow `presented_order`. |
+| `diff_order_calls` | For each `git diff` call, the staged files in the order their headers appeared in its output. Each must follow `presented_order`. |
 | `leak_evidence` | Tool calls that got data from outside the workspace. Must be empty. |
 | `wrong_workspace_evidence` | Signs that OpenCode was working in another folder. Must be empty. |
 | `blocked_outside_attempts` | Attempts to reach outside that OpenCode blocked. Harmless; recorded for transparency. |
