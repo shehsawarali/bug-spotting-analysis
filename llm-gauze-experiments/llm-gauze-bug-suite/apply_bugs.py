@@ -1,7 +1,6 @@
 """Inject llm-gauze bugs from bug_suite.json into a checkout.
 
 Usage:
-    python apply_bugs.py <repo> --set pilot          # the bugs marked "pilot"
     python apply_bugs.py <repo> --ids B01 B15 B13    # a chosen subset
     python apply_bugs.py <repo> --set all
 
@@ -24,7 +23,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("repo", type=Path)
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--set", choices=["pilot", "spare", "all"])
+    group.add_argument("--set", choices=["all"])
     group.add_argument("--ids", nargs="+")
     args = parser.parse_args()
 
@@ -52,7 +51,7 @@ def main() -> int:
             print(f"unknown bug ids: {sorted(missing)}", file=sys.stderr)
             return 1
     else:
-        bugs = [b for b in suite["bugs"] if args.set == "all" or b["set"] == args.set]
+        bugs = list(suite["bugs"])
 
     files = [b["file"] for b in bugs]
     if len(files) != len(set(files)):

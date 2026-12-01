@@ -2,7 +2,7 @@
 
 Target: `ggeorgovassilis/llm-gauze` at commit `f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb`.
 
-14 validated bugs, one per file, in the same 14 files as the first version of the suite. **The study injects all 14** (`--set all`). The `set` field in `bug_suite.json` records how the first version was grouped; it no longer affects the experiment.
+14 validated bugs, one per file. The study injects all 14.
 
 **This folder is the answer key.** The reviewer must never be able to read it. `exp.sh` and the OpenCode config keep it out of reach; see the main README.
 
@@ -31,17 +31,7 @@ Paths are relative to `source/app/`. Mix: 4 Logic, 5 Data, 3 State, 2 Error hand
 
 `bug_suite.json` has the full ground truth for each bug: the original and buggy code, the exact edit, a root-cause write-up for root-cause scoring, the context files, the failing tests, the taxonomy fields (`bucket`, `subtype`, `mode`, `difficulty`), and the line fields described under [Scoring](#scoring).
 
-### Changes from the first version
-
-The first version had 14 single-token mutations, 6 of them easy and none in the State & ordering (incorrect) or Error handling cells. Five were replaced, each by a new bug in the same file, so the PR sizes, distractor pool and pre-registered seeds stay valid:
-
-| Removed | Replaced by | Why |
-|---|---|---|
-| B04 `stall.py`, dropped `or tool_calls` | B18 | Duplicated B11's "dropped clause in a tool-call condition"; B18 is a statement-level omission |
-| B05 `runaway.py`, `or` → `and` | B17 | Easy single-operator swap |
-| B07 `telemetry.py`, `<=` → `>=` | B15 | Easy single-operator swap |
-| B11 `think.py`, dropped `and not tool_calls` | B16 | Easy; B16 is the suite's statement-order bug |
-| B12 `reader.py`, `path.stem` → `path.name` | B19 | Easy; B19 fills the empty Error handling (missing) cell |
+### Bugs considered and rejected
 
 **No concurrency bug.** Everything in llm-gauze that touches shared state (`Telemetry`, the `/metrics` endpoint, the proxy) runs on the single asyncio event-loop thread. The only worker thread is the recorder's file write, in `recorder.py`, which is not one of the 14 files. A lock removed from `Telemetry` would never be contended, so it would not be a real bug.
 

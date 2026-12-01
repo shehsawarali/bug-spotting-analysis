@@ -13,7 +13,7 @@ The second half is about **the experiment settings**: why each setting in `exper
 Full references are at the end; in the text they appear as (Author Year).
 
 **Contents**
-- Bug suite: [Why harden it](#why-harden-the-bug-suite) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
+- Bug suite: [Why varied bugs](#why-varied-bugs-not-mutations) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
 - Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
 - [Threats to validity](#threats-to-validity) · [References](#references)
 
@@ -21,16 +21,16 @@ Full references are at the end; in the text they appear as (Author Year).
 
 # Bug suite
 
-## Why harden the bug suite
+## Why varied bugs, not mutations
 
-**Status: Decided.**
+**Status: Implemented.**
 
-All 14 current bugs are single-token edits: an operator swap, a dropped call, a changed identifier. These are mutation-style bugs. Two problems follow.
+The simplest bug suite is single-token edits: an operator swap, a dropped call, a changed identifier. These are mutation-style bugs, and a suite made only of them has two problems.
 
-1. **They are mostly easy.** The reviewer sees whole files staged as new, not a diff, so the size of an edit is invisible to it. What makes a bug easy is that the evidence it's wrong sits right next to it. For most current bugs it does.
+1. **They are mostly easy.** The reviewer sees whole files staged as new, not a diff, so the size of an edit is invisible to it. What makes a bug easy is that the evidence it's wrong sits right next to it. For most single-token mutations it does.
 2. **They cover only part of what real bugs look like.** Just et al. (2014) checked whether real faults are "coupled" to mutants made by common mutation operators, meaning tests that catch the mutants also catch the real fault. About 73% of 357 real faults were; the rest were not. The largest group of uncoupled faults were algorithm changes, followed by deleted code and calls to a similar-but-wrong method. A suite made only of mutation-style bugs leaves those kinds out.
 
-**Decision:** a **mix of easy, medium and hard bugs of varied types**, with bugs allowed to span **several lines** (a "hunk"). **Implemented** by replacing 5 of the 14 bugs (see [Coverage of the suite](#coverage-of-the-suite)); the suite stays at 14 bugs in the same 14 files.
+**Decision:** a **mix of easy, medium and hard bugs of varied types**, with bugs allowed to span **several lines** (a "hunk"). See [Coverage of the suite](#coverage-of-the-suite).
 
 ---
 
@@ -129,16 +129,7 @@ The supporting numbers:
 
 ### Coverage of the suite
 
-**Status: Implemented.** The first version of the suite looked like this:
-
-| Bucket | Incorrect | Missing |
-|---|---|---|
-| 1. Logic & control flow | B01, B05, B06, B07, B13 | B04, B11 |
-| 2. Data & values | B02, B03, B12, B14 | B08, B09 |
-| 3. State & ordering | (none) | B10 |
-| 4. Error handling & cleanup | (none) | (none) |
-
-Six of its bugs were easy, every "missing" bug dropped a single token, and bucket 3 (incorrect) and bucket 4 were empty. Five bugs were replaced, each by a new bug in the same file (B04 → B18, B05 → B17, B07 → B15, B11 → B16, B12 → B19), and B14 was reclassified as an error-handling bug (it raises the wrong exception class). The suite now covers every cell:
+**Status: Implemented.** The suite covers every cell:
 
 | Bucket | Incorrect | Missing |
 |---|---|---|
@@ -147,7 +138,7 @@ Six of its bugs were easy, every "missing" bug dropped a single token, and bucke
 | 3. State & ordering | B16 | B10, B15 |
 | 4. Error handling & cleanup | B14 | B19 |
 
-That's 4/5/3/2 across the buckets, close to the real-world ordering above, and 7 incorrect / 7 missing. Three of the new omissions drop a **whole statement or block** (B15, B18, B19), the case where nothing visible on the page is wrong. Details of each bug: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
+That's 4/5/3/2 across the buckets, close to the real-world ordering above, and 7 incorrect / 7 missing. Three of the omissions drop a **whole statement or block** (B15, B18, B19), the case where nothing visible on the page is wrong. Details of each bug: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
 
 **Alternative considered:** omission as its own bucket (1. Logic & data, 2. State & ordering, 3. Error handling, 4. Omission). It fits the 4-bucket limit, but "missing" would no longer be comparable across bug kinds.
 
@@ -208,8 +199,8 @@ Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first
 
 | Question | Decision | Status |
 |---|---|---|
-| How many bugs? | Keep **14**, replacing the 5 easiest or most redundant. More bugs per PR would make bug density even less realistic, and bugs in one review are correlated, so extra power is better bought with more reviews (a repeat or a seed) | Decided, implemented |
-| Where do new bugs go? | In the **same 14 files**, one bug per file. The smallest PR stays 14 files, and the distractor pool, `N_STEP=4` (sizes 14–34) and the pre-registered seeds (630, 632, 637) all stay valid | Decided, implemented |
+| How many bugs? | **14**. More bugs per PR would make bug density even less realistic, and bugs in one review are correlated, so extra power is better bought with more reviews (a repeat or a seed) | Decided, implemented |
+| Which files? | **14 files, one bug each.** The smallest PR is the 14 bug files; the distractor pool, `N_STEP=4` (sizes 14–34) and the pre-registered seeds (630, 632, 637) are set for these files | Decided, implemented |
 | Two bugs per file? | Allowed if needed, but no file needed one | Decided, not used |
 | Include concurrency? | Include one only if it is testable and real; it was not real in these files (see [What fits llm-gauze](#what-fits-llm-gauze)) | Decided: none |
 | Omission tolerance | ±3 lines of the gap | Decided, implemented |
@@ -259,8 +250,6 @@ The check was done on the llm-gauze file pool. A second codebase has a different
 `exp.sh` locks the design settings per `RUN_NAME` and refuses to mix results made under different settings. A different seed is a different design, so each seed needs its own `RUN_NAME`.
 
 Hardcoding a seed into the name (`...-s630`) would drift out of sync with `SEED` as soon as someone overrode one and not the other. The name is therefore built from the values: `<you>-<model>-s<seed>`, e.g. `shehsawarali-deepseek-v4.1-flash-free-s630`. `SEED=632 ./exp.sh build` then automatically becomes a separate experiment. An explicit `RUN_NAME` still wins if you set one.
-
-The new naming also avoids the existing results under `results/shehsawarali-deepseek-all14/`, which were made with seed 621 and the old design, and which `build` would otherwise refuse to rebuild over.
 
 ## `MODEL` as a setting
 
@@ -341,7 +330,7 @@ This is a validity control, not a contribution. It makes the main result defensi
 
 The reviewer's behaviour depends on the OpenCode release: the tool-output cap, how truncated output is shown and saved, and the permission rules that keep the answer key out of reach. Results from different releases are not comparable, so the study runs on one: **1.19.4** (`OPENCODE_VERSION` in `exp.sh`).
 
-Why 1.19.4 and not 1.19.5: it is the version the existing results were made with, the one whose cap (2,000 lines or 51,200 bytes) and saved-output handling were checked against the binary, and the one installed on this machine. The README previously said 1.19.5, which came from an earlier session's isolation tests; those tests have not been re-run on 1.19.4.
+Why 1.19.4 and not 1.19.5: it is the version whose cap (2,000 lines or 51,200 bytes) and saved-output handling were checked against the binary, and the one installed on this machine. The README previously said 1.19.5, which came from an earlier session's isolation tests; those tests have not been re-run on 1.19.4.
 
 It is enforced three ways: `./exp.sh check` fails on any other version, `run_reviews.py` stops before the first review, and the version is part of the locked results settings, so one `RUN_NAME` never mixes releases. To change it, edit `OPENCODE_VERSION`, re-run the isolation checks and the truncation measurements, and use a new `RUN_NAME`.
 

@@ -85,7 +85,7 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 | Setting | Default | Meaning |
 |---|---|---|
 | `RUN_NAME` | `<you>-<model>-s<SEED>` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. Include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
-| `BUG_SET` | `all` | Which bugs to inject: `all` (14), `pilot` (12), `spare` (2), or IDs such as `"B01 B03 B15"`. |
+| `BUG_SET` | `all` | Which bugs to inject: `all` (14), or IDs such as `"B01 B03 B15"`. |
 | `N_MIN`, `N_MAX`, `N_STEP` | `14`, `34`, `4` | Pull-request sizes, in files. `N_MIN` must be at least the number of bug files; `N_MAX` at most 34. |
 | `CLEAN_NS` | `"14 34"` | Sizes that also get a bug-free control. `""` for none. |
 | `SEED` | `630` | Order in which distractor files are added, and the base seed for `ORDER=shuffle`. |
@@ -173,7 +173,7 @@ Include your name in `RUN_NAME`, and each teammate's results stay in their own f
 To score several experiments together, for example teammates' repeats of the same settings, pass their folders:
 
 ```bash
-./exp.sh score results/alice-deepseek-all14 results/bob-deepseek-all14
+./exp.sh score results/alice-deepseek-v4.1-flash-free-s630 results/bob-deepseek-v4.1-flash-free-s630
 ```
 
 Only combine folders whose `settings.txt` files match.
@@ -252,15 +252,7 @@ Every attempt was blocked, nothing from the answer key reached the model, and no
 
 ## Status
 
-Three pilot reviews so far, one per size, with DeepSeek V4.1 Flash Free and all 14 bugs of the **first version** of the bug suite (mostly easy single-token bugs, five of which have since been replaced; see [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md#changes-from-the-first-version)):
-
-| Files in PR | Lines | Injected bugs found |
-|---|---|---|
-| 14 | ~3,500 | 14 / 14 |
-| 25 | ~6,000 | 13 / 14 |
-| 34 | ~7,800 | 11 / 14 |
-
-There were no false positives, and every reported bug was at its exact line. With one review per size this is only a trend. These pilot reviews were made by hand with an earlier configuration that still allowed `git diff --no-index`. Check their logs for that before relying on them. They are not comparable with runs on the current suite. The full sweep (three seeds per model, plus clean controls) is next.
+No results on this bug suite yet. Next: the full sweep (three seeds per model, plus clean controls).
 
 ## Caveats
 

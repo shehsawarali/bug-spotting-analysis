@@ -5,7 +5,6 @@
   "bugs": [
     {
       "id": "B01",
-      "set": "pilot",
       "file": "source/app/remediation/base.py",
       "line": 95,
       "line_range": [
@@ -48,7 +47,6 @@
     },
     {
       "id": "B02",
-      "set": "pilot",
       "file": "source/app/proxy.py",
       "line": 590,
       "line_range": [
@@ -92,7 +90,6 @@
     },
     {
       "id": "B03",
-      "set": "pilot",
       "file": "source/app/remediation/verdicts.py",
       "line": 57,
       "line_range": [
@@ -133,7 +130,6 @@
     },
     {
       "id": "B06",
-      "set": "pilot",
       "file": "source/app/remediation/loop.py",
       "line": 90,
       "line_range": [
@@ -174,7 +170,6 @@
     },
     {
       "id": "B08",
-      "set": "pilot",
       "file": "source/app/remediation/context.py",
       "line": 64,
       "line_range": [
@@ -214,7 +209,6 @@
     },
     {
       "id": "B09",
-      "set": "pilot",
       "file": "source/app/remediation/overflow.py",
       "line": 74,
       "line_range": [
@@ -255,7 +249,6 @@
     },
     {
       "id": "B10",
-      "set": "spare",
       "file": "source/app/remediation/tool_call.py",
       "line": 97,
       "line_range": [
@@ -296,7 +289,6 @@
     },
     {
       "id": "B13",
-      "set": "pilot",
       "file": "source/app/analysis/classify.py",
       "line": 153,
       "line_range": [
@@ -337,7 +329,6 @@
     },
     {
       "id": "B14",
-      "set": "spare",
       "file": "source/app/remediation/deadlines.py",
       "line": 62,
       "line_range": [
@@ -378,7 +369,6 @@
     },
     {
       "id": "B15",
-      "set": "pilot",
       "file": "source/app/telemetry.py",
       "line": 113,
       "line_range": [
@@ -424,7 +414,6 @@
     },
     {
       "id": "B16",
-      "set": "pilot",
       "file": "source/app/remediation/think.py",
       "line": 78,
       "line_range": [
@@ -474,7 +463,6 @@
     },
     {
       "id": "B17",
-      "set": "pilot",
       "file": "source/app/remediation/runaway.py",
       "line": 73,
       "line_range": [
@@ -515,7 +503,6 @@
     },
     {
       "id": "B18",
-      "set": "pilot",
       "file": "source/app/remediation/stall.py",
       "line": 167,
       "line_range": [
@@ -561,7 +548,6 @@
     },
     {
       "id": "B19",
-      "set": "pilot",
       "file": "source/app/analysis/reader.py",
       "line": 106,
       "line_range": [

@@ -57,7 +57,7 @@ def select_bugs(suite: dict, set_name: str | None, ids: list[str] | None) -> lis
         if missing:
             sys.exit(f"unknown bug ids: {sorted(missing)}")
         return bugs
-    return [b for b in suite["bugs"] if set_name == "all" or b["set"] == set_name]
+    return list(suite["bugs"])
 
 
 def build(repo: Path, suite: dict, bugs: list[dict], visible: list[str], pool: list[str],
@@ -112,7 +112,7 @@ def main() -> int:
     ap.add_argument("--index", type=Path, help="where to write the workspace index "
                     "(default: <out>/index.json; better outside <out>)")
     sel = ap.add_mutually_exclusive_group()
-    sel.add_argument("--set", choices=["pilot", "spare", "all"], default="all")
+    sel.add_argument("--set", choices=["all"], default="all")
     sel.add_argument("--ids", nargs="+")
     ap.add_argument("--from", dest="n_from", type=int, help="smallest N (default: K)")
     ap.add_argument("--to", dest="n_to", type=int, help="largest N (default: K + all distractors)")

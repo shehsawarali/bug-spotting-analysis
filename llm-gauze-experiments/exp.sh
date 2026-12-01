@@ -213,7 +213,7 @@ cmd_build() {
     say "Rebuilding $RUN_NAME from scratch with the new design."
     rm -rf "${WORKSPACES:?}" "$INDEX"
   fi
-  case "$BUG_SET" in all|pilot|spare) sel=(--set "$BUG_SET") ;; *) sel=(--ids $BUG_SET) ;; esac
+  case "$BUG_SET" in all) sel=(--set all) ;; *) sel=(--ids $BUG_SET) ;; esac
   extra=(); [ "$force" = 1 ] && extra=(--force)
   common=(--repo "$CLEAN" --suite "$SUITE" --out "$WORKSPACES" --index "$INDEX" --seed "$SEED" --tag gauze "${sel[@]}")
   ns=(); for n in $(seq "$N_MIN" "$N_STEP" "$N_MAX"); do ns+=("$n"); done
