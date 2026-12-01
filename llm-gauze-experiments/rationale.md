@@ -155,12 +155,12 @@ That's 4/5/3/2 across the buckets, close to the real-world ordering above, and 7
 
 ## Difficulty
 
-**Status: Implemented.** Every bug is labelled with the rubric below (`difficulty` in `bug_suite.json`): 2 easy, 8 medium, 4 hard.
+**Status: Implemented.** Every bug is labelled with the rubric below (`difficulty` in `bug_suite.json`): 3 easy, 7 medium, 4 hard.
 
 Difficulty is assigned from observable properties of the bug, not from intuition, so it can be reported and challenged:
 
-- **Easy**: the evidence is within a few lines, the code looks wrong on its own, and it breaks on ordinary inputs. Bugs: B06, B08.
-- **Medium**: you have to reason across functions in the same file (a docstring, an invariant, another method), or it only breaks on an edge case (zero, empty, last attempt, reuse). Bugs: B09, B10, B13, B14, B15, B17, B18, B19.
+- **Easy**: the evidence is within a few lines, the code looks wrong on its own, and it breaks on ordinary inputs. Bugs: B06, B08, B14 (its own docstring and error message, two lines away, name the right exception).
+- **Medium**: you have to reason across functions in the same file (a docstring, an invariant, another method), or it only breaks on an edge case (zero, empty, last attempt, reuse). Bugs: B09, B10, B13, B15, B17, B18, B19.
 - **Hard**: the code looks idiomatic and correct on its own. Seeing the bug needs a contract stated in another file, or reasoning about time, ordering or concurrency. Bugs: B01–B03 (the cross-file bugs) and B16 (the statement-order swap).
 
 **Why "delocalized" counts as harder.** Baum et al. (2019) seeded defects into code changes reviewed by 50 people. Reviewers' working-memory capacity was associated with finding *delocalized* defects (ones that need information from several places) but hardly at all with other defect types. That makes "where the evidence lives" a sensible difficulty dimension.
@@ -196,7 +196,8 @@ Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first
 **Status: Implemented.**
 
 - **Range scoring.** `score.py` counts a finding as a hit if it names the bug's file and a line inside its `line_range`: the exact line for single-line and token-level bugs, and any changed line for multi-line edits (B16 spans lines 78–79).
-- **Omission bugs are scored at the gap.** There is no wrong line to point at, so a statement-level omission counts as found within **±3 lines** of the gap (B15, B18, B19). Token-level omissions (B08, B09, B10, B17) still need the exact line.
+- **Omission bugs are scored at the gap.** There is no wrong line to point at, so a statement-level omission counts as found within **±3 lines** of the gap (B15, B18), or for a missing `try`/`except` around a block, within 3 lines of that block (B19). Token-level omissions (B08, B09, B10, B17) still need the exact line.
+- **A lenient secondary metric.** A reviewer may point at the function's signature or docstring instead, which the strict range misses for B15 and B19. `score.py` also reports `recall_function`: a hit anywhere in the smallest function or class enclosing the bug (`function_range`). Strict recall stays the main result.
 - **The per-bug "line shown" flag checks every line a bug needs.** Each bug lists `shown_lines`: its buggy line(s), or for a statement-level omission the lines either side of the gap. `bug_lines_shown` (see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap)) is true only if all of them were shown. Tested against real OpenCode 1.19.4 output: a read that stops one line short does not count.
 - **No leftover tells.** Deleting code often leaves traces: an unused import, a variable that's assigned but never read, a now-pointless `if`. Some trip `ruff` (F401, F841). Validation must reject omissions that leave such traces, and the rest need a hand check (compare the redundant-`if` tell noted for B13).
 - **Every bug keeps the existing validation:** `ruff` clean, `mypy` error count unchanged, at least one failing test (with a repro test where the upstream suite misses it), and all bugs together fail exactly the union of their individual failures.
@@ -352,6 +353,9 @@ It is enforced three ways: `./exp.sh check` fails on any other version, `run_rev
 
 - **Injected, not real bugs.** Mitigated by covering the fault types that mutation operators miss (Just et al. 2014), and possibly by reverting real upstream fixes.
 - **LLM-written bugs.** The bugs were written by an LLM (Claude) and are reviewed by an LLM. Disclose it.
+- **Self-written repro tests.** Five bugs (B02, B06, B09, B10, B17) are caught only by repro tests written by the same author as the bugs, so their "it's a real bug" check is not independent. Mitigation: each repro test checks a contract stated in the code itself (a docstring, comment or setting name, recorded in the bug's `contract` field), not one invented for the test. The other nine are caught by llm-gauze's own tests.
+- **Difficulty labels are judgment.** They follow a stated rubric but are not measured; the empirical check (one model, each bug alone) is still open.
+- **Bug position within files.** No bug sits in the first 38% of its file. Report `line_pos_pct` as a covariate; results may not generalize to bugs near the top of a file.
 - **Frequency vs. difficulty.** The bucket mix favours testing difficulty over matching real-world frequencies (see [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes)). Say so explicitly.
 - **The evidence base.** The bug-frequency studies count bugs that were found and fixed, not bugs a reviewer missed. Most are on Java and C. Python evidence (Richter & Wehrheim 2022) covers only single-statement bugs.
 - **Scope: functional defects only.** Most issues human reviewers raise are about maintainability, not functionality: about 75% in both industrial and student reviews (Mäntylä & Lassenius 2009), with a similar split in open source (Beller et al. 2014). At Microsoft, review turned out to be less about finding defects than developers expected (Bacchelli & Bird 2013). This study tests only functional defects, the minority category that automated reviewers such as Bugbot claim to target.
