@@ -27,7 +27,7 @@ the file headers in the agent's own output. See rationale.md, "File order in the
 Normally run through ../exp.sh (`./exp.sh test`, `./exp.sh run`). Direct use:
   python3 run_reviews.py --workspaces ../../../llm-gauze-workspaces/my-run --index ../state/my-run/index.json \
       --results results/<you> --config ../env-setup/opencode.json \
-      --data-dir ../env-setup/opencode-data --prompt review_prompt.txt --repeats 5
+      --data-dir ../env-setup/opencode-data --prompt review_prompt.txt --repeats 1
 
 Isolation: before running, the reviewer's permissions are checked for the rules
 that keep it inside its workspace, and every tool call it makes is checked
@@ -559,12 +559,12 @@ def main() -> int:
     ap.add_argument("--data-dir", type=Path,
                     default=Path(__file__).resolve().parent.parent / "env-setup" / "opencode-data",
                     help="OpenCode data dir holding your login (the XDG_DATA_HOME you used for `opencode auth login`)")
-    ap.add_argument("--repeats", type=int, default=5)
+    ap.add_argument("--repeats", type=int, default=1)
     ap.add_argument("--only", nargs="+", help="workspace names to run (default: all in index.json)")
     ap.add_argument("--agent", default="reviewer")
     ap.add_argument("--model", help="override the model in the config (provider/model)")
     ap.add_argument("--variant", help="pin a reasoning variant, if the model has them")
-    ap.add_argument("--timeout", type=int, default=10800, help="seconds before a run is killed")
+    ap.add_argument("--timeout", type=int, default=3600, help="seconds before a run is killed")
     ap.add_argument("--retries", type=int, default=2, help="extra attempts for a failed run")
     ap.add_argument("--pause", type=float, default=5.0, help="seconds between runs (rate limits)")
     ap.add_argument("--opencode-bin", default="opencode")

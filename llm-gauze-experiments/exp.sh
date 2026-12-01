@@ -41,9 +41,9 @@ if [ -z "${MODEL:-}" ]; then
   MODEL="$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); print(c.get("agent",{}).get("reviewer",{}).get("model") or c.get("model") or "")' "$CONFIG")"
 fi
 [ -n "$MODEL" ] || { echo "error: no MODEL set in experiment.conf and none in env-setup/opencode.json" >&2; exit 1; }
-BUG_SET="${BUG_SET:-all}"; N_MIN="${N_MIN:-14}"; N_MAX="${N_MAX:-34}"; N_STEP="${N_STEP:-1}"
-CLEAN_NS="${CLEAN_NS-14 24 34}"; SEED="${SEED:-621}"; ORDER="${ORDER:-shuffle}"; ORDER_KEY="${ORDER_KEY:-${USER:-me}-s${SEED}}"
-REPEATS="${REPEATS:-5}"; TIMEOUT="${TIMEOUT:-10800}"; RETRIES="${RETRIES:-2}"; PAUSE="${PAUSE:-5}"
+BUG_SET="${BUG_SET:-all}"; N_MIN="${N_MIN:-14}"; N_MAX="${N_MAX:-34}"; N_STEP="${N_STEP:-4}"
+CLEAN_NS="${CLEAN_NS-14 34}"; SEED="${SEED:-630}"; ORDER="${ORDER:-shuffle}"; ORDER_KEY="${ORDER_KEY:-${USER:-me}-s${SEED}}"
+REPEATS="${REPEATS:-1}"; TIMEOUT="${TIMEOUT:-3600}"; RETRIES="${RETRIES:-2}"; PAUSE="${PAUSE:-5}"
 
 case "$RUN_NAME" in *[!A-Za-z0-9._-]*|"") echo "error: RUN_NAME may only use letters, digits, . _ -" >&2; exit 1 ;; esac
 case "$ORDER" in shuffle|alpha) ;; *) echo "error: ORDER must be shuffle or alpha" >&2; exit 1 ;; esac

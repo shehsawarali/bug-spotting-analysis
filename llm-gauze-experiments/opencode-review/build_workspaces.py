@@ -18,8 +18,8 @@ Normally run through ../exp.sh build. Direct use:
   python3 build_workspaces.py --repo ../llm-gauze-clean \
       --suite ../llm-gauze-bug-suite/bug_suite.json \
       --out ../../../llm-gauze-workspaces/my-run --index ../state/my-run/index.json \
-      --set all --from 14 --to 34
-  python3 build_workspaces.py ... --ns 14 24 34 --clean   # clean controls
+      --set all --ns 14 18 22 26 30 34
+  python3 build_workspaces.py ... --ns 14 34 --clean   # clean controls
 """
 
 from __future__ import annotations
@@ -119,7 +119,7 @@ def main() -> int:
     ap.add_argument("--step", type=int, default=1)
     ap.add_argument("--ns", type=int, nargs="+", help="explicit list of N values instead of a range")
     ap.add_argument("--clean", action="store_true", help="build clean controls (original bug files)")
-    ap.add_argument("--seed", type=int, default=621)
+    ap.add_argument("--seed", type=int, default=630)
     ap.add_argument("--tag", default="gauze", help="prefix for workspace names")
     ap.add_argument("--force", action="store_true", help="replace workspaces that already exist")
     args = ap.parse_args()
