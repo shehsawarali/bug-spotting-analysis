@@ -64,7 +64,7 @@ The model is free only for a limited time. If it disappears mid-study, stop and 
 
    Whole files are staged, so the diff never points at the changed lines. Tests, docs and agent instruction files are removed, so the reviewer can't look up the correct behavior.
 4. **A review.** An OpenCode agent named `reviewer` gets the prompt in `opencode-review/review_prompt.txt` in a fresh session. It reads the staged changes, can open any file in its workspace, and ends with one JSON line per bug (file, line, explanation) followed by `DONE`. Every review starts from scratch, so nothing carries over between reviews. With `ORDER=shuffle` (the default), the files in its `git diff --cached` come in a new random order for every review, so no bug file is stuck at the same position in the diff ([why](rationale.md#file-order-in-the-pull-request)).
-5. **Scoring.** Recall is scored in two automatic tiers. **Tier 1:** a finding names the right file **and** a line of an injected bug: its exact line, any line of a multi-line bug, or within 3 lines of where missing code should be. **Tier 2:** tier 1, or the enclosing function's signature or docstring. Every finding is also written out for manual scoring against the bug's root cause ([below](#manual-scoring)).
+5. **Scoring.** Recall is scored in two automatic tiers. **Tier 1:** a finding names the right file **and** a line of an injected bug: its exact line, any line of a multi-line bug, or within 3 lines of where missing code should be. **Tier 2:** tier 1, or the enclosing function's signature or docstring. Every finding is also written to `findings.csv` for manual scoring ([below](#manual-scoring)).
 
 With the default settings, N runs from 14 (only the bug files) to 34 (every non-test Python file in llm-gauze, about 7,800 lines or 74k tokens). Each size is reviewed 5 times. **Clean controls** at N = 14, 24 and 34 are the same pull requests without the bugs; they measure false positives.
 
@@ -151,10 +151,10 @@ Next to them, `settings.txt`, `experiment.conf.snapshot` and `config_snapshot/` 
 
 `./exp.sh score` prints:
 - a table with one row per review (detected and false positives at tier 1 and tier 2);
-- mean recall at each N (tier 1, tier 2, and manual once judged), which is the main curve;
+- mean recall at each N (tier 1 and tier 2), which is the main curve;
 - a grid of each bug's tier-1 detection rate at each N.
 
-It also writes `scores.csv` (one row per review), `bug_scores.csv` (one row per review and bug: detected at each tier, whether its line was shown, and its file's position in the diff the reviewer was given, `presented_pos`) and `findings.csv` (one row per finding, for manual scoring). Use `bug_scores.csv` for per-bug and position analyses. In `scores.csv`, each missed bug is labelled **never shown** (its line was not in anything the reviewer was shown) or **shown** (the reviewer had the line and still missed the bug). That's the difference between a review that didn't cover the whole pull request and one that read the code without noticing the bug.
+It also writes `scores.csv` (one row per review), `bug_scores.csv` (one row per review and bug: detected at each tier, whether its line was shown, and its file's position in the diff the reviewer was given, `presented_pos`) and `findings.csv` (every finding, for manual scoring). Use `bug_scores.csv` for per-bug and position analyses. In `scores.csv`, each missed bug is labelled **never shown** (its line was not in anything the reviewer was shown) or **shown** (the reviewer had the line and still missed the bug). That's the difference between a review that didn't cover the whole pull request and one that read the code without noticing the bug.
 
 A finding that isn't an injected bug is a **false positive**, unless it's listed in `opencode-review/known_issues.json`. That file holds:
 - real bugs already present in llm-gauze, which the reviewer found (`preexisting`);
@@ -164,24 +164,11 @@ Add an entry only after checking it against the clean code in `llm-gauze-clean/`
 
 ### Manual scoring
 
-Location scoring misses a reviewer who names the right bug at another line, such as a correct fix placed elsewhere in the function. To judge each finding by hand:
-
-1. Copy `findings.csv` to `judged.csv`. Each row has the finding (`file`, `line`, `explanation`) and the injected bugs it could be about (`candidate_bugs`, `candidate_files`, `root_cause`): the bug in that file, cross-file bugs whose contract involves the file (e.g. a finding in `proxy.py` lists B02, and also B01 and B03), and the bug a known symptom line belongs to. A review with no findings has one empty row; leave it as it is, so the review scores 0.
-2. For each finding, set `manual_bug` to the bug's ID if the explanation identifies that bug's root cause, at any line; leave it blank otherwise. Any injected bug's ID is allowed, not just the candidates (full list in `llm-gauze-bug-suite/bug_suite.json`). Add a reason in `manual_note` if useful.
-3. Hide the `workspace`, `n`, `tier1_bug` and `tier2_bug` columns while judging, so the judgment isn't swayed by the PR size or the automatic score.
-4. Rescore: `python3 opencode-review/score.py llm-gauze-bug-suite/bug_suite.json opencode-review/known_issues.json results/<RUN_NAME> --manual judged.csv`. This adds `recall_manual` (each bug counted at most once per review). Reviews are matched by `<experiment>/<workspace>/r<repeat>.json`, so the sheet works from any folder or machine. Reviews missing from the sheet get no manual score and are listed in a warning, as are sheet rows that match no review.
-
-What counts as identifying the bug:
-
-- **Yes:** the explanation names the root cause, or a fix that would remove it, even at another line, in another function, or in a caller (e.g. B09 fixed by copying the list where it is used, B01 fixed in the proxy's retry loop).
-- **No:** the right line for the wrong reason, even if tier 1 credited it. Also no for a symptom only (e.g. "UnboundLocalError at proxy.py:781" without the off-by-one), or a vague "this may be wrong" with no cause.
-- **One bug per finding.** If a finding names two injected bugs, credit the one its explanation is mainly about.
-- **Clean controls:** leave `manual_bug` blank. They have no injected bugs.
-- **Unsure?** Leave it blank and write why in `manual_note`. If there's time, have a second person judge a sample and report how often you agree.
+`findings.csv` lists every finding (`file`, `line`, `explanation`) with its review and the automatic result. Judge each one against the bugs' `root_cause` in `llm-gauze-bug-suite/bug_suite.json`: it counts if the explanation names the root cause, at any line; the right line for the wrong reason, or only a symptom, doesn't.
 
 ### Sharing results
 
-Include your name in `RUN_NAME`, and each teammate's results stay in their own folder. Commit the `r*.json` and `r*.order.txt` files, `settings.txt`, `experiment.conf.snapshot`, `scores.csv`, `bug_scores.csv`, `findings.csv` and any `judged.csv`. The large raw logs (`*.events.jsonl`, `*.stderr.log`, `batch.log`) are ignored by git.
+Include your name in `RUN_NAME`, and each teammate's results stay in their own folder. Commit the `r*.json` and `r*.order.txt` files, `settings.txt`, `experiment.conf.snapshot`, `scores.csv`, `bug_scores.csv` and `findings.csv`. The large raw logs (`*.events.jsonl`, `*.stderr.log`, `batch.log`) are ignored by git.
 
 To score several experiments together, for example teammates' repeats of the same settings, pass their folders:
 
