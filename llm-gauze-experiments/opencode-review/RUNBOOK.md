@@ -35,7 +35,7 @@ This takes a few seconds. With the default settings it creates 21 workspaces (N 
 ./exp.sh test
 ```
 
-This reviews the smallest and largest workspace once each. Both lines must say `ok`: status `ok`, at least one finding, at least one file read or bug line shown, and `leaks=0`. `blocked=N` is fine; it means OpenCode stopped the agent from reaching outside its workspace. If either line says `FAIL`, stop and report the two `r1.json` result files under `results/<RUN_NAME>/`.
+This reviews the smallest and largest workspace once each. Both lines must say `ok`: status `ok`, at least one finding, at least one file read or bug line shown, `leaks=0`, and `order=ok` (or `order=not checked` if no `git diff` output showed two or more files). `order=MISMATCH` means the shuffled file order did not reach the agent; stop and report it. `blocked=N` is fine; it means OpenCode stopped the agent from reaching outside its workspace. If either line says `FAIL`, stop and report the two `r1.json` result files under `results/<RUN_NAME>/`.
 
 Note how long the 34-file review took. If it is over about an hour, tell the user that `TIMEOUT` (default 10800 s) may need raising.
 

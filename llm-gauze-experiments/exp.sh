@@ -30,7 +30,7 @@ PROMPT="$SCRIPTS/review_prompt.txt"
 CONF="$EXP/experiment.conf"
 
 # --- settings: experiment.conf, with environment variables taking precedence ---
-KEYS="MODEL RUN_NAME BUG_SET N_MIN N_MAX N_STEP CLEAN_NS SEED REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT"
+KEYS="MODEL RUN_NAME BUG_SET N_MIN N_MAX N_STEP CLEAN_NS SEED ORDER ORDER_KEY REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT"
 for k in $KEYS; do eval "if [ -n \"\${$k+x}\" ]; then __env_$k=\"\${$k}\"; fi"; done
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF"
@@ -42,10 +42,11 @@ if [ -z "${MODEL:-}" ]; then
 fi
 [ -n "$MODEL" ] || { echo "error: no MODEL set in experiment.conf and none in env-setup/opencode.json" >&2; exit 1; }
 BUG_SET="${BUG_SET:-all}"; N_MIN="${N_MIN:-14}"; N_MAX="${N_MAX:-34}"; N_STEP="${N_STEP:-1}"
-CLEAN_NS="${CLEAN_NS-14 24 34}"; SEED="${SEED:-621}"
+CLEAN_NS="${CLEAN_NS-14 24 34}"; SEED="${SEED:-621}"; ORDER="${ORDER:-shuffle}"; ORDER_KEY="${ORDER_KEY:-${USER:-me}-s${SEED}}"
 REPEATS="${REPEATS:-5}"; TIMEOUT="${TIMEOUT:-10800}"; RETRIES="${RETRIES:-2}"; PAUSE="${PAUSE:-5}"
 
 case "$RUN_NAME" in *[!A-Za-z0-9._-]*|"") echo "error: RUN_NAME may only use letters, digits, . _ -" >&2; exit 1 ;; esac
+case "$ORDER" in shuffle|alpha) ;; *) echo "error: ORDER must be shuffle or alpha" >&2; exit 1 ;; esac
 
 REPO_TOP="$(git -C "$EXP" rev-parse --show-toplevel 2>/dev/null || echo "$EXP")"
 if [ -z "${WORKSPACES_ROOT:-}" ]; then
@@ -72,10 +73,14 @@ design() {
   printf 'BUG_SET=%s\nN_MIN=%s\nN_MAX=%s\nN_STEP=%s\nCLEAN_NS=%s\nSEED=%s\nCOMMIT=%s\nBUG_SUITE=%s\n' \
     "$BUG_SET" "$N_MIN" "$N_MAX" "$N_STEP" "$CLEAN_NS" "$SEED" "$COMMIT" "$(sha "$SUITE")"
 }
-# What the results depend on: the design plus the reviewer config and prompt.
+# What the results depend on: the design plus the reviewer config, prompt and file order.
+# ORDER=alpha (git's default order, used before ORDER existed) adds no line, so
+# experiments started before ORDER existed can be resumed with ORDER=alpha.
+# ORDER_KEY only matters for shuffle, so it is recorded with it.
 settings() {
   design
   printf 'MODEL=%s\nOPENCODE_VERSION=%s\nOPENCODE_JSON=%s\nREVIEW_PROMPT=%s\n' "$MODEL" "$OPENCODE_VERSION" "$(sha "$CONFIG")" "$(sha "$PROMPT")"
+  [ "$ORDER" = alpha ] || printf 'ORDER=%s\nORDER_KEY=%s\n' "$ORDER" "$ORDER_KEY"
 }
 
 logged_in() {
@@ -92,6 +97,7 @@ runner_args() {
   printf '%s\n' --workspaces "$WORKSPACES" --index "$INDEX" --results "$RESULTS" \
     --config "$CONFIG" --data-dir "$DATA" --prompt "$PROMPT" --model "$MODEL" --suite "$SUITE" \
     --opencode-version "$OPENCODE_VERSION" \
+    --order "$ORDER" --order-seed "$SEED" --order-key "$ORDER_KEY" \
     --timeout "$TIMEOUT" --retries "$RETRIES" --pause "$PAUSE"
 }
 
@@ -103,6 +109,9 @@ cmd_settings() {
   say "    N           $N_MIN to $N_MAX, step $N_STEP  (files in the pull request)"
   say "    CLEAN_NS    ${CLEAN_NS:-none}"
   say "    SEED        $SEED"
+  say "  Results (fixed at the first review)"
+  say "    ORDER       $ORDER  (file order in git diff: shuffle = new random order per review)"
+  [ "$ORDER" = alpha ] || say "    ORDER_KEY   $ORDER_KEY  (same key = same orders, e.g. across models)"
   say "  Running"
   say "    REPEATS     $REPEATS"
   say "    TIMEOUT     $TIMEOUT s"
@@ -266,10 +275,19 @@ for ws in sys.argv[2:]:
     shown = r.get("bug_lines_shown") or {}
     checks = [r["status"] == "ok", bool(r["findings"]), bool(r["files_read"]) or any(shown.values()),
               not r["leak_evidence"], not r.get("bug_line_mismatch")]
+    # Within each git diff call, the file headers must come in the order that was set.
+    # (Across calls they needn't: a later per-file diff can show an earlier file.)
+    want = r.get("presented_order") or []
+    calls = [c for c in r.get("diff_order_calls") or [] if len(c) > 1]
+    order = "not checked (no git diff output showed two or more files)"
+    if calls:
+        order_ok = all(c == [f for f in want if f in c] for c in calls)
+        checks.append(order_ok)
+        order = "ok" if order_ok else "MISMATCH"
     good &= all(checks)
     print(f"  {'ok  ' if all(checks) else 'FAIL'}  {ws}: status={r['status']} findings={len(r['findings'])} "
           f"bug_lines_shown={sum(shown.values())}/{len(shown)} leaks={len(r['leak_evidence'])} "
-          f"blocked={len(r.get('blocked_outside_attempts', []))} took {r['duration_s']:.0f}s")
+          f"blocked={len(r.get('blocked_outside_attempts', []))} order={order} took {r['duration_s']:.0f}s")
 print("Looks good. Next: ./exp.sh run" if good else "Something is off: look at the result files before a full run.")
 PY
 }
@@ -328,7 +346,7 @@ PY
 cmd_score() {
   dirs=("$@"); [ ${#dirs[@]} -eq 0 ] && dirs=("$RESULTS")
   python3 "$SCRIPTS/score.py" "$SUITE" "$SCRIPTS/known_issues.json" "${dirs[@]}" \
-    --csv "${dirs[0]}/scores.csv"
+    --csv "${dirs[0]}/scores.csv" --bug-csv "${dirs[0]}/bug_scores.csv"
 }
 
 case "${1:-help}" in

@@ -1,6 +1,212 @@
-# Rationale for experiment settings
+# Design rationale
 
-Why each setting in `experiment.conf` has the value it has. Settings are only listed here if we chose them on purpose.
+Why the llm-gauze experiments are set up the way they are, and which published work each choice rests on. Read this alongside [`README.md`](README.md) (how to run things) and [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md) (the current bugs).
+
+The first half is about **the bug suite**: what kinds of bugs it should contain and why. Each of those decisions has a status:
+
+- **Decided**: agreed by the team; the bug suite and scripts should follow it.
+- **Implemented**: decided, and the code in this repository already does it.
+- **Open**: still to be settled. The options and a recommendation are given.
+
+The second half is about **the experiment settings**: why each setting in `experiment.conf` has the value it has. Settings are only listed if we chose them on purpose. All of them are implemented.
+
+Full references are at the end; in the text they appear as (Author Year).
+
+**Contents**
+- Bug suite: [Why harden it](#why-harden-the-bug-suite) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
+- Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
+- [Threats to validity](#threats-to-validity) · [References](#references)
+
+---
+
+# Bug suite
+
+## Why harden the bug suite
+
+**Status: Decided.**
+
+All 14 current bugs are single-token edits: an operator swap, a dropped call, a changed identifier. These are mutation-style bugs. Two problems follow.
+
+1. **They are mostly easy.** The reviewer sees whole files staged as new, not a diff, so the size of an edit is invisible to it. What makes a bug easy is that the evidence it's wrong sits right next to it. For most current bugs it does.
+2. **They cover only part of what real bugs look like.** Just et al. (2014) checked whether real faults are "coupled" to mutants made by common mutation operators, meaning tests that catch the mutants also catch the real fault. About 73% of 357 real faults were; the rest were not. The largest group of uncoupled faults were algorithm changes, followed by deleted code and calls to a similar-but-wrong method. A suite made only of mutation-style bugs leaves those kinds out.
+
+**Decision:** keep the existing bugs and add new ones, so the suite has a **mix of easy, medium and hard bugs of varied types**. Bugs may now span **several lines** (a "hunk") instead of exactly one.
+
+---
+
+## Bug taxonomy: 4 buckets × 2 modes
+
+**Status: Decided** (at most 4 buckets with subtypes, plus bugs of omission). Using "mode" as a second dimension rather than a fifth bucket is the recommended way to fit omission in; see the alternative at the end of this section.
+
+Every bug gets a **bucket** (what kind of thing is wrong) and a **mode**:
+
+- **Incorrect**: the code is there, but wrong.
+- **Missing**: code that should be there is absent (an error of omission).
+
+### Why two dimensions
+
+The IBM Orthogonal Defect Classification (Chillarege et al. 1992) is the standard precedent. It sorts defects into types (Checking, Assignment, Interface, Timing/Serialization, Algorithm, and others) and, for every type, records whether something was missing or incorrect. Keeping omission as a mode, not a bucket, lets us ask "are missing-code bugs harder than wrong-code bugs?" within each bucket.
+
+### Why omission matters
+
+- Glass (1981) studied the errors that survive longest in large projects and found that most of them are errors of **omitted logic**: the code is simpler than the problem demands.
+- In Defects4J, a widely used set of real Java bugs, almost 30% of fixes only *add* lines, and the most common fix actions add method calls, conditionals and assignments (Sobreira et al. 2018).
+- Tan et al. (2014) list "missing features" and "missing cases" as their own root-cause subcategories.
+
+Omission bugs are also harder to review in principle: nothing on the page is wrong, so the reviewer has to notice an absence.
+
+### The buckets
+
+Subtypes are language-agnostic. The "Current" column maps the existing 14 bugs.
+
+#### Bucket 1: Logic & control flow
+
+Bugs in the decisions that pick which code runs. The values are fine; the program takes the wrong path.
+
+| Subtype | What it is | Incorrect | Missing | Current |
+|---|---|---|---|---|
+| Boundary / comparison | A limit, index or range is off by one step | `<` instead of `<=`; slice takes the first *n* instead of the last *n* | (a missing edge check counts as a guard) | B01, B06, B07 |
+| Condition logic | A boolean condition selects the wrong set of cases | `and`/`or` swapped; negation flipped | a clause dropped from a compound condition | B05; missing: B04, B11 |
+| Guard / validation | A check that protects later code | the guard tests the wrong thing | no empty/null/range check before use | |
+| Missing case | A known input category has no branch | routed to the wrong branch | no branch for one status or input shape, so it hits the default | |
+| Control transfer | Leaving a block or loop at the wrong point | `return` in the wrong block; loop exits early | missing `return`/`break`, so execution falls through | B13 |
+
+#### Bucket 2: Data & values
+
+Bugs in the values that get computed, read or passed. The path is right; the data is wrong.
+
+| Subtype | What it is | Incorrect | Missing | Current |
+|---|---|---|---|---|
+| Wrong identifier | Reads or writes the wrong variable, field or attribute | `name` instead of `stem`; a sibling field | | B12, B14 |
+| Wrong constant / literal | A hard-coded value is wrong | wrong label, status code, threshold | | B03 |
+| Expression / arithmetic | A computed value uses the wrong formula | wrong operator or precedence | a missing conversion, e.g. ms → s, so units don't match | |
+| Function call / API use | Calling a function the wrong way | wrong function; wrong argument value or order | a needed transform call dropped (`.lower()`); an argument left off | B02; missing: B08 |
+| Aliasing / copying | Two references share one object | shallow copy, then nested data is mutated | no copy, so the caller's data is mutated | missing: B09 |
+| Type / format | A value has the wrong representation | wrong parse, truncation, encoding | a missing decode or parse | |
+
+#### Bucket 3: State & ordering
+
+Bugs in what an object remembers between uses, and in the order things happen. Each statement can be correct on its own; the bug is in timing or history.
+
+| Subtype | What it is | Incorrect | Missing | Current |
+|---|---|---|---|---|
+| Initialization | State starts with the wrong value | wrong initial value | a field never set on one path | |
+| Reset / invalidation | State not cleared when it should be | the wrong field is reset | a field not cleared; a cache never invalidated | |
+| Statement order | Correct statements in the wrong sequence | cap applied before jitter; state updated before the check that reads it | | |
+| Iteration / data order | Data processed in the wrong order | wrong sort key | a dropped `reversed` or sort | missing: B10 |
+| Concurrency / shared state | Correct alone, wrong when runs overlap | lock covers too little; check-then-act race | missing lock or synchronization | |
+
+Lu et al. (2008) found that about a third of real non-deadlock concurrency bugs are **order violations**, which is why concurrency sits in the same bucket as statement order.
+
+#### Bucket 4: Error handling & cleanup
+
+Bugs on the failure path. The normal path works, so ordinary testing rarely exercises them.
+
+| Subtype | What it is | Incorrect | Missing | Current |
+|---|---|---|---|---|
+| Catch scope | The handler catches the wrong set of errors | too broad (hides failures) or too narrow | | |
+| Swallowed / masked error | A failure turned into normal output | `except: pass`; a fallback that hides a failure | | |
+| Wrong error signal | The failure reported in a way the caller misreads | wrong exception type, status code or label | | |
+| Missing handling | An expected failure has no handler | | no try/except where a call can fail | |
+| Cleanup / resources | Resources not released correctly | cleanup on the wrong path | no `finally`/close, so resources leak | |
+
+### How common each bucket is in real software
+
+| Bucket | Evidence | Share in the wild |
+|---|---|---|
+| 1. Logic & control flow | Tan et al. 2014 (missing cases, corner cases, control flow); Pan et al. 2009 (if-condition changes); ODC Checking | largest |
+| 2. Data & values | Pan et al. 2009 (method-call argument changes); Richter & Wehrheim 2022 (changed identifier, operand, function name); ODC Interface, Assignment | large |
+| 3. State & ordering | ODC Timing/Serialization; Lu et al. 2008 | small |
+| 4. Error handling & cleanup | Tan et al. 2014 (exception handling, roughly 1–4% of semantic bugs) | smallest |
+
+The supporting numbers:
+
+- Tan et al. (2014) sampled 2,060 bugs from Linux, Mozilla and Apache. Semantic (logic) bugs were 70–87% of root causes, and their share grew as projects matured. Concurrency bugs were about 1–14%.
+- Pan et al. (2009): across seven Java projects, the most common single fix patterns were changing a method call's argument values (about 15–26% of fixes) and changing an `if` condition (about 6–19%).
+- Simple one-statement bugs are frequent: about one per 1,600–2,500 lines of code in popular Java projects (Karampatsis & Sutton 2020). In Python projects the most common are changing the identifier used, changing a binary operand, calling the same function with more arguments, calling the wrong function, and wrapping an expression in a function call (Richter & Wehrheim 2022). Most of the current 14 bugs match these patterns, so the easy tier is realistic.
+
+**Implication.** Buckets 1 and 2 should hold most bugs, to stay realistic. Buckets 3 and 4 are rarer in practice; a few bugs each is enough. They are there to test difficulty, not to mirror frequency, and the paper should say so.
+
+### Gaps in the current suite
+
+| Bucket | Incorrect | Missing |
+|---|---|---|
+| 1. Logic & control flow | B01, B05, B06, B07, B13 | B04, B11 |
+| 2. Data & values | B02, B03, B12, B14 | B08, B09 |
+| 3. State & ordering | (none) | B10 |
+| 4. Error handling & cleanup | (none) | (none) |
+
+Every current "missing" bug drops a single token. New omission bugs should drop a **whole statement or block**, since that is the case where nothing visible is wrong. New bugs should go first to bucket 3 (incorrect), bucket 4, and statement-level omissions in buckets 1 and 2.
+
+**Alternative considered:** omission as its own bucket (1. Logic & data, 2. State & ordering, 3. Error handling, 4. Omission). It fits the 4-bucket limit, but "missing" would no longer be comparable across bug kinds.
+
+---
+
+## Difficulty
+
+**Status: Decided** (a mix of easy, medium and hard). The rubric below is proposed.
+
+Difficulty is assigned from observable properties of the bug, not from intuition, so it can be reported and challenged:
+
+- **Easy**: the evidence is within a few lines, the code looks wrong on its own, and it breaks on ordinary inputs. Examples: B05, B06, B07, B08, B11, B12.
+- **Medium**: you have to reason across functions in the same file (a docstring, an invariant, another method), or it only breaks on an edge case (zero, empty, last attempt, reuse). Examples: B04, B09, B10, B13, B14.
+- **Hard**: the code looks idiomatic and correct on its own. Seeing the bug needs a contract stated in another file, or reasoning about time, ordering or concurrency. B01–B03 (the cross-file bugs) are borderline hard.
+
+**Why "delocalized" counts as harder.** Baum et al. (2019) seeded defects into code changes reviewed by 50 people. Reviewers' working-memory capacity was associated with finding *delocalized* defects (ones that need information from several places) but hardly at all with other defect types. That makes "where the evidence lives" a sensible difficulty dimension.
+
+**Recommended check (open):** run one strong model on each bug alone, at the smallest PR, and use its detection rate to confirm the labels. It's cheap, and it answers "how do you know it's hard?"
+
+---
+
+## What fits llm-gauze
+
+**Status: Decided.** Checked against the code at the pinned commit.
+
+Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first assumed:
+
+| Subtype | Applies? | Where |
+|---|---|---|
+| Initialization | Yes | detector constructors and `from_settings()`; `Telemetry.__init__` |
+| Reset / invalidation | Partly | **Not** the `reset()` methods (see below). Real candidates are state cleared or updated *during* a run: `Telemetry.set_upstream_down` clearing `_upstream_down_since`; `StallDetector._prune` dropping aged-out events; the runaway detector's `_saw_content` disarm |
+| Statement order | Yes, widely | backoff computation, the retry loop in `proxy.py`, telemetry emits, record writes |
+| Iteration / data order | Yes | already covered by B10 |
+| Concurrency / shared state | Limited | `Telemetry` is one process-wide object behind a `threading.Lock`; `Recorder` holds an `asyncio.Lock` around threaded file writes; timeouts come from `asyncio.wait_for` in `remediation/deadlines.py` and `pipeline.py` |
+
+**Avoid bugs in `reset()`.** `StallDetector.reset()`, `RunawayDetector.reset()` and `ThinkingLoopDetector.reset()` are never called in production: `pipeline.py` builds fresh detectors for every stream. The only caller is one test. A bug there would be dead code, unfair to the reviewer and easy to challenge.
+
+**Expected size:** about 4–6 bucket-3 bugs, with at most 1–2 on concurrency. There are only 2–3 real concurrency sites, and each needs a repro test with concurrent tasks.
+
+---
+
+## Scoring and suite shape
+
+**Status: Decided** (multi-line hunks). The follow-ups below are **not implemented yet**.
+
+- **Multi-line hunks need range scoring.** `score.py` currently counts a hit only on an exact `(file, line)` match. A multi-line bug should count as found if the reported line falls inside its `line_range`; `bug_suite.json` already has a `line_range` field.
+- **Omission bugs need a gap location.** There is no wrong line to point at. Ground truth is the place where the code is missing, and a hit is a reported line within ±k lines of that gap (or inside the enclosing block). k is to be fixed before any runs.
+- **The per-bug "line shown" flag checks one line.** `bug_lines_shown` (see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap)) looks up the bug's single line. A multi-line bug needs its whole range, and an omission bug the lines on either side of the gap.
+- **No leftover tells.** Deleting code often leaves traces: an unused import, a variable that's assigned but never read, a now-pointless `if`. Some trip `ruff` (F401, F841). Validation must reject omissions that leave such traces, and the rest need a hand check (compare the redundant-`if` tell noted for B13).
+- **Every bug keeps the existing validation:** `ruff` clean, `mypy` error count unchanged, at least one failing test (with a repro test where the upstream suite misses it), and all bugs together fail exactly the union of their individual failures.
+
+---
+
+## Open questions about the bug suite
+
+| Question | Options | Recommendation |
+|---|---|---|
+| How many new bugs? | e.g. ~10 new (mostly medium and hard), for ~24 total | ~10: about 3 medium, 7 hard, covering the empty cells in the taxonomy |
+| One bug per file? | Keep the rule, or allow two bugs in some files | `build_workspaces.py` currently refuses two bugs in one file, and the smallest PR size equals the number of bug files. Keeping the rule with ~24 bugs raises the smallest PR from 14 to ~24 files and narrows the N range (max 34). Allowing two bugs per file in a few files keeps the range wide |
+| Include concurrency? | Yes (1–2 bugs) or drop it | Include 1 if a deterministic repro test is possible; otherwise drop it |
+| Real bugs from upstream history? | Synthetic only, or also revert real fixes | Try it: the repo has only a few fix commits (e.g. `3022573`, `1831229`, `c2af025`), not yet checked for clean reverts at the pinned commit. Even one or two would ease the "LLM-written bugs" threat |
+| Empirical difficulty check | Run, or skip | Run it (see [Difficulty](#difficulty)) |
+| Omission tolerance k | e.g. ±2 or ±3 lines, or the enclosing block | Fix it before the first run, and report it |
+
+---
+| Sizes and seeds after new bugs | Keep `N_STEP=4` and seeds 630, 632, 637, or redo | Redo both. They were chosen for 14 bug files and today's distractor pool: with ~24 bug files, step 4 from 24 gives 24, 28, 32 and misses 34, and new bug files change the pool the seeds were picked from. Pre-register seeds only once the suite is final |
+
+---
+
+# Experiment settings
 
 ## Step size 4 (`N_STEP=4`)
 
@@ -70,7 +276,54 @@ What this means for the analysis:
 - **Harness-specific.** How much of a PR is shown for free is a property of this harness. Other agentic reviewers may behave differently, so do not generalize the shape of the trend beyond that.
 - **Optional later:** a condition where the full diff is delivered would separate the tooling effect from the model effect. It is not part of the core design, because compute is limited.
 
-Truncation, as measured on the two existing reviews (OpenCode 1.19.4): the cap is 2,000 lines or 51,200 bytes. At N=14 the visible part was exactly the last 35.7% of the diff. At N=34 it was a window from about 47% to 63% of the diff, which ends mid-line; 63% of the diff is about 196,608 bytes (3 x 64 KiB), which hints that the harness may stop capturing output there. That is a guess from one review. Either way, the bug-line flag does not depend on the visible part being the tail.
+Truncation, as measured (OpenCode 1.19.4): the cap is 2,000 lines or 51,200 bytes, and the model is shown the end of what OpenCode captured. But OpenCode reads a command's output in the background and stops as soon as the command exits, so output still in transit is lost. Running the agent's exact `git diff --cached` repeatedly through OpenCode's own shell tool (`opencode debug agent build --tool bash`), the end of the diff was lost in 5 of 10 runs at N=34 and 2 of 5 at N=14, at a random point, and the saved "full output" file was cut at the same point. The same happens on 1.19.6. That is why the one N=34 review showed a window from the middle. The bug-line flag records what was actually shown either way, so this is reported, not corrected, like the cap itself.
+
+## File order in the pull request
+
+**Status: Implemented** (`ORDER=shuffle`, the default).
+
+### The problem
+
+Without shuffling, the reviewer's `git diff --cached` lists files **alphabetically**. The `staged` list in the workspace index (bug files first, then distractors) is never what the agent sees. With the default `SEED=630`, the bug files sit here:
+
+| N | Bug file positions in the diff |
+|---|---|
+| 14 | B13 1st, B12 2nd, B02 3rd … B03 13th, B07 14th (last) |
+| 22 | B13 3rd, B12 6th, B02 8th … B03 21st, B07 22nd (last) |
+| 34 | B13 4th, B12 10th, B02 15th … B03 33rd, B07 34th (last) |
+
+That causes three confounds:
+
+1. **Position is tied to bug identity.** B07 (`telemetry.py`) is always the last file. "B07 is hard" and "the last file gets missed" can't be told apart.
+2. **Position grows with N.** Distractors fall in between alphabetically, so most bug files drift later as N grows. Part of a "detection drops with N" result could just be a position effect, which is the alternative explanation a reviewer of the paper would raise first.
+3. **Repeats of a workspace see the same order**, so repeats can't average position out.
+
+**Truncation makes it worse.** OpenCode shows the model the end of what it captured of a long `git diff`. When the whole diff is captured, that's the end of the diff, and with alphabetical order it's always the same files: the visible part of the full N=14 diff holds the headers of B06, B09, B05, B04, B11, B10, B03 and B07, and never B13, B12, B02, B01, B08 or B14. (When OpenCode loses the end of the output, the visible part is a window further up; see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap).) Which bugs the agent gets "for free" would be decided by file path.
+
+### Why position matters
+
+- **LLMs:** performance is often highest when the relevant information is at the beginning or end of the input, drops when it is in the middle, and drops further as the input gets longer, even for long-context models (Liu et al. 2024).
+- **Human reviewers:** in a controlled experiment with 106 developers, a corner-case defect was found much less often when its file came last in the review (64% lower odds) than when it came first. A missing-`break` defect showed no position effect (Fregnan et al. 2022). So position effects can depend on the bug type.
+- **Size:** review effectiveness is significantly higher for small code changes (Baum et al. 2019). This is the human counterpart of our main hypothesis.
+
+### What the code does
+
+- **One random order per review.** `run_reviews.py` shuffles the staged files with a seed derived from `(SEED, ORDER_KEY, workspace, repeat)`. Retries and resumed batches get the same order; different repeats get different orders.
+- **Paired across models, different across people.** `ORDER_KEY` defaults to `<you>-s<seed>`, without the model. So one person's runs of two models see identical orders, paired just like the workspaces (the seeds are shared across models for the same reason), and position differences can't masquerade as model differences. Teammates running the same design get a different key, so pooling their results adds new orders instead of duplicating them. To pair across people too, set the same `ORDER_KEY`.
+- **Applied without touching the workspace.** The order is written to `results/<RUN_NAME>/<workspace>/r<repeat>.order.txt`, outside the workspace, and passed to git as `diff.orderFile` through `GIT_CONFIG_*` environment variables. OpenCode's shell tool passes its process environment on (checked in the 1.19.4 and 1.19.5 binaries), so every `git diff` the agent runs uses the order. The agent can't read the order file, because `external_directory` is denied, and it only lists staged file names anyway. `git status` stays alphabetical, which git does regardless.
+- **Verified twice.** Before each review, `run_reviews.py` checks that `git diff --cached --name-only` returns the intended order, and stops if not. After each review, `diff_order_calls` records, for each `git diff` call, the order of the file headers in the agent's own output, and `./exp.sh test` fails if any call doesn't follow the order set. The check is per call: a later per-file diff can show a file that comes earlier in the order. OpenCode's bash tool passing `GIT_CONFIG_*` on was also confirmed directly, by running the tool itself (`opencode debug agent build --tool bash`) in a workspace.
+- **Recorded for analysis.** Each result stores `presented_order`, `order_mode` and `order_seed`. `./exp.sh score` writes `bug_scores.csv`, one row per (review, bug): detected, `line_shown`, and the bug file's position in the diff (`presented_pos`, `presented_pos_pct`).
+- **No mixing.** `ORDER` and `ORDER_KEY` are part of the results settings, so shuffled and alphabetical reviews never end up in one `RUN_NAME`. Experiments started earlier can be resumed with `ORDER=alpha`.
+
+### Order is a randomized variable, not a setting
+
+File order isn't a condition you choose and compare; it's a nuisance variable, randomized per review and recorded so it can be modelled. Don't change `SEED` to get "another order": every review already gets its own. `SEED` stays fixed because it also picks the distractor files, so changing it changes the design.
+
+### How to use it in the analysis
+
+Model detection per (review, bug) with PR size N, `presented_pos`, `line_shown`, the bug's line position within its file (`line_pos_pct`) and the bug as factors. `line_shown` separates "the harness never showed it" from "shown and missed"; `presented_pos` separates position from size.
+
+This is a validity control, not a contribution. It makes the main result defensible, and it allows per-bug and per-bucket comparisons that alphabetical order rules out.
 
 ## One pinned OpenCode version (1.19.4)
 
@@ -79,3 +332,37 @@ The reviewer's behaviour depends on the OpenCode release: the tool-output cap, h
 Why 1.19.4 and not 1.19.5: it is the version the existing results were made with, the one whose cap (2,000 lines or 51,200 bytes) and saved-output handling were checked against the binary, and the one installed on this machine. The README previously said 1.19.5, which came from an earlier session's isolation tests; those tests have not been re-run on 1.19.4.
 
 It is enforced three ways: `./exp.sh check` fails on any other version, `run_reviews.py` stops before the first review, and the version is part of the locked results settings, so one `RUN_NAME` never mixes releases. To change it, edit `OPENCODE_VERSION`, re-run the isolation checks and the truncation measurements, and use a new `RUN_NAME`.
+
+---
+
+# Validity and references
+
+## Threats to validity
+
+- **Injected, not real bugs.** Mitigated by covering the fault types that mutation operators miss (Just et al. 2014), and possibly by reverting real upstream fixes.
+- **LLM-written bugs.** The bugs were written by an LLM (Claude) and are reviewed by an LLM. Disclose it.
+- **Frequency vs. difficulty.** The bucket mix favours testing difficulty over matching real-world frequencies (see [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes)). Say so explicitly.
+- **The evidence base.** The bug-frequency studies count bugs that were found and fixed, not bugs a reviewer missed. Most are on Java and C. Python evidence (Richter & Wehrheim 2022) covers only single-statement bugs.
+- **Scope: functional defects only.** Most issues human reviewers raise are about maintainability, not functionality: about 75% in both industrial and student reviews (Mäntylä & Lassenius 2009), with a similar split in open source (Beller et al. 2014). At Microsoft, review turned out to be less about finding defects than developers expected (Bacchelli & Bird 2013). This study tests only functional defects, the minority category that automated reviewers such as Bugbot claim to target.
+- **One small repository so far** (see the README caveats).
+- **One harness.** Results describe an OpenCode-style agent with default tool limits (see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap)).
+
+---
+
+## References
+
+1. **Bacchelli, A., & Bird, C. (2013).** Expectations, outcomes, and challenges of modern code review. *ICSE 2013*, 712–721. doi:10.1109/ICSE.2013.6606617
+2. **Baum, T., Schneider, K., & Bacchelli, A. (2019).** Associating working memory capacity and code change ordering with code review performance. *Empirical Software Engineering*, 24(4), 1762–1798. doi:10.1007/s10664-018-9676-8
+3. **Beller, M., Bacchelli, A., Zaidman, A., & Juergens, E. (2014).** Modern code reviews in open-source projects: Which problems do they fix? *MSR 2014*.
+4. **Chillarege, R., Bhandari, I. S., Chaar, J. K., Halliday, M. J., Moebus, D. S., Ray, B. K., & Wong, M.-Y. (1992).** Orthogonal defect classification: A concept for in-process measurements. *IEEE Transactions on Software Engineering*, 18(11), 943–956.
+5. **Fregnan, E., Braz, L., D'Ambros, M., Çalikli, G., & Bacchelli, A. (2022).** First come first served: The impact of file position on code review. *ESEC/FSE 2022*. arXiv:2208.04259
+6. **Glass, R. L. (1981).** Persistent software errors. *IEEE Transactions on Software Engineering*, SE-7(2), 162–168. doi:10.1109/TSE.1981.230831
+7. **Just, R., Jalali, D., Inozemtseva, L., Ernst, M. D., Holmes, R., & Fraser, G. (2014).** Are mutants a valid substitute for real faults in software testing? *FSE 2014*, 654–665. ACM SIGSOFT Distinguished Paper Award.
+8. **Karampatsis, R.-M., & Sutton, C. (2020).** How often do single-statement bugs occur? The ManySStuBs4J dataset. *MSR 2020*. doi:10.1145/3379597.3387491
+9. **Liu, N. F., Lin, K., Hewitt, J., Paranjape, A., Bevilacqua, M., Petroni, F., & Liang, P. (2024).** Lost in the middle: How language models use long contexts. *Transactions of the ACL*, 12, 157–173. doi:10.1162/tacl_a_00638
+10. **Lu, S., Park, S., Seo, E., & Zhou, Y. (2008).** Learning from mistakes: A comprehensive study on real world concurrency bug characteristics. *ASPLOS 2008*, 329–339. ASPLOS Influential Paper Award.
+11. **Mäntylä, M. V., & Lassenius, C. (2009).** What types of defects are really discovered in code reviews? *IEEE Transactions on Software Engineering*, 35(3), 430–448. doi:10.1109/TSE.2008.71
+12. **Pan, K., Kim, S., & Whitehead, E. J. (2009).** Toward an understanding of bug fix patterns. *Empirical Software Engineering*, 14(3), 286–315. doi:10.1007/s10664-008-9077-5
+13. **Richter, C., & Wehrheim, H. (2022).** TSSB-3M: Mining single statement bugs at massive scale. *MSR 2022*. arXiv:2201.12046
+14. **Sobreira, V., Durieux, T., Madeiral, F., Monperrus, M., & Maia, M. A. (2018).** Dissection of a bug dataset: Anatomy of 395 patches from Defects4J. *SANER 2018*, 130–140. doi:10.1109/SANER.2018.8330203
+15. **Tan, L., Liu, C., Li, Z., Wang, X., Zhou, Y., & Zhai, C. (2014).** Bug characteristics in open source software. *Empirical Software Engineering*, 19(6), 1665–1705. doi:10.1007/s10664-013-9258-8
