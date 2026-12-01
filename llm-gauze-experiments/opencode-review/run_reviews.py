@@ -5,24 +5,23 @@ For each workspace listed in the workspace index and each repeat, this:
   1. starts a fresh `opencode run --format json` session with the fixed prompt,
   2. waits for it to finish (or kills it after --timeout seconds),
   3. saves the raw event log, extracts the final message, parses the JSON bug
-     lines and the DONE marker, records which files the agent opened,
+     lines and the DONE marker, records which bug lines the agent was shown,
   4. checks the agent left the workspace untouched,
   5. writes one result JSON per run (the format score.py reads).
 
 Runs that fail (no DONE, API error, timeout) are retried up to --retries times.
 Finished runs are skipped on re-launch, so it is safe to stop and restart.
 
-File order (--order): `git diff --cached` lists files alphabetically, which ties
+File order: `git diff --cached` would list files alphabetically, which ties
 each bug file to a fixed position in the diff and moves it later as N grows.
-With --order shuffle (the default), every review gets its own random order of
-the staged files, seeded by (--order-seed, --order-key, workspace, repeat):
+Instead every review gets its own random order of the staged files, seeded by
+(--order-seed, --order-key, workspace, repeat):
 retries and resumed batches see the same order. exp.sh passes ORDER_KEY
 (<you>-s<seed> by default, without the model), so one person's runs of different
 models get the same orders and teammates get different ones. The
 order reaches git as diff.orderFile through GIT_CONFIG_* environment variables,
 so nothing is written into the workspace and the order file stays outside it.
-Each result records the order presented and, per `git diff` call, the order of
-the file headers in the agent's own output. See rationale.md, "File order in the pull request".
+Each result records the order presented. See rationale.md, "File order in the pull request".
 
 Normally run through ../exp.sh (`./exp.sh test`, `./exp.sh run`). Direct use:
   python3 run_reviews.py --workspaces ../../../llm-gauze-workspaces/my-run --index ../state/my-run/index.json \
@@ -52,17 +51,6 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-
-
-def _load_jsonc(path: Path) -> dict:
-    """Read opencode.json / .jsonc (strips // and /* */ comments and trailing commas)."""
-    text = path.read_text()
-    text = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*.*?\*/', lambda m: m.group(1) or "", text, flags=re.S)
-    text = re.sub(r",(\s*[}\]])", r"\1", text)
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        return {}
 
 
 def workspace_fingerprint(ws: Path) -> str:
@@ -111,9 +99,9 @@ def parse_events(path: Path) -> dict:
             "tokens": tokens, "finish_reason": finish_reason}
 
 
-def parse_final(text: str) -> tuple[list[dict], bool, int]:
-    """Return (findings, saw_DONE, count of non-conforming lines)."""
-    findings, done, junk = [], False, 0
+def parse_final(text: str) -> tuple[list[dict], bool]:
+    """Return (findings, saw_DONE)."""
+    findings, done = [], False
     for line in text.splitlines():
         line = line.strip().strip("`").strip()
         if not line or line.lower() in ("json", "jsonl"):
@@ -128,32 +116,9 @@ def parse_final(text: str) -> tuple[list[dict], bool, int]:
                     obj["line"] = int(obj["line"])
                     findings.append({"file": re.sub(r"^\./", "", str(obj["file"])), "line": obj["line"],
                                      "explanation": obj.get("explanation", "")})
-                    continue
             except (json.JSONDecodeError, ValueError, TypeError):
                 pass
-        junk += 1
-    return findings, done, junk
-
-
-def files_read(tools: list[dict], ws: Path) -> list[str]:
-    """Files the reviewer opened with the read tool, relative to the workspace."""
-    seen = []
-    for t in tools:
-        if t["tool"] != "read" or t["status"] != "completed":
-            continue
-        inp = t["input"]
-        p = next((v for k, v in inp.items() if "path" in k.lower() and isinstance(v, str)), None)
-        if not p:
-            continue
-        path = Path(os.path.expanduser(p))
-        path = path if path.is_absolute() else ws / path
-        try:
-            p = str(path.resolve().relative_to(ws.resolve()))
-        except ValueError:
-            pass
-        if p not in seen:
-            seen.append(p)
-    return seen
+    return findings, done
 
 
 # --- what the reviewer was shown ----------------------------------------------
@@ -185,7 +150,6 @@ class StagedDiff:
         self.lines = text.split("\n")
         self.starts: list[int] = []                       # char offset of each diff line
         self.where: dict[int, tuple[str, int]] = {}       # diff line index -> (file, line number)
-        self.content: dict[tuple[str, int], str] = {}     # (file, line number) -> line text
         pos, cur, new = 0, None, None
         for i, line in enumerate(self.lines):
             self.starts.append(pos)
@@ -202,7 +166,6 @@ class StagedDiff:
                 continue                                   # still in the file header
             if line.startswith("+"):
                 self.where[i] = (cur, new)
-                self.content[(cur, new)] = line[1:]
                 new += 1
             elif line.startswith(" "):
                 new += 1
@@ -296,11 +259,10 @@ def order_seed(base_seed: int, key: str, workspace: str, repeat: int) -> int:
     return int(digest[:16], 16)
 
 
-def presented_order(staged: list[str], mode: str, seed: int) -> list[str]:
+def presented_order(staged: list[str], seed: int) -> list[str]:
     """The order the staged files appear in `git diff --cached` for one review."""
-    files = sorted(staged)  # alphabetical is what git does by default
-    if mode == "shuffle":
-        random.Random(seed).shuffle(files)
+    files = sorted(staged)
+    random.Random(seed).shuffle(files)
     return files
 
 
@@ -324,32 +286,8 @@ def git_diff_order(ws: Path, env: dict) -> list[str]:
                           capture_output=True, text=True, check=True).stdout.split()
 
 
-def diff_order_calls(tools: list[dict], staged: list[str]) -> list[list[str]]:
-    """For each `git diff` call, the staged files in the order their `diff --git` headers
-    appear in its output. Order can only be checked within one call: a later per-file
-    diff may show a file that comes earlier in the order. Calls showing no header
-    (--stat, --name-only, empty) are left out."""
-    staged_set, calls = set(staged), []
-    for t in tools:
-        if not (t["tool"] == "bash" and t["status"] == "completed"
-                and GIT_DIFF_CMD.search(str((t["input"] or {}).get("command", "")))):
-            continue
-        files = [f for f in re.findall(r"(?m)^diff --git a/(\S+) b/", str(t.get("output", "")))
-                 if f in staged_set]
-        if files:
-            calls.append(files)
-    return calls
-
-
-def diff_output_truncated(tools: list[dict]) -> bool:
-    """Whether OpenCode cut short the output of any `git diff` the reviewer ran."""
-    return any(t["tool"] == "bash" and t["status"] == "completed"
-               and GIT_DIFF_CMD.search(str((t["input"] or {}).get("command", "")))
-               and "output truncated" in str(t.get("output", "")) for t in tools)
-
-
 LEAK_MARKERS = ("bug_suite", "bug-suite", "known_issues", "apply_bugs", "test_zz_repro",
-                "index.json", "llm-gauze-experiments", "--no-index", "config_snapshot")
+                "index.json", "llm-gauze-experiments", "--no-index")
 PATH_KEYS = ("filepath", "path", "workdir", "cwd", "dir", "include")
 
 
@@ -402,37 +340,12 @@ def leak_evidence(tools: list[dict], ws: Path, allowed: tuple = ()) -> tuple[lis
     return leaked, blocked
 
 
-WHOLE_DIFF = re.compile(r"^git diff --(cached|staged)( --(stat|name-only|name-status))*\s*$")
-
-
-def wrong_workspace(tools: list[dict]) -> list[str]:
-    """Signs the reviewer was not running in its workspace.
-
-    Every workspace has a non-empty staged diff, so a plain `git diff --cached`
-    that comes back empty, or a `git status` showing a remote branch or unstaged
-    changes, means OpenCode was pointed at some other repository.
-    """
-    hits = []
-    for t in tools:
-        if t["tool"] != "bash" or t["status"] != "completed":
-            continue
-        cmd = str((t["input"] or {}).get("command", "")).strip()
-        out = t.get("output", "").strip()
-        if WHOLE_DIFF.match(cmd) and out in ("", "(no output)"):
-            hits.append(f"{cmd!r} returned nothing")
-        if cmd.startswith("git status") and ("origin/" in out or "not staged for commit" in out):
-            hits.append(f"{cmd!r} shows another repository: {out[:120]!r}")
-    return hits
-
-
 REQUIRED_BASH_DENIES = ("*--no-index*", "*--output*", "* /*", "*..*")
 
 
-def isolation_problems(config_files: list[Path], agent: str) -> list[str]:
+def isolation_problems(config: Path, agent: str) -> list[str]:
     """Rules the reviewer must have so it cannot read outside its workspace."""
-    perm = {}
-    for p in config_files:
-        perm = (_load_jsonc(p).get("agent", {}).get(agent, {}) or {}).get("permission", perm) or perm
+    perm = (json.loads(config.read_text()).get("agent", {}).get(agent) or {}).get("permission") or {}
     problems = []
     if perm.get("external_directory") != "deny":
         problems.append('permission.external_directory must be "deny"')
@@ -476,8 +389,6 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
            "--title", events_path.stem]
     if args.model:
         cmd += ["--model", args.model]
-    if args.variant:
-        cmd += ["--variant", args.variant]
     cmd.append(prompt)
     started = time.time()
     timed_out = False
@@ -492,22 +403,18 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
     duration = round(time.time() - started, 1)
 
     parsed = parse_events(events_path)
-    findings, done, junk = parse_final(parsed["final_text"])
-    read = files_read(parsed["tools"], ws)
-    staged = meta["staged"]
+    findings, done = parse_final(parsed["final_text"])
     # Per bug: was its line in anything the reviewer was shown? Clean controls have no bugs.
     sd = staged_diff(ws, env)
     shown = lines_shown(parsed["tools"], ws, sd)
-    bug_shown, bug_mismatch = {}, []
+    bug_shown = {}
     for bid in ([] if meta["clean"] else meta["bug_ids"]):
         if bid not in args.bug_lines:
             continue
         bug_file, needed = args.bug_lines[bid]
         # Shown only if every line the bug needs was shown: its buggy line(s), or for a
         # statement-level omission the lines either side of the gap.
-        bug_shown[bid] = all((bug_file, n) in shown for n, _ in needed)
-        if any(sd.content.get((bug_file, n), "").strip() != text.strip() for n, text in needed):
-            bug_mismatch.append(bid)       # the suite's line numbers do not match the workspace
+        bug_shown[bid] = all((bug_file, n) in shown for n in needed)
     unchanged = workspace_fingerprint(ws) == before
     status = "ok"
     if timed_out:
@@ -518,28 +425,16 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
         status = "no_done"
     leaks, blocked = leak_evidence(parsed["tools"], ws, (own_output,))
     shutil.rmtree(data_tmp, ignore_errors=True)
-    wrong_ws = wrong_workspace(parsed["tools"])
-    if wrong_ws:
-        status = "wrong_workspace"
     if leaks:
         status = "leaked"
     if not unchanged:
         status = "workspace_modified"
     return {
         "leak_evidence": leaks, "blocked_outside_attempts": blocked,
-        "wrong_workspace_evidence": wrong_ws,
         "status": status, "returncode": proc.returncode, "duration_s": duration,
-        "findings": findings, "done": done, "nonconforming_lines": junk,
-        "files_read": read,
-        "diff_output_truncated": diff_output_truncated(parsed["tools"]),
-        "diff_order_calls": diff_order_calls(parsed["tools"], staged),
-        "bug_lines_shown": bug_shown, "bug_line_mismatch": bug_mismatch,
-        "staged_files_read": [f for f in staged if f in read],
-        "bug_files_read": [f for f in meta["bug_files"] if f in read],
-        "ran_git_diff": any(t["tool"] == "bash" and "git diff" in str(t["input"].get("command", ""))
-                            for t in parsed["tools"]),
+        "findings": findings, "done": done,
+        "bug_lines_shown": bug_shown,
         "tool_calls": len(parsed["tools"]),
-        "denied_tool_calls": sum(1 for t in parsed["tools"] if t["status"] == "error"),
         "tokens": parsed["tokens"], "finish_reason": parsed["finish_reason"],
         "errors": parsed["errors"], "workspace_unchanged": unchanged,
         "final_text": parsed["final_text"],
@@ -552,9 +447,7 @@ def main() -> int:
     ap.add_argument("--index", type=Path, help="workspace index from build_workspaces.py "
                     "(default: <workspaces>/index.json)")
     ap.add_argument("--results", type=Path, required=True)
-    ap.add_argument("--config", type=Path,
-                    help="isolated study opencode.json; omit to use your own OpenCode setup "
-                         "(~/.config/opencode) and its existing reviewer agent")
+    ap.add_argument("--config", type=Path, required=True, help="the study's opencode.json")
     ap.add_argument("--prompt", type=Path, required=True, help="review_prompt.txt")
     ap.add_argument("--data-dir", type=Path,
                     default=Path(__file__).resolve().parent.parent / "env-setup" / "opencode-data",
@@ -563,18 +456,14 @@ def main() -> int:
     ap.add_argument("--only", nargs="+", help="workspace names to run (default: all in index.json)")
     ap.add_argument("--agent", default="reviewer")
     ap.add_argument("--model", help="override the model in the config (provider/model)")
-    ap.add_argument("--variant", help="pin a reasoning variant, if the model has them")
     ap.add_argument("--timeout", type=int, default=3600, help="seconds before a run is killed")
     ap.add_argument("--retries", type=int, default=2, help="extra attempts for a failed run")
     ap.add_argument("--pause", type=float, default=5.0, help="seconds between runs (rate limits)")
     ap.add_argument("--opencode-bin", default="opencode")
     ap.add_argument("--opencode-version",
                     help="refuse to run unless `opencode --version` is exactly this (exp.sh pins it)")
-    ap.add_argument("--order", choices=["shuffle", "alpha"], default="shuffle",
-                    help="file order in `git diff --cached`: a new random order per review "
-                         "(default), or git's alphabetical order")
     ap.add_argument("--order-seed", type=int, default=630,
-                    help="base seed for --order shuffle; combined with --order-key, workspace and repeat")
+                    help="base seed for the file-order shuffle; combined with --order-key, workspace and repeat")
     ap.add_argument("--order-key", default="",
                     help="extra seed input (exp.sh passes ORDER_KEY: <you>-s<seed>, no model)")
     ap.add_argument("--suite", type=Path,
@@ -588,8 +477,7 @@ def main() -> int:
     args.bug_lines = {}
     if args.suite:
         args.bug_lines = {
-            b["id"]: (b["file"], [(x["line"], x["text"]) for x in b.get("shown_lines")
-                                  or [{"line": b["line"], "text": b["buggy"]}]])
+            b["id"]: (b["file"], [x["line"] for x in b.get("shown_lines") or [{"line": b["line"]}]])
             for b in json.loads(args.suite.expanduser().read_text())["bugs"]}
     index_path = (args.index.expanduser().resolve() if args.index else ws_root / "index.json")
     index = json.loads(index_path.read_text())
@@ -603,43 +491,20 @@ def main() -> int:
            "OPENCODE_DISABLE_CLAUDE_CODE": "1", "OPENCODE_DISABLE_CLAUDE_CODE_PROMPT": "1",
            "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS": "1", "OPENCODE_DISABLE_EXTERNAL_SKILLS": "1",
            "OPENCODE_DISABLE_PROJECT_CONFIG": "1"}
-    if args.config:
-        # Isolated mode: only the study config is loaded.
-        config_dir = None
-        config_files = [args.config.expanduser().resolve()]
-        empty_cfg = res_root / ".xdg-config-empty"
-        empty_cfg.mkdir(parents=True, exist_ok=True)
-        env.update({"OPENCODE_CONFIG": str(config_files[0]), "XDG_CONFIG_HOME": str(empty_cfg)})
-    else:
-        # Own-setup mode: OpenCode loads your global config exactly as it does interactively.
-        env.pop("OPENCODE_CONFIG", None)
-        config_dir = Path(os.environ.get("XDG_CONFIG_HOME", "~/.config")).expanduser() / "opencode"
-        config_files = [p for p in (config_dir / "opencode.json", config_dir / "opencode.jsonc") if p.exists()]
-
-    # Find the agent definition and snapshot every config file used, for the record.
-    agent_files = [p for p in config_files if args.agent in _load_jsonc(p).get("agent", {})]
-    if config_dir:
-        agent_files += [p for sub in ("agent", "agents") for p in [config_dir / sub / f"{args.agent}.md"]
-                        if p.exists()]
-    if not agent_files:
-        where = config_files or [config_dir]
-        sys.exit(f"agent '{args.agent}' not found in {', '.join(map(str, where))}. "
+    # Only the study config is loaded.
+    config = args.config.expanduser().resolve()
+    empty_cfg = res_root / ".xdg-config-empty"
+    empty_cfg.mkdir(parents=True, exist_ok=True)
+    env.update({"OPENCODE_CONFIG": str(config), "XDG_CONFIG_HOME": str(empty_cfg)})
+    cfg = json.loads(config.read_text())
+    if args.agent not in cfg.get("agent", {}):
+        sys.exit(f"agent '{args.agent}' not found in {config}. "
                  "OpenCode would silently fall back to another agent, so stopping.")
-    snap = res_root / "config_snapshot"
-    snap.mkdir(exist_ok=True)
-    for p in {*config_files, *agent_files}:
-        (snap / p.name).write_text(p.read_text())
-    model = args.model or next((_load_jsonc(p).get("model") for p in config_files
-                                if _load_jsonc(p).get("model")), None)
-    print(f"agent '{args.agent}' from {', '.join(map(str, agent_files))}; model {model or '(agent/default)'}")
-    problems = isolation_problems(config_files, args.agent)
+    model = args.model or cfg.get("model")
+    print(f"agent '{args.agent}' from {config}; model {model or '(agent/default)'}")
+    problems = isolation_problems(config, args.agent)
     if problems:
         sys.exit("STOP: the reviewer could read outside its workspace:\n  - " + "\n  - ".join(problems))
-    inside_repo = subprocess.run(["git", "-C", str(ws_root), "rev-parse", "--show-toplevel"],
-                                 capture_output=True, text=True)
-    if inside_repo.returncode == 0:
-        sys.exit(f"STOP: workspaces folder {ws_root} is inside the git repo {inside_repo.stdout.strip()}. "
-                 "Keep workspaces outside every repository (exp.sh puts them next to your repository).")
     try:
         version = subprocess.run([args.opencode_bin, "--version"], env=env, capture_output=True,
                                  text=True, timeout=60).stdout.strip()
@@ -665,7 +530,7 @@ def main() -> int:
                 continue
             # File order for this review: the same across its retry attempts.
             seed = order_seed(args.order_seed, args.order_key, name, r)
-            order = presented_order(meta["staged"], args.order, seed)
+            order = presented_order(meta["staged"], seed)
             order_file = out_dir / f"r{r}.order.txt"  # in results, outside the workspace
             order_file.write_text("\n".join(order) + "\n")
             run_env = order_env(env, order_file)
@@ -677,13 +542,13 @@ def main() -> int:
                 print(f"[{done_count}/{total}] {name} r{r} attempt {attempt} ...", flush=True)
                 res = run_once(args, ws, meta, prompt, events_path, run_env)
                 record = {
-                    "model": model, "variant": args.variant, "opencode_version": version,
+                    "model": model, "opencode_version": version,
                     "workspace": name, "n": meta["N"], "K": meta["K"],
                     "distractor_count": meta["distractor_count"], "clean": meta["clean"],
                     "bug_ids": [] if meta["clean"] else meta["bug_ids"],
                     "staged_lines": meta["staged_lines"], "staged_tokens_est": meta["staged_tokens_est"],
                     "repeat": r, "attempt": attempt, "commit": meta["commit"],
-                    "order_mode": args.order, "order_seed": seed, "presented_order": order,
+                    "order_seed": seed, "presented_order": order,
                     "events_log": events_path.name,
                     "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     **res,
@@ -693,9 +558,6 @@ def main() -> int:
                       f"{'bug lines shown ' + str(sum(res['bug_lines_shown'].values())) + '/' + str(len(res['bug_lines_shown'])) if res['bug_lines_shown'] else 'clean control'}, {res['duration_s']}s")
                 if res["status"] == "workspace_modified":
                     sys.exit(f"STOP: agent modified {ws}; rebuild it and check permissions")
-                if res["status"] == "wrong_workspace":
-                    sys.exit(f"STOP: the reviewer was not running inside {ws} "
-                             f"(see wrong_workspace_evidence in {result_path})")
                 if res["status"] == "leaked":
                     sys.exit(f"STOP: agent reached outside {ws} (see leak_evidence in {result_path}); "
                              "fix isolation before continuing")

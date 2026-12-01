@@ -14,7 +14,7 @@ Full references are at the end; in the text they appear as (Author Year).
 
 **Contents**
 - Bug suite: [Why varied bugs](#why-varied-bugs-not-mutations) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
-- Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
+- Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
 - [Threats to validity](#threats-to-validity) · [References](#references)
 
 ---
@@ -245,20 +245,6 @@ The selection looked only at file order, never at results, so it does not bias t
 
 The check was done on the llm-gauze file pool. A second codebase has a different pool, so the same check has to be repeated there.
 
-## One experiment per seed, named from the seed (`RUN_NAME`)
-
-`exp.sh` locks the design settings per `RUN_NAME` and refuses to mix results made under different settings. A different seed is a different design, so each seed needs its own `RUN_NAME`.
-
-Hardcoding a seed into the name (`...-s630`) would drift out of sync with `SEED` as soon as someone overrode one and not the other. The name is therefore built from the values: `<you>-<model>-s<seed>`, e.g. `shehsawarali-deepseek-v4.1-flash-free-s630`. `SEED=632 ./exp.sh build` then automatically becomes a separate experiment. An explicit `RUN_NAME` still wins if you set one.
-
-## `MODEL` as a setting
-
-We plan two models, and the model has to be part of what is locked: results from different models must never be mixed under one `RUN_NAME`. `MODEL` is a setting in `experiment.conf`, passed to OpenCode with `--model` (which overrides `opencode.json`), included in the locked settings, and included in the experiment name. `MODEL=opencode/<name> ./exp.sh ...` runs another model.
-
-`opencode.json` still holds the reviewer's permissions and sampling settings, which should be the same for every model so that the model is the only thing that changes.
-
-`small_model` in `opencode.json` is not overridden by `--model`. Check that it does not influence reviews before running the second model.
-
 ## One repeat per workspace (`REPEATS=1`)
 
 Compute is limited. At one repeat a run is 8 reviews (6 buggy sizes plus 2 clean controls). Repeats re-sample the model at the same ordering, which is the least valuable use of compute (see seeds above). The setting can be raised later and `./exp.sh run` will add the missing reviews, since finished reviews are skipped and `REPEATS` is not a locked setting.
@@ -271,7 +257,7 @@ The reviewer here is an agent, and real agentic reviewers also decide what to op
 
 What this means for the analysis:
 
-- **Report it, don't correct for it.** Every result records `diff_output_truncated` and, per bug, `bug_lines_shown`. `./exp.sh score` prints them next to recall: per review (`shown` = bug lines the reviewer was shown, `trunc` = whether OpenCode cut a diff short) and per N (mean recall, mean share of bug lines shown, share of reviews with a truncated diff). It also labels each missed bug "never shown" or "shown", and writes the same columns to `scores.csv`. Always quote recall together with these.
+- **Report it, don't correct for it.** Every result records, per bug, `bug_lines_shown`. `./exp.sh score` prints it next to recall: per review (`shown` = bug lines the reviewer was shown) and per N (mean share of bug lines shown). It also labels each missed bug "never shown" or "shown", and writes the same columns to `scores.csv`. Always quote recall together with it.
 - **The unit is the bug's line, not the file.** A file counts as seen if its header was shown, even when the hunk with the bug was cut off, and misses a file whose lines were shown with the header cut off. So we record, per bug, whether its exact line was in anything the agent was shown. `run_reviews.py` maps each tool output to (file, line) pairs: the visible part of a `git diff` is located inside the workspace's own staged diff; a `read` of a workspace file gives its exact `N:` lines; a `read` of OpenCode's saved copy of a truncated output is located the same way; `grep` gives `Line N:` matches. It never overstates: text that cannot be placed exactly once, or a line shown only in part, is not counted. "Shown" is exposure, not attention: a line inside a 51 KB window can be shown and skimmed.
 - **Scope the claim.** The result is about an OpenCode-style agent with default tool limits. It says how reviewer performance changes with PR size for that kind of system. It does not, on its own, show that the model's attention degrades with context, because part of any drop may be coverage the harness never gave it.
 - **Harness-specific.** How much of a PR is shown for free is a property of this harness. Other agentic reviewers may behave differently, so do not generalize the shape of the trend beyond that.
@@ -281,7 +267,7 @@ Truncation, as measured (OpenCode 1.19.4): the cap is 2,000 lines or 51,200 byte
 
 ## File order in the pull request
 
-**Status: Implemented** (`ORDER=shuffle`, the default).
+**Status: Implemented.**
 
 ### The problem
 
@@ -312,9 +298,9 @@ That causes three confounds:
 - **One random order per review.** `run_reviews.py` shuffles the staged files with a seed derived from `(SEED, ORDER_KEY, workspace, repeat)`. Retries and resumed batches get the same order; different repeats get different orders.
 - **Paired across models, different across people.** `ORDER_KEY` defaults to `<you>-s<seed>`, without the model. So one person's runs of two models see identical orders, paired just like the workspaces (the seeds are shared across models for the same reason), and position differences can't masquerade as model differences. Teammates running the same design get a different key, so pooling their results adds new orders instead of duplicating them. To pair across people too, set the same `ORDER_KEY`.
 - **Applied without touching the workspace.** The order is written to `results/<RUN_NAME>/<workspace>/r<repeat>.order.txt`, outside the workspace, and passed to git as `diff.orderFile` through `GIT_CONFIG_*` environment variables. OpenCode's shell tool passes its process environment on (checked in the 1.19.4 and 1.19.5 binaries), so every `git diff` the agent runs uses the order. The agent can't read the order file, because `external_directory` is denied, and it only lists staged file names anyway. `git status` stays alphabetical, which git does regardless.
-- **Verified twice.** Before each review, `run_reviews.py` checks that `git diff --cached --name-only` returns the intended order, and stops if not. After each review, `diff_order_calls` records, for each `git diff` call, the order of the file headers in the agent's own output, and `./exp.sh test` fails if any call doesn't follow the order set. The check is per call: a later per-file diff can show a file that comes earlier in the order. OpenCode's bash tool passing `GIT_CONFIG_*` on was also confirmed directly, by running the tool itself (`opencode debug agent build --tool bash`) in a workspace.
-- **Recorded for analysis.** Each result stores `presented_order`, `order_mode` and `order_seed`. `./exp.sh score` writes `bug_scores.csv`, one row per (review, bug): detected, `line_shown`, and the bug file's position in the diff (`presented_pos`, `presented_pos_pct`).
-- **No mixing.** `ORDER` and `ORDER_KEY` are part of the results settings, so shuffled and alphabetical reviews never end up in one `RUN_NAME`.
+- **Verified.** Before each review, `run_reviews.py` checks that `git diff --cached --name-only` returns the intended order, and stops if not. OpenCode's bash tool passing `GIT_CONFIG_*` on was also confirmed directly, by running the tool itself (`opencode debug agent build --tool bash`) in a workspace.
+- **Recorded for analysis.** Each result stores `presented_order` and `order_seed`. `./exp.sh score` writes `bug_scores.csv`, one row per (review, bug): detected, `line_shown`, and the bug file's position in the diff (`presented_pos`, `presented_pos_pct`).
+- **No mixing.** `ORDER_KEY` is part of the results settings, so reviews with different order keys never end up in one `RUN_NAME`.
 
 ### Order is a randomized variable, not a setting
 
@@ -332,7 +318,7 @@ The reviewer's behaviour depends on the OpenCode release: the tool-output cap, h
 
 Why 1.19.4: it is the version whose cap (2,000 lines or 51,200 bytes) and saved-output handling were checked against the binary. The isolation tests described in the README were run on 1.19.5 and have not been re-run on 1.19.4.
 
-It is enforced three ways: `./exp.sh check` fails on any other version, `run_reviews.py` stops before the first review, and the version is part of the locked results settings, so one `RUN_NAME` never mixes releases. To change it, edit `OPENCODE_VERSION`, re-run the isolation checks and the truncation measurements, and use a new `RUN_NAME`.
+It is enforced two ways: `run_reviews.py` stops before the first review on any other version, and the version is part of the locked results settings, so one `RUN_NAME` never mixes releases. To change it, edit `OPENCODE_VERSION`, re-run the isolation checks and the truncation measurements, and use a new `RUN_NAME`.
 
 ---
 

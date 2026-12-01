@@ -11,10 +11,7 @@
         95,
         95
       ],
-      "file_lines": 228,
       "position_pct": 42,
-      "category": "off-by-one",
-      "scope": "cross-file",
       "context_files": [
         "source/app/proxy.py"
       ],
@@ -25,7 +22,6 @@
         "tests/test_proxy_buffered.py::test_forward_exhausted_retry_returns_502",
         "tests/test_record_schema.py::test_buffered_upstream_failure_record"
       ],
-      "validated_by": "upstream test suite",
       "edit": {
         "old": "        return diagnosis.retryable and attempt < self.max_attempts\n",
         "new": "        return diagnosis.retryable and attempt <= self.max_attempts\n"
@@ -53,10 +49,7 @@
         590,
         590
       ],
-      "file_lines": 1544,
       "position_pct": 38,
-      "category": "wrong argument",
-      "scope": "cross-file",
       "context_files": [
         "source/app/remediation/base.py",
         "source/app/remediation/retry.py"
@@ -67,7 +60,6 @@
       "failing_tests": [
         "tests/test_zz_repro.py::test_repro_B02_backoff_receives_one_based_attempt"
       ],
-      "validated_by": "repro test (tests/test_zz_repro.py)",
       "edit": {
         "old": "            delay = policy.backoff.delay(attempt)\n",
         "new": "            delay = policy.backoff.delay(attempt - 1)\n"
@@ -96,10 +88,7 @@
         57,
         57
       ],
-      "file_lines": 80,
       "position_pct": 71,
-      "category": "wrong constant (producer/consumer)",
-      "scope": "cross-file",
       "context_files": [
         "source/app/analysis/classify.py",
         "source/app/proxy.py"
@@ -111,7 +100,6 @@
         "tests/test_record_schema.py::test_streaming_abort_record_has_verdict_outcome",
         "tests/test_verdicts.py::test_telemetry_mapping"
       ],
-      "validated_by": "upstream test suite",
       "edit": {
         "old": "        outcome=\"stalled\",\n",
         "new": "        outcome=\"stall_aborted\",\n"
@@ -136,10 +124,7 @@
         90,
         90
       ],
-      "file_lines": 110,
       "position_pct": 82,
-      "category": "off-by-one / boundary (slice)",
-      "scope": "local",
       "context_files": [],
       "original": "window = self._buffer[-self.window_bytes :]",
       "buggy": "window = self._buffer[: self.window_bytes]",
@@ -147,7 +132,6 @@
       "failing_tests": [
         "tests/test_zz_repro.py::test_repro_B06_loop_detected_after_first_window"
       ],
-      "validated_by": "repro test (tests/test_zz_repro.py)",
       "edit": {
         "old": "        window = self._buffer[-self.window_bytes :]\n",
         "new": "        window = self._buffer[: self.window_bytes]\n"
@@ -176,10 +160,7 @@
         64,
         64
       ],
-      "file_lines": 84,
       "position_pct": 76,
-      "category": "incorrect API use (missing normalisation)",
-      "scope": "local",
       "context_files": [],
       "original": "haystack = text.lower()",
       "buggy": "haystack = text",
@@ -187,7 +168,6 @@
       "failing_tests": [
         "tests/test_context_window.py::test_markers_are_case_insensitive"
       ],
-      "validated_by": "upstream test suite",
       "edit": {
         "old": "        haystack = text.lower()\n",
         "new": "        haystack = text\n"
@@ -215,10 +195,7 @@
         74,
         74
       ],
-      "file_lines": 104,
       "position_pct": 71,
-      "category": "incorrect API use (aliasing)",
-      "scope": "local",
       "context_files": [],
       "original": "new_messages = list(messages)",
       "buggy": "new_messages = messages",
@@ -226,7 +203,6 @@
       "failing_tests": [
         "tests/test_zz_repro.py::test_repro_B09_process_does_not_mutate_input"
       ],
-      "validated_by": "repro test (tests/test_zz_repro.py)",
       "edit": {
         "old": "                new_messages = list(messages)\n",
         "new": "                new_messages = messages\n"
@@ -255,10 +231,7 @@
         97,
         97
       ],
-      "file_lines": 200,
       "position_pct": 48,
-      "category": "wrong order",
-      "scope": "local",
       "context_files": [],
       "original": "for opener in reversed(stack):",
       "buggy": "for opener in stack:",
@@ -266,7 +239,6 @@
       "failing_tests": [
         "tests/test_zz_repro.py::test_repro_B10_nested_truncation_is_repaired"
       ],
-      "validated_by": "repro test (tests/test_zz_repro.py)",
       "edit": {
         "old": "    for opener in reversed(stack):\n",
         "new": "    for opener in stack:\n"
@@ -295,10 +267,7 @@
         153,
         153
       ],
-      "file_lines": 295,
       "position_pct": 52,
-      "category": "misplaced return",
-      "scope": "local",
       "context_files": [],
       "original": "decoded = None",
       "buggy": "return",
@@ -307,7 +276,6 @@
         "tests/test_analysis_digests.py::test_narrative_reads_sse_response_bodies",
         "tests/test_analysis_filters.py::test_payload_objects_accepts_objects_lists_and_sse"
       ],
-      "validated_by": "upstream test suite",
       "edit": {
         "old": "    except (json.JSONDecodeError, ValueError):\n        decoded = None\n    if decoded is not None:\n",
         "new": "    except (json.JSONDecodeError, ValueError):\n        return\n    if decoded is not None:\n"
@@ -335,10 +303,7 @@
         62,
         62
       ],
-      "file_lines": 62,
       "position_pct": 100,
-      "category": "wrong variable (sibling class)",
-      "scope": "local",
       "context_files": [],
       "original": "raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc",
       "buggy": "raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc",
@@ -347,7 +312,6 @@
         "tests/test_streaming_deadlines.py::test_total_deadline_aborts_trickling_stream",
         "tests/test_streaming_deadlines.py::test_wait_for_total_converts_timeout"
       ],
-      "validated_by": "upstream test suite",
       "edit": {
         "old": "        raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n",
         "new": "        raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n"
@@ -375,10 +339,7 @@
         110,
         116
       ],
-      "file_lines": 178,
       "position_pct": 63,
-      "category": "missing state reset (dropped `elif not down:` branch)",
-      "scope": "local",
       "context_files": [
         "source/app/main.py"
       ],
@@ -388,7 +349,6 @@
       "failing_tests": [
         "tests/test_telemetry.py::test_upstream_down_gauge_transitions"
       ],
-      "validated_by": "upstream test suite",
       "edit": {
         "old": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            elif not down:\n                self._upstream_down_since = None\n            self._upstream_down = down\n",
         "new": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            self._upstream_down = down\n"
@@ -420,10 +380,7 @@
         78,
         79
       ],
-      "file_lines": 167,
       "position_pct": 47,
-      "category": "statement order (relocate and guard_empty swapped)",
-      "scope": "local",
       "context_files": [],
       "original": "        content, reasoning, changes = self.relocate(content, reasoning)\n        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        changes.extend(guard_changes)",
       "buggy": "content, guard_changes = self.guard_empty(content, reasoning, tool_calls)",
@@ -437,7 +394,6 @@
         "tests/test_think_cleanup.py::test_custom_tags",
         "tests/test_think_cleanup.py::test_think_only_emits_placeholder_not_empty"
       ],
-      "validated_by": "upstream test suite",
       "edit": {
         "old": "        content, reasoning, changes = self.relocate(content, reasoning)\n        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        changes.extend(guard_changes)\n",
         "new": "        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        content, reasoning, changes = self.relocate(content, reasoning)\n        changes.extend(guard_changes)\n"
@@ -469,10 +425,7 @@
         73,
         73
       ],
-      "file_lines": 135,
       "position_pct": 54,
-      "category": "missing unit conversion (tokens vs characters)",
-      "scope": "local",
       "context_files": [],
       "original": "        if self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN:",
       "buggy": "if self._reasoning_chars >= self.token_threshold:",
@@ -480,7 +433,6 @@
       "failing_tests": [
         "tests/test_zz_repro.py::test_repro_B17_runaway_budget_counts_tokens_not_characters"
       ],
-      "validated_by": "repro test (test_zz_repro.py)",
       "edit": {
         "old": "        if self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN:\n",
         "new": "        if self._reasoning_chars >= self.token_threshold:\n"
@@ -509,10 +461,7 @@
         164,
         170
       ],
-      "file_lines": 229,
       "position_pct": 73,
-      "category": "missing guard (speed-floor setting ignored)",
-      "scope": "local",
       "context_files": [
         "source/app/config.py"
       ],
@@ -522,7 +471,6 @@
       "failing_tests": [
         "tests/test_stall_detector.py::test_speed_floor_disabled_restores_gap_only_behaviour"
       ],
-      "validated_by": "upstream test suite",
       "edit": {
         "old": "        gap_deadline = self._last_token + self.gap_seconds\n        if not self.speed_floor_enabled:\n            return gap_deadline\n        return min(gap_deadline, self._speed_floor_deadline())\n",
         "new": "        gap_deadline = self._last_token + self.gap_seconds\n        return min(gap_deadline, self._speed_floor_deadline())\n"
@@ -554,10 +502,7 @@
         103,
         113
       ],
-      "file_lines": 129,
       "position_pct": 82,
-      "category": "missing error handling (dropped `except OSError`)",
-      "scope": "local",
       "context_files": [],
       "original": "    try:\n        with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n            for line in handle:\n                record = _parse_line(line)\n                if record is not None:\n                    yield _timestamp(record), record\n    except OSError:\n        # A file can vanish between discovery and opening; analysis continues\n        # with whatever remains rather than failing wholesale.\n        return",
       "buggy": "with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:",
@@ -565,7 +510,6 @@
       "failing_tests": [
         "tests/test_analysis_reader.py::test_unreadable_file_does_not_abort_the_read"
       ],
-      "validated_by": "upstream test suite",
       "edit": {
         "old": "    try:\n        with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n            for line in handle:\n                record = _parse_line(line)\n                if record is not None:\n                    yield _timestamp(record), record\n    except OSError:\n        # A file can vanish between discovery and opening; analysis continues\n        # with whatever remains rather than failing wholesale.\n        return\n",
         "new": "    with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n        for line in handle:\n            record = _parse_line(line)\n            if record is not None:\n                yield _timestamp(record), record\n"
@@ -603,7 +547,6 @@
     },
     "scoring": "Tier 1: a finding counts if it names the bug's file and a line inside line_range: the exact line for single-line and token-level bugs, any changed line for multi-line edits, and for statement-level omissions within 3 lines of the gap (or of the block the missing code should surround, for B19). Tier 2: tier 1, or a line of the enclosing function's signature and docstring (signature_range; null for module-level code such as B03). Manual: findings judged by hand against root_cause, at any line.",
     "shown_lines": "Lines that must all have been shown to the reviewer for bug_lines_shown to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap.",
-    "rationale": "See ../rationale.md (Bug suite).",
     "contract": "For bugs caught only by a repro test: the contract stated in the code itself that the bug breaks and the repro test checks."
   }
 }

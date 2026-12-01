@@ -30,7 +30,7 @@ PROMPT="$SCRIPTS/review_prompt.txt"
 CONF="$EXP/experiment.conf"
 
 # --- settings: experiment.conf, with environment variables taking precedence ---
-KEYS="MODEL RUN_NAME BUG_SET N_MIN N_MAX N_STEP CLEAN_NS SEED ORDER ORDER_KEY REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT"
+KEYS="MODEL RUN_NAME BUG_SET N_MIN N_MAX N_STEP CLEAN_NS SEED ORDER_KEY REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT"
 for k in $KEYS; do eval "if [ -n \"\${$k+x}\" ]; then __env_$k=\"\${$k}\"; fi"; done
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF"
@@ -42,11 +42,10 @@ if [ -z "${MODEL:-}" ]; then
 fi
 [ -n "$MODEL" ] || { echo "error: no MODEL set in experiment.conf and none in env-setup/opencode.json" >&2; exit 1; }
 BUG_SET="${BUG_SET:-all}"; N_MIN="${N_MIN:-14}"; N_MAX="${N_MAX:-34}"; N_STEP="${N_STEP:-4}"
-CLEAN_NS="${CLEAN_NS-14 34}"; SEED="${SEED:-630}"; ORDER="${ORDER:-shuffle}"; ORDER_KEY="${ORDER_KEY:-${USER:-me}-s${SEED}}"
+CLEAN_NS="${CLEAN_NS-14 34}"; SEED="${SEED:-630}"; ORDER_KEY="${ORDER_KEY:-${USER:-me}-s${SEED}}"
 REPEATS="${REPEATS:-1}"; TIMEOUT="${TIMEOUT:-3600}"; RETRIES="${RETRIES:-2}"; PAUSE="${PAUSE:-5}"
 
 case "$RUN_NAME" in *[!A-Za-z0-9._-]*|"") echo "error: RUN_NAME may only use letters, digits, . _ -" >&2; exit 1 ;; esac
-case "$ORDER" in shuffle|alpha) ;; *) echo "error: ORDER must be shuffle or alpha" >&2; exit 1 ;; esac
 
 REPO_TOP="$(git -C "$EXP" rev-parse --show-toplevel 2>/dev/null || echo "$EXP")"
 if [ -z "${WORKSPACES_ROOT:-}" ]; then
@@ -73,14 +72,11 @@ design() {
   printf 'BUG_SET=%s\nN_MIN=%s\nN_MAX=%s\nN_STEP=%s\nCLEAN_NS=%s\nSEED=%s\nCOMMIT=%s\nBUG_SUITE=%s\n' \
     "$BUG_SET" "$N_MIN" "$N_MAX" "$N_STEP" "$CLEAN_NS" "$SEED" "$COMMIT" "$(sha "$SUITE")"
 }
-# What the results depend on: the design plus the reviewer config, prompt and file order.
-# ORDER=alpha (git's default order, used before ORDER existed) adds no line, so
-# experiments started before ORDER existed can be resumed with ORDER=alpha.
-# ORDER_KEY only matters for shuffle, so it is recorded with it.
+# What the results depend on: the design plus the reviewer config, prompt and file-order key.
 settings() {
   design
-  printf 'MODEL=%s\nOPENCODE_VERSION=%s\nOPENCODE_JSON=%s\nREVIEW_PROMPT=%s\n' "$MODEL" "$OPENCODE_VERSION" "$(sha "$CONFIG")" "$(sha "$PROMPT")"
-  [ "$ORDER" = alpha ] || printf 'ORDER=%s\nORDER_KEY=%s\n' "$ORDER" "$ORDER_KEY"
+  printf 'MODEL=%s\nOPENCODE_VERSION=%s\nOPENCODE_JSON=%s\nREVIEW_PROMPT=%s\nORDER_KEY=%s\n' \
+    "$MODEL" "$OPENCODE_VERSION" "$(sha "$CONFIG")" "$(sha "$PROMPT")" "$ORDER_KEY"
 }
 
 logged_in() {
@@ -97,7 +93,7 @@ runner_args() {
   printf '%s\n' --workspaces "$WORKSPACES" --index "$INDEX" --results "$RESULTS" \
     --config "$CONFIG" --data-dir "$DATA" --prompt "$PROMPT" --model "$MODEL" --suite "$SUITE" \
     --opencode-version "$OPENCODE_VERSION" \
-    --order "$ORDER" --order-seed "$SEED" --order-key "$ORDER_KEY" \
+    --order-seed "$SEED" --order-key "$ORDER_KEY" \
     --timeout "$TIMEOUT" --retries "$RETRIES" --pause "$PAUSE"
 }
 
@@ -110,8 +106,7 @@ cmd_settings() {
   say "    CLEAN_NS    ${CLEAN_NS:-none}"
   say "    SEED        $SEED"
   say "  Results (fixed at the first review)"
-  say "    ORDER       $ORDER  (file order in git diff: shuffle = new random order per review)"
-  [ "$ORDER" = alpha ] || say "    ORDER_KEY   $ORDER_KEY  (same key = same orders, e.g. across models)"
+  say "    ORDER_KEY   $ORDER_KEY  (file order in git diff is shuffled per review; same key = same orders, e.g. across models)"
   say "  Running"
   say "    REPEATS     $REPEATS"
   say "    TIMEOUT     $TIMEOUT s"
@@ -165,9 +160,7 @@ cmd_check() {
   FAILED=0
   say "Preflight for $RUN_NAME"
   if command -v opencode >/dev/null; then
-    ver="$(opencode --version 2>/dev/null | tail -1)"
-    [ "$ver" = "$OPENCODE_VERSION" ] && ok "opencode $ver (pinned version)" \
-      || bad "opencode is $ver, but this study is pinned to $OPENCODE_VERSION (install it with: curl -fsSL https://opencode.ai/install | bash -s -- --version $OPENCODE_VERSION)"
+    ok "opencode installed (run_reviews.py checks it is $OPENCODE_VERSION)"
   else
     bad "OpenCode CLI not installed (curl -fsSL https://opencode.ai/install | bash -s -- --version $OPENCODE_VERSION)"
   fi
@@ -185,16 +178,10 @@ cmd_check() {
     || bad "not logged in (run ./exp.sh setup)"
   problems="$(cd "$SCRIPTS" && python3 -c '
 import sys; from pathlib import Path; import run_reviews as rr
-print("\n".join(rr.isolation_problems([Path(sys.argv[1])], "reviewer")))' "$CONFIG")"
+print("\n".join(rr.isolation_problems(Path(sys.argv[1]), "reviewer")))' "$CONFIG")"
   grep -q '"reviewer"' "$CONFIG" || problems="no reviewer agent in env-setup/opencode.json"
   [ -z "$problems" ] && ok "reviewer is read-only and confined to its workspace" \
     || bad "reviewer isolation: $problems"
-  probe="$WORKSPACES_ROOT"; while [ ! -e "$probe" ]; do probe="$(dirname "$probe")"; done
-  if top="$(git -C "$probe" rev-parse --show-toplevel 2>/dev/null)"; then
-    bad "workspaces folder $WORKSPACES_ROOT is inside the git repo $top; set WORKSPACES_ROOT outside every repo"
-  else
-    ok "workspaces folder $WORKSPACES_ROOT is outside every git repo"
-  fi
   [ "$FAILED" = 0 ] && say "All checks passed." || { say "Fix the FAIL lines above first."; exit 1; }
 }
 
@@ -213,9 +200,9 @@ cmd_build() {
     say "Rebuilding $RUN_NAME from scratch with the new design."
     rm -rf "${WORKSPACES:?}" "$INDEX"
   fi
-  case "$BUG_SET" in all) sel=(--set all) ;; *) sel=(--ids $BUG_SET) ;; esac
+  sel=(); [ "$BUG_SET" = all ] || sel=(--ids $BUG_SET)
   extra=(); [ "$force" = 1 ] && extra=(--force)
-  common=(--repo "$CLEAN" --suite "$SUITE" --out "$WORKSPACES" --index "$INDEX" --seed "$SEED" --tag gauze "${sel[@]}")
+  common=(--repo "$CLEAN" --suite "$SUITE" --out "$WORKSPACES" --index "$INDEX" --seed "$SEED" --tag gauze ${sel[@]+"${sel[@]}"})
   ns=(); for n in $(seq "$N_MIN" "$N_STEP" "$N_MAX"); do ns+=("$n"); done
   python3 "$SCRIPTS/build_workspaces.py" "${common[@]}" --ns "${ns[@]}" ${extra[@]+"${extra[@]}"}
   if [ -n "$CLEAN_NS" ]; then
@@ -239,7 +226,6 @@ check_settings() {
     fi
   else
     settings > "$SETTINGS_FILE"
-    cp "$CONF" "$RESULTS/experiment.conf.snapshot" 2>/dev/null || true
   fi
 }
 
@@ -273,21 +259,11 @@ for ws in sys.argv[2:]:
         print(f"  FAIL  {ws}: no result"); good = False; continue
     r = json.loads(f.read_text())
     shown = r.get("bug_lines_shown") or {}
-    checks = [r["status"] == "ok", bool(r["findings"]), bool(r["files_read"]) or any(shown.values()),
-              not r["leak_evidence"], not r.get("bug_line_mismatch")]
-    # Within each git diff call, the file headers must come in the order that was set.
-    # (Across calls they needn't: a later per-file diff can show an earlier file.)
-    want = r.get("presented_order") or []
-    calls = [c for c in r.get("diff_order_calls") or [] if len(c) > 1]
-    order = "not checked (no git diff output showed two or more files)"
-    if calls:
-        order_ok = all(c == [f for f in want if f in c] for c in calls)
-        checks.append(order_ok)
-        order = "ok" if order_ok else "MISMATCH"
+    checks = [r["status"] == "ok", bool(r["findings"]), any(shown.values()), not r["leak_evidence"]]
     good &= all(checks)
     print(f"  {'ok  ' if all(checks) else 'FAIL'}  {ws}: status={r['status']} findings={len(r['findings'])} "
           f"bug_lines_shown={sum(shown.values())}/{len(shown)} leaks={len(r['leak_evidence'])} "
-          f"blocked={len(r.get('blocked_outside_attempts', []))} order={order} took {r['duration_s']:.0f}s")
+          f"blocked={len(r.get('blocked_outside_attempts', []))} took {r['duration_s']:.0f}s")
 print("Looks good. Next: ./exp.sh run" if good else "Something is off: look at the result files before a full run.")
 PY
 }

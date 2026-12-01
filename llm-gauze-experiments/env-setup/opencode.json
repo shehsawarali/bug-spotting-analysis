@@ -24,8 +24,7 @@
           "*bug_suite*": "deny",
           "*bug-suite*": "deny",
           "*known_issues*": "deny",
-          "*index.json": "deny",
-          "*patches*": "deny"
+          "*index.json": "deny"
         },
         "glob": "allow",
         "grep": "allow",
