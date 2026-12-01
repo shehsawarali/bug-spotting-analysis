@@ -2,8 +2,8 @@
 """Build one review workspace per PR size N.
 
 N = total files in the staged diff = K bug files + (N - K) distractor files.
-For the 11-bug pilot set on llm-gauze, N runs from 11 (bugs only) to 34 (all
-non-test Python files).
+For all 14 bugs on llm-gauze, N runs from 14 (bugs only) to 34 (all non-test
+Python files).
 
 Each workspace is a fresh git repo:
   base commit = repo minus hidden files (tests, docs, ...) minus the staged files
@@ -18,8 +18,8 @@ Normally run through ../exp.sh build. Direct use:
   python3 build_workspaces.py --repo ../llm-gauze-clean \
       --suite ../llm-gauze-bug-suite/bug_suite.json \
       --out ../../../llm-gauze-workspaces/my-run --index ../state/my-run/index.json \
-      --set all --from 14 --to 34
-  python3 build_workspaces.py ... --ns 14 24 34 --clean   # clean controls
+      --set all --ns 14 18 22 26 30 34
+  python3 build_workspaces.py ... --ns 14 34 --clean   # clean controls
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ def select_bugs(suite: dict, set_name: str | None, ids: list[str] | None) -> lis
         if missing:
             sys.exit(f"unknown bug ids: {sorted(missing)}")
         return bugs
-    return [b for b in suite["bugs"] if set_name == "all" or b["set"] == set_name]
+    return list(suite["bugs"])
 
 
 def build(repo: Path, suite: dict, bugs: list[dict], visible: list[str], pool: list[str],
@@ -112,14 +112,14 @@ def main() -> int:
     ap.add_argument("--index", type=Path, help="where to write the workspace index "
                     "(default: <out>/index.json; better outside <out>)")
     sel = ap.add_mutually_exclusive_group()
-    sel.add_argument("--set", choices=["pilot", "spare", "all"], default="all")
+    sel.add_argument("--set", choices=["all"], default="all")
     sel.add_argument("--ids", nargs="+")
     ap.add_argument("--from", dest="n_from", type=int, help="smallest N (default: K)")
     ap.add_argument("--to", dest="n_to", type=int, help="largest N (default: K + all distractors)")
     ap.add_argument("--step", type=int, default=1)
     ap.add_argument("--ns", type=int, nargs="+", help="explicit list of N values instead of a range")
     ap.add_argument("--clean", action="store_true", help="build clean controls (original bug files)")
-    ap.add_argument("--seed", type=int, default=621)
+    ap.add_argument("--seed", type=int, default=630)
     ap.add_argument("--tag", default="gauze", help="prefix for workspace names")
     ap.add_argument("--force", action="store_true", help="replace workspaces that already exist")
     args = ap.parse_args()

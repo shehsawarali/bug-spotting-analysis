@@ -13,7 +13,7 @@ The second half is about **the experiment settings**: why each setting in `exper
 Full references are at the end; in the text they appear as (Author Year).
 
 **Contents**
-- Bug suite: [Why harden it](#why-harden-the-bug-suite) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
+- Bug suite: [Why varied bugs](#why-varied-bugs-not-mutations) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
 - Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
 - [Threats to validity](#threats-to-validity) · [References](#references)
 
@@ -21,16 +21,16 @@ Full references are at the end; in the text they appear as (Author Year).
 
 # Bug suite
 
-## Why harden the bug suite
+## Why varied bugs, not mutations
 
-**Status: Decided.**
+**Status: Implemented.**
 
-All 14 current bugs are single-token edits: an operator swap, a dropped call, a changed identifier. These are mutation-style bugs. Two problems follow.
+The simplest bug suite is single-token edits: an operator swap, a dropped call, a changed identifier. These are mutation-style bugs, and a suite made only of them has two problems.
 
-1. **They are mostly easy.** The reviewer sees whole files staged as new, not a diff, so the size of an edit is invisible to it. What makes a bug easy is that the evidence it's wrong sits right next to it. For most current bugs it does.
+1. **They are mostly easy.** The reviewer sees whole files staged as new, not a diff, so the size of an edit is invisible to it. What makes a bug easy is that the evidence it's wrong sits right next to it. For most single-token mutations it does.
 2. **They cover only part of what real bugs look like.** Just et al. (2014) checked whether real faults are "coupled" to mutants made by common mutation operators, meaning tests that catch the mutants also catch the real fault. About 73% of 357 real faults were; the rest were not. The largest group of uncoupled faults were algorithm changes, followed by deleted code and calls to a similar-but-wrong method. A suite made only of mutation-style bugs leaves those kinds out.
 
-**Decision:** keep the existing bugs and add new ones, so the suite has a **mix of easy, medium and hard bugs of varied types**. Bugs may now span **several lines** (a "hunk") instead of exactly one.
+**Decision:** a **mix of easy, medium and hard bugs of varied types**, with bugs allowed to span **several lines** (a "hunk"). See [Coverage of the suite](#coverage-of-the-suite).
 
 ---
 
@@ -57,7 +57,7 @@ Omission bugs are also harder to review in principle: nothing on the page is wro
 
 ### The buckets
 
-Subtypes are language-agnostic. The "Current" column maps the existing 14 bugs.
+Subtypes are language-agnostic. The "Current" column maps the suite's 14 bugs.
 
 #### Bucket 1: Logic & control flow
 
@@ -65,9 +65,9 @@ Bugs in the decisions that pick which code runs. The values are fine; the progra
 
 | Subtype | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
-| Boundary / comparison | A limit, index or range is off by one step | `<` instead of `<=`; slice takes the first *n* instead of the last *n* | (a missing edge check counts as a guard) | B01, B06, B07 |
-| Condition logic | A boolean condition selects the wrong set of cases | `and`/`or` swapped; negation flipped | a clause dropped from a compound condition | B05; missing: B04, B11 |
-| Guard / validation | A check that protects later code | the guard tests the wrong thing | no empty/null/range check before use | |
+| Boundary / comparison | A limit, index or range is off by one step | `<` instead of `<=`; slice takes the first *n* instead of the last *n* | (a missing edge check counts as a guard) | B01, B06 |
+| Condition logic | A boolean condition selects the wrong set of cases | `and`/`or` swapped; negation flipped | a clause dropped from a compound condition | |
+| Guard / validation | A check that protects later code | the guard tests the wrong thing | no empty/null/range check before use | missing: B18 |
 | Missing case | A known input category has no branch | routed to the wrong branch | no branch for one status or input shape, so it hits the default | |
 | Control transfer | Leaving a block or loop at the wrong point | `return` in the wrong block; loop exits early | missing `return`/`break`, so execution falls through | B13 |
 
@@ -77,9 +77,9 @@ Bugs in the values that get computed, read or passed. The path is right; the dat
 
 | Subtype | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
-| Wrong identifier | Reads or writes the wrong variable, field or attribute | `name` instead of `stem`; a sibling field | | B12, B14 |
+| Wrong identifier | Reads or writes the wrong variable, field or attribute | `name` instead of `stem`; a sibling field | | |
 | Wrong constant / literal | A hard-coded value is wrong | wrong label, status code, threshold | | B03 |
-| Expression / arithmetic | A computed value uses the wrong formula | wrong operator or precedence | a missing conversion, e.g. ms → s, so units don't match | |
+| Expression / arithmetic | A computed value uses the wrong formula | wrong operator or precedence | a missing conversion, e.g. ms → s, so units don't match | missing: B17 |
 | Function call / API use | Calling a function the wrong way | wrong function; wrong argument value or order | a needed transform call dropped (`.lower()`); an argument left off | B02; missing: B08 |
 | Aliasing / copying | Two references share one object | shallow copy, then nested data is mutated | no copy, so the caller's data is mutated | missing: B09 |
 | Type / format | A value has the wrong representation | wrong parse, truncation, encoding | a missing decode or parse | |
@@ -91,8 +91,8 @@ Bugs in what an object remembers between uses, and in the order things happen. E
 | Subtype | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
 | Initialization | State starts with the wrong value | wrong initial value | a field never set on one path | |
-| Reset / invalidation | State not cleared when it should be | the wrong field is reset | a field not cleared; a cache never invalidated | |
-| Statement order | Correct statements in the wrong sequence | cap applied before jitter; state updated before the check that reads it | | |
+| Reset / invalidation | State not cleared when it should be | the wrong field is reset | a field not cleared; a cache never invalidated | missing: B15 |
+| Statement order | Correct statements in the wrong sequence | cap applied before jitter; state updated before the check that reads it | | B16 |
 | Iteration / data order | Data processed in the wrong order | wrong sort key | a dropped `reversed` or sort | missing: B10 |
 | Concurrency / shared state | Correct alone, wrong when runs overlap | lock covers too little; check-then-act race | missing lock or synchronization | |
 
@@ -106,8 +106,8 @@ Bugs on the failure path. The normal path works, so ordinary testing rarely exer
 |---|---|---|---|---|
 | Catch scope | The handler catches the wrong set of errors | too broad (hides failures) or too narrow | | |
 | Swallowed / masked error | A failure turned into normal output | `except: pass`; a fallback that hides a failure | | |
-| Wrong error signal | The failure reported in a way the caller misreads | wrong exception type, status code or label | | |
-| Missing handling | An expected failure has no handler | | no try/except where a call can fail | |
+| Wrong error signal | The failure reported in a way the caller misreads | wrong exception type, status code or label | | B14 |
+| Missing handling | An expected failure has no handler | | no try/except where a call can fail | missing: B19 |
 | Cleanup / resources | Resources not released correctly | cleanup on the wrong path | no `finally`/close, so resources leak | |
 
 ### How common each bucket is in real software
@@ -127,16 +127,18 @@ The supporting numbers:
 
 **Implication.** Buckets 1 and 2 should hold most bugs, to stay realistic. Buckets 3 and 4 are rarer in practice; a few bugs each is enough. They are there to test difficulty, not to mirror frequency, and the paper should say so.
 
-### Gaps in the current suite
+### Coverage of the suite
+
+**Status: Implemented.** The suite covers every cell:
 
 | Bucket | Incorrect | Missing |
 |---|---|---|
-| 1. Logic & control flow | B01, B05, B06, B07, B13 | B04, B11 |
-| 2. Data & values | B02, B03, B12, B14 | B08, B09 |
-| 3. State & ordering | (none) | B10 |
-| 4. Error handling & cleanup | (none) | (none) |
+| 1. Logic & control flow | B01, B06, B13 | B18 |
+| 2. Data & values | B02, B03 | B08, B09, B17 |
+| 3. State & ordering | B16 | B10, B15 |
+| 4. Error handling & cleanup | B14 | B19 |
 
-Every current "missing" bug drops a single token. New omission bugs should drop a **whole statement or block**, since that is the case where nothing visible is wrong. New bugs should go first to bucket 3 (incorrect), bucket 4, and statement-level omissions in buckets 1 and 2.
+That's 4/5/3/2 across the buckets, close to the real-world ordering above, and 7 incorrect / 7 missing. Three of the omissions drop a **whole statement or block** (B15, B18, B19), the case where nothing visible on the page is wrong. Details of each bug: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
 
 **Alternative considered:** omission as its own bucket (1. Logic & data, 2. State & ordering, 3. Error handling, 4. Omission). It fits the 4-bucket limit, but "missing" would no longer be comparable across bug kinds.
 
@@ -144,13 +146,13 @@ Every current "missing" bug drops a single token. New omission bugs should drop 
 
 ## Difficulty
 
-**Status: Decided** (a mix of easy, medium and hard). The rubric below is proposed.
+**Status: Implemented.** Every bug is labelled with the rubric below (`difficulty` in `bug_suite.json`): 3 easy, 7 medium, 4 hard.
 
 Difficulty is assigned from observable properties of the bug, not from intuition, so it can be reported and challenged:
 
-- **Easy**: the evidence is within a few lines, the code looks wrong on its own, and it breaks on ordinary inputs. Examples: B05, B06, B07, B08, B11, B12.
-- **Medium**: you have to reason across functions in the same file (a docstring, an invariant, another method), or it only breaks on an edge case (zero, empty, last attempt, reuse). Examples: B04, B09, B10, B13, B14.
-- **Hard**: the code looks idiomatic and correct on its own. Seeing the bug needs a contract stated in another file, or reasoning about time, ordering or concurrency. B01–B03 (the cross-file bugs) are borderline hard.
+- **Easy**: the evidence is within a few lines, the code looks wrong on its own, and it breaks on ordinary inputs. Bugs: B06, B08, B14 (its own docstring and error message, two lines away, name the right exception).
+- **Medium**: you have to reason across functions in the same file (a docstring, an invariant, another method), or it only breaks on an edge case (zero, empty, last attempt, reuse). Bugs: B09, B10, B13, B15, B17, B18, B19.
+- **Hard**: the code looks idiomatic and correct on its own. Seeing the bug needs a contract stated in another file, or reasoning about time, ordering or concurrency. Bugs: B01–B03 (the cross-file bugs) and B16 (the statement-order swap).
 
 **Why "delocalized" counts as harder.** Baum et al. (2019) seeded defects into code changes reviewed by 50 people. Reviewers' working-memory capacity was associated with finding *delocalized* defects (ones that need information from several places) but hardly at all with other defect types. That makes "where the evidence lives" a sensible difficulty dimension.
 
@@ -170,39 +172,40 @@ Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first
 | Reset / invalidation | Partly | **Not** the `reset()` methods (see below). Real candidates are state cleared or updated *during* a run: `Telemetry.set_upstream_down` clearing `_upstream_down_since`; `StallDetector._prune` dropping aged-out events; the runaway detector's `_saw_content` disarm |
 | Statement order | Yes, widely | backoff computation, the retry loop in `proxy.py`, telemetry emits, record writes |
 | Iteration / data order | Yes | already covered by B10 |
-| Concurrency / shared state | Limited | `Telemetry` is one process-wide object behind a `threading.Lock`; `Recorder` holds an `asyncio.Lock` around threaded file writes; timeouts come from `asyncio.wait_for` in `remediation/deadlines.py` and `pipeline.py` |
+| Concurrency / shared state | Not in the 14 files | `Telemetry` has a `threading.Lock`, but every caller (the proxy, the pipeline and the async `/metrics` endpoint) runs on the one asyncio event-loop thread, so the lock is never contended. The only worker thread is the recorder's file write in `recorder.py`, which is not one of the 14 bug files |
 
 **Avoid bugs in `reset()`.** `StallDetector.reset()`, `RunawayDetector.reset()` and `ThinkingLoopDetector.reset()` are never called in production: `pipeline.py` builds fresh detectors for every stream. The only caller is one test. A bug there would be dead code, unfair to the reviewer and easy to challenge.
 
-**Expected size:** about 4–6 bucket-3 bugs, with at most 1–2 on concurrency. There are only 2–3 real concurrency sites, and each needs a repro test with concurrent tasks.
+**Avoid redundant guards.** The check at the top of `StallDetector.note()` that skips empty events is also dead in practice: `pipeline.py` filters empty deltas before calling `note()`. A bug that removes it would change nothing.
+
+**Result:** 3 bucket-3 bugs (B10, B15, B16) and **no concurrency bug**. Removing a lock from `Telemetry` would compile, lint and could be "caught" by a test that holds the lock, but in llm-gauze nothing ever contends for it, so it would not be a real bug. The one real concurrency site, `recorder.py`, would have meant adding a new bug file, which changes the distractor pool and the pre-registered seeds.
 
 ---
 
 ## Scoring and suite shape
 
-**Status: Decided** (multi-line hunks). The follow-ups below are **not implemented yet**.
+**Status: Implemented.**
 
-- **Multi-line hunks need range scoring.** `score.py` currently counts a hit only on an exact `(file, line)` match. A multi-line bug should count as found if the reported line falls inside its `line_range`; `bug_suite.json` already has a `line_range` field.
-- **Omission bugs need a gap location.** There is no wrong line to point at. Ground truth is the place where the code is missing, and a hit is a reported line within ±k lines of that gap (or inside the enclosing block). k is to be fixed before any runs.
-- **The per-bug "line shown" flag checks one line.** `bug_lines_shown` (see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap)) looks up the bug's single line. A multi-line bug needs its whole range, and an omission bug the lines on either side of the gap.
-- **No leftover tells.** Deleting code often leaves traces: an unused import, a variable that's assigned but never read, a now-pointless `if`. Some trip `ruff` (F401, F841). Validation must reject omissions that leave such traces, and the rest need a hand check (compare the redundant-`if` tell noted for B13).
+- **Range scoring.** `score.py` counts a finding as a hit if it names the bug's file and a line inside its `line_range`: the exact line for single-line and token-level bugs, and any changed line for multi-line edits (B16 spans lines 78–79).
+- **Omission bugs are scored at the gap.** There is no wrong line to point at, so a statement-level omission counts as found within **±3 lines** of the gap (B15, B18), or for a missing `try`/`except` around a block, within 3 lines of that block (B19). Token-level omissions (B08, B09, B10, B17) still need the exact line.
+- **Two automatic tiers, plus manual.** Tier 1 is the range rule above. Tier 2 also accepts the enclosing function's signature and docstring (`signature_range`), because a reviewer who describes the right bug often points at the function. Each tier has its own false-positive count, so a finding credited at tier 2 isn't also a tier-2 false positive. Neither tier can credit a correct finding placed elsewhere (a fix at another line of the function, or in a caller), so every finding is also exported to `findings.csv` for manual judgment against the bugs' `root_cause`. Tier 1 is the strict lower bound; the gap between tier 1, tier 2 and manual shows how much the result depends on location scoring.
+- **The per-bug "line shown" flag checks every line a bug needs.** Each bug lists `shown_lines`: its buggy line(s), or for a statement-level omission the lines either side of the gap. `bug_lines_shown` (see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap)) is true only if all of them were shown. Tested against real OpenCode 1.19.4 output: a read that stops one line short does not count.
+- **No leftover tells.** Deleting code often leaves traces: an unused import, a variable that's assigned but never read, a now-pointless `if`. Some trip `ruff` (F401, F841). All 14 bugs pass `ruff`, and a hand check found no other traces. B13's near-pointless `if` was checked and is evidence (the bug's real consequence), not a tell; see "Evidence vs tells" in the bug-suite README.
 - **Every bug keeps the existing validation:** `ruff` clean, `mypy` error count unchanged, at least one failing test (with a repro test where the upstream suite misses it), and all bugs together fail exactly the union of their individual failures.
 
 ---
 
 ## Open questions about the bug suite
 
-| Question | Options | Recommendation |
+| Question | Decision | Status |
 |---|---|---|
-| How many new bugs? | e.g. ~10 new (mostly medium and hard), for ~24 total | ~10: about 3 medium, 7 hard, covering the empty cells in the taxonomy |
-| One bug per file? | Keep the rule, or allow two bugs in some files | `build_workspaces.py` currently refuses two bugs in one file, and the smallest PR size equals the number of bug files. Keeping the rule with ~24 bugs raises the smallest PR from 14 to ~24 files and narrows the N range (max 34). Allowing two bugs per file in a few files keeps the range wide |
-| Include concurrency? | Yes (1–2 bugs) or drop it | Include 1 if a deterministic repro test is possible; otherwise drop it |
-| Real bugs from upstream history? | Synthetic only, or also revert real fixes | Try it: the repo has only a few fix commits (e.g. `3022573`, `1831229`, `c2af025`), not yet checked for clean reverts at the pinned commit. Even one or two would ease the "LLM-written bugs" threat |
-| Empirical difficulty check | Run, or skip | Run it (see [Difficulty](#difficulty)) |
-| Omission tolerance k | e.g. ±2 or ±3 lines, or the enclosing block | Fix it before the first run, and report it |
-
----
-| Sizes and seeds after new bugs | Keep `N_STEP=4` and seeds 630, 632, 637, or redo | Redo both. They were chosen for 14 bug files and today's distractor pool: with ~24 bug files, step 4 from 24 gives 24, 28, 32 and misses 34, and new bug files change the pool the seeds were picked from. Pre-register seeds only once the suite is final |
+| How many bugs? | **14**. More bugs per PR would make bug density even less realistic, and bugs in one review are correlated, so extra power is better bought with more reviews (a repeat or a seed) | Decided, implemented |
+| Which files? | **14 files, one bug each.** The smallest PR is the 14 bug files; the distractor pool, `N_STEP=4` (sizes 14–34) and the pre-registered seeds (630, 632, 637) are set for these files | Decided, implemented |
+| Two bugs per file? | Allowed if needed, but no file needed one | Decided, not used |
+| Include concurrency? | Include one only if it is testable and real; it was not real in these files (see [What fits llm-gauze](#what-fits-llm-gauze)) | Decided: none |
+| Omission tolerance | ±3 lines of the gap | Decided, implemented |
+| Real bugs from upstream history? | Synthetic only, or also revert real fixes. The repo has only a few fix commits (e.g. `3022573`, `1831229`, `c2af025`), not yet checked for clean reverts at the pinned commit. Even one or two would ease the "LLM-written bugs" threat | **Open** |
+| Empirical difficulty check | Run one strong model on each bug alone at the smallest PR, to confirm the labels (see [Difficulty](#difficulty)) | **Open** |
 
 ---
 
@@ -210,7 +213,7 @@ Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first
 
 ## Step size 4 (`N_STEP=4`)
 
-Pull-request sizes are 14, 18, 22, 26, 30, 34. The sizes are nested (each size contains the previous one's files), so adjacent sizes are strongly correlated. A step of 1 gave 21 sizes but not 21 independent observations; most of the cost bought redundancy. Step 4 keeps the shape of the recall-vs-size curve and cuts the buggy workspaces from 21 to 6.
+Pull-request sizes are 14, 18, 22, 26, 30, 34. The sizes are nested (each size contains the previous one's files), so adjacent sizes are strongly correlated. A step of 1 would give 21 sizes but not 21 independent observations; most of the cost would buy redundancy. Step 4 keeps the shape of the recall-vs-size curve with 6 buggy workspaces.
 
 Step 3 was considered and rejected: it gives 14, 17, ..., 32 and never reaches 34, the full-codebase size. Step 4 lands on both endpoints.
 
@@ -218,11 +221,11 @@ Step 3 was considered and rejected: it gives 14, 17, ..., 32 and never reaches 3
 
 Clean controls are the same pull request without the bugs, so any finding on them is a false positive. They exist to check whether the false-positive rate changes with size, not to trace a curve.
 
-Both endpoints are on the size grid. The old values (14, 24, 34) were not, because 24 is not a multiple of 4 from 14. A third control at 26 was tried and dropped: with one review per control per seed, a middle point gives a very noisy rate and adds little. 34 is kept because it is the size where a false-positive check matters most.
+Both endpoints are on the size grid. A middle control (e.g. 26) adds little: with one review per control per seed, a middle point gives a very noisy rate. 34 is kept because it is the size where a false-positive check matters most.
 
 ## Timeout of 1 hour (`TIMEOUT=3600`)
 
-The old cap was 3 hours, which lets one hung review stall a whole batch. The two test reviews we have took 254 s (N=14) and 403 s (N=34), so 1 hour leaves about 9× headroom over the largest.
+A longer cap lets one hung review stall a whole batch. Test reviews took 254 s (N=14) and 403 s (N=34), so 1 hour leaves about 9× headroom over the largest.
 
 The risk of a cap is bias: if large-N reviews are the ones that time out, the surviving results skew toward easy runs. Check `duration_s` in the first real batch and raise the cap if any review gets close to it.
 
@@ -248,11 +251,9 @@ The check was done on the llm-gauze file pool. A second codebase has a different
 
 Hardcoding a seed into the name (`...-s630`) would drift out of sync with `SEED` as soon as someone overrode one and not the other. The name is therefore built from the values: `<you>-<model>-s<seed>`, e.g. `shehsawarali-deepseek-v4.1-flash-free-s630`. `SEED=632 ./exp.sh build` then automatically becomes a separate experiment. An explicit `RUN_NAME` still wins if you set one.
 
-The new naming also avoids the existing results under `results/shehsawarali-deepseek-all14/`, which were made with seed 621 and the old design, and which `build` would otherwise refuse to rebuild over.
-
 ## `MODEL` as a setting
 
-We plan two models, and the model has to be part of what is locked: results from different models must never be mixed under one `RUN_NAME`. `MODEL` is now a setting in `experiment.conf`, passed to OpenCode with `--model` (which overrides `opencode.json`), included in the locked settings, and included in the experiment name. `MODEL=opencode/<name> ./exp.sh ...` runs another model.
+We plan two models, and the model has to be part of what is locked: results from different models must never be mixed under one `RUN_NAME`. `MODEL` is a setting in `experiment.conf`, passed to OpenCode with `--model` (which overrides `opencode.json`), included in the locked settings, and included in the experiment name. `MODEL=opencode/<name> ./exp.sh ...` runs another model.
 
 `opencode.json` still holds the reviewer's permissions and sampling settings, which should be the same for every model so that the model is the only thing that changes.
 
@@ -276,7 +277,7 @@ What this means for the analysis:
 - **Harness-specific.** How much of a PR is shown for free is a property of this harness. Other agentic reviewers may behave differently, so do not generalize the shape of the trend beyond that.
 - **Optional later:** a condition where the full diff is delivered would separate the tooling effect from the model effect. It is not part of the core design, because compute is limited.
 
-Truncation, as measured (OpenCode 1.19.4): the cap is 2,000 lines or 51,200 bytes, and the model is shown the end of what OpenCode captured. But OpenCode reads a command's output in the background and stops as soon as the command exits, so output still in transit is lost. Running the agent's exact `git diff --cached` repeatedly through OpenCode's own shell tool (`opencode debug agent build --tool bash`), the end of the diff was lost in 5 of 10 runs at N=34 and 2 of 5 at N=14, at a random point, and the saved "full output" file was cut at the same point. The same happens on 1.19.6. That is why the one N=34 review showed a window from the middle. The bug-line flag records what was actually shown either way, so this is reported, not corrected, like the cap itself.
+Truncation, as measured (OpenCode 1.19.4): the cap is 2,000 lines or 51,200 bytes, and the model is shown the end of what OpenCode captured. But OpenCode reads a command's output in the background and stops as soon as the command exits, so output still in transit is lost. Running the agent's exact `git diff --cached` repeatedly through OpenCode's own shell tool (`opencode debug agent build --tool bash`), the end of the diff was lost in 5 of 10 runs at N=34 and 2 of 5 at N=14, at a random point, and the saved "full output" file was cut at the same point. The same happens on 1.19.6. So a review can be shown a window from the middle of the diff rather than its end. The bug-line flag records what was actually shown either way, so this is reported, not corrected, like the cap itself.
 
 ## File order in the pull request
 
@@ -288,17 +289,17 @@ Without shuffling, the reviewer's `git diff --cached` lists files **alphabetical
 
 | N | Bug file positions in the diff |
 |---|---|
-| 14 | B13 1st, B12 2nd, B02 3rd … B03 13th, B07 14th (last) |
-| 22 | B13 3rd, B12 6th, B02 8th … B03 21st, B07 22nd (last) |
-| 34 | B13 4th, B12 10th, B02 15th … B03 33rd, B07 34th (last) |
+| 14 | B13 1st, B19 2nd, B02 3rd … B03 13th, B15 14th (last) |
+| 22 | B13 3rd, B19 6th, B02 8th … B03 21st, B15 22nd (last) |
+| 34 | B13 4th, B19 10th, B02 15th … B03 33rd, B15 34th (last) |
 
 That causes three confounds:
 
-1. **Position is tied to bug identity.** B07 (`telemetry.py`) is always the last file. "B07 is hard" and "the last file gets missed" can't be told apart.
+1. **Position is tied to bug identity.** B15 (`telemetry.py`) is always the last file. "B15 is hard" and "the last file gets missed" can't be told apart.
 2. **Position grows with N.** Distractors fall in between alphabetically, so most bug files drift later as N grows. Part of a "detection drops with N" result could just be a position effect, which is the alternative explanation a reviewer of the paper would raise first.
 3. **Repeats of a workspace see the same order**, so repeats can't average position out.
 
-**Truncation makes it worse.** OpenCode shows the model the end of what it captured of a long `git diff`. When the whole diff is captured, that's the end of the diff, and with alphabetical order it's always the same files: the visible part of the full N=14 diff holds the headers of B06, B09, B05, B04, B11, B10, B03 and B07, and never B13, B12, B02, B01, B08 or B14. (When OpenCode loses the end of the output, the visible part is a window further up; see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap).) Which bugs the agent gets "for free" would be decided by file path.
+**Truncation makes it worse.** OpenCode shows the model the end of what it captured of a long `git diff`. When the whole diff is captured, that's the end of the diff, and with alphabetical order it's always the same files: the visible part of the full N=14 diff holds the headers of B06, B09, B17, B18, B16, B10, B03 and B15, and never B13, B19, B02, B01, B08 or B14. (When OpenCode loses the end of the output, the visible part is a window further up; see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap).) Which bugs the agent gets "for free" would be decided by file path.
 
 ### Why position matters
 
@@ -313,7 +314,7 @@ That causes three confounds:
 - **Applied without touching the workspace.** The order is written to `results/<RUN_NAME>/<workspace>/r<repeat>.order.txt`, outside the workspace, and passed to git as `diff.orderFile` through `GIT_CONFIG_*` environment variables. OpenCode's shell tool passes its process environment on (checked in the 1.19.4 and 1.19.5 binaries), so every `git diff` the agent runs uses the order. The agent can't read the order file, because `external_directory` is denied, and it only lists staged file names anyway. `git status` stays alphabetical, which git does regardless.
 - **Verified twice.** Before each review, `run_reviews.py` checks that `git diff --cached --name-only` returns the intended order, and stops if not. After each review, `diff_order_calls` records, for each `git diff` call, the order of the file headers in the agent's own output, and `./exp.sh test` fails if any call doesn't follow the order set. The check is per call: a later per-file diff can show a file that comes earlier in the order. OpenCode's bash tool passing `GIT_CONFIG_*` on was also confirmed directly, by running the tool itself (`opencode debug agent build --tool bash`) in a workspace.
 - **Recorded for analysis.** Each result stores `presented_order`, `order_mode` and `order_seed`. `./exp.sh score` writes `bug_scores.csv`, one row per (review, bug): detected, `line_shown`, and the bug file's position in the diff (`presented_pos`, `presented_pos_pct`).
-- **No mixing.** `ORDER` and `ORDER_KEY` are part of the results settings, so shuffled and alphabetical reviews never end up in one `RUN_NAME`. Experiments started earlier can be resumed with `ORDER=alpha`.
+- **No mixing.** `ORDER` and `ORDER_KEY` are part of the results settings, so shuffled and alphabetical reviews never end up in one `RUN_NAME`.
 
 ### Order is a randomized variable, not a setting
 
@@ -329,7 +330,7 @@ This is a validity control, not a contribution. It makes the main result defensi
 
 The reviewer's behaviour depends on the OpenCode release: the tool-output cap, how truncated output is shown and saved, and the permission rules that keep the answer key out of reach. Results from different releases are not comparable, so the study runs on one: **1.19.4** (`OPENCODE_VERSION` in `exp.sh`).
 
-Why 1.19.4 and not 1.19.5: it is the version the existing results were made with, the one whose cap (2,000 lines or 51,200 bytes) and saved-output handling were checked against the binary, and the one installed on this machine. The README previously said 1.19.5, which came from an earlier session's isolation tests; those tests have not been re-run on 1.19.4.
+Why 1.19.4: it is the version whose cap (2,000 lines or 51,200 bytes) and saved-output handling were checked against the binary. The isolation tests described in the README were run on 1.19.5 and have not been re-run on 1.19.4.
 
 It is enforced three ways: `./exp.sh check` fails on any other version, `run_reviews.py` stops before the first review, and the version is part of the locked results settings, so one `RUN_NAME` never mixes releases. To change it, edit `OPENCODE_VERSION`, re-run the isolation checks and the truncation measurements, and use a new `RUN_NAME`.
 
@@ -341,6 +342,10 @@ It is enforced three ways: `./exp.sh check` fails on any other version, `run_rev
 
 - **Injected, not real bugs.** Mitigated by covering the fault types that mutation operators miss (Just et al. 2014), and possibly by reverting real upstream fixes.
 - **LLM-written bugs.** The bugs were written by an LLM (Claude) and are reviewed by an LLM. Disclose it.
+- **Self-written repro tests.** Five bugs (B02, B06, B09, B10, B17) are caught only by repro tests written by the same author as the bugs, so their "it's a real bug" check is not independent. Mitigation: each repro test checks a contract stated in the code itself (a docstring, comment or setting name, recorded in the bug's `contract` field), not one invented for the test. The other nine are caught by llm-gauze's own tests.
+- **Scoring by location.** Tier 1 counts a finding only at the bug's line(s), or within 3 lines of a gap; tier 2 adds the function's signature and docstring. Both still miss a correct finding at another line, and a finding that names the right line for the wrong reason still counts. The manual audit against `root_cause` covers both, at the cost of being one person's judgment. A whole-function lenient score was considered and dropped; it double-counted findings and has no meaning for module-level code (B03).
+- **Difficulty labels are judgment.** They follow a stated rubric but are not measured; the empirical check (one model, each bug alone) is still open.
+- **Bug position within files.** No bug sits in the first 38% of its file. Report `line_pos_pct` as a covariate; results may not generalize to bugs near the top of a file.
 - **Frequency vs. difficulty.** The bucket mix favours testing difficulty over matching real-world frequencies (see [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes)). Say so explicitly.
 - **The evidence base.** The bug-frequency studies count bugs that were found and fixed, not bugs a reviewer missed. Most are on Java and C. Python evidence (Richter & Wehrheim 2022) covers only single-statement bugs.
 - **Scope: functional defects only.** Most issues human reviewers raise are about maintainability, not functionality: about 75% in both industrial and student reviews (Mäntylä & Lassenius 2009), with a similar split in open source (Beller et al. 2014). At Microsoft, review turned out to be less about finding defects than developers expected (Bacchelli & Bird 2013). This study tests only functional defects, the minority category that automated reviewers such as Bugbot claim to target.

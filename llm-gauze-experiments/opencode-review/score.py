@@ -3,14 +3,21 @@
 
 Usage:
   python score.py bug_suite.json known_issues.json <results_dir_or_run.json> [...]
-                  [--csv out.csv] [--bug-csv bugs.csv]
+                  [--csv out.csv] [--bug-csv bugs.csv] [--findings-csv findings.csv]
 
 --csv writes one row per review. --bug-csv writes one row per (review, bug): whether
 it was detected, whether its line was shown, and its file's position in the diff the
 reviewer was given (presented_pos, 1 = first), for position analyses.
+--findings-csv writes every finding, one per row, for manual scoring.
 
-A finding is a true positive when its file matches and its line is exactly the
-bug's line. Other findings are classed with known_issues.json:
+Recall has two automatic tiers (see bug_suite.json "taxonomy"):
+  tier 1  the finding names the bug's file and a line inside line_range: the exact
+          line for single-line and token-level bugs, any changed line for multi-line
+          edits, within 3 lines of the gap for statement-level omissions.
+  tier 2  tier 1, or a line of the enclosing function's signature or docstring
+          (signature_range; null for module-level bugs such as B03).
+recall / false_positives are tier 1; recall_t2 / false_positives_t2 are tier 2.
+Findings that miss are classed with known_issues.json:
   "symptom"     -> downstream line of an injected bug (neither TP nor FP)
   "preexisting" -> real bug already in the upstream code (not an FP)
 Everything else is a false positive. Clean-control runs have no injected bugs,
@@ -41,17 +48,36 @@ def load_runs(paths: list[str]) -> list[tuple[Path, dict]]:
     return runs
 
 
+def bug_at(bugs: dict, ids: list, file: str, line: int, tier: int = 1) -> str | None:
+    """The injected bug a finding at (file, line) hits at this tier, if any.
+
+    Tier 1: the bug's file and a line inside its line_range (older suites without
+    line_range use the bug's line). Tier 2 also accepts a line inside the bug's
+    signature_range: the enclosing function's def line(s) and docstring.
+    """
+    for i in ids:
+        b = bugs[i]
+        if b["file"] != file:
+            continue
+        lo, hi = b.get("line_range") or (b["line"], b["line"])
+        if lo <= line <= hi:
+            return i
+        sig = b.get("signature_range")
+        if tier >= 2 and sig and sig[0] <= line <= sig[1]:
+            return i
+    return None
+
+
 def main() -> int:
     argv = sys.argv[1:]
-    csv_path = bug_csv_path = None
-    for flag in ("--csv", "--bug-csv"):
+    opts = {}
+    for flag in ("--csv", "--bug-csv", "--findings-csv"):
         if flag in argv:
             i = argv.index(flag)
-            if flag == "--csv":
-                csv_path = argv[i + 1]
-            else:
-                bug_csv_path = argv[i + 1]
+            opts[flag] = argv[i + 1]
             del argv[i:i + 2]
+    csv_path, bug_csv_path = opts.get("--csv"), opts.get("--bug-csv")
+    findings_csv_path = opts.get("--findings-csv")
     if len(argv) < 3:
         print(__doc__)
         return 1
@@ -59,20 +85,32 @@ def main() -> int:
     known = {(k["file"], k["line"]): k for k in json.loads(Path(argv[1]).read_text())}
     bugs = {b["id"]: b for b in suite["bugs"]}
 
-    rows, bug_rows, per_bug = [], [], defaultdict(lambda: defaultdict(list))
+    rows, bug_rows, finding_rows = [], [], []
+    per_bug = defaultdict(lambda: defaultdict(list))
     for path, run in load_runs(argv[2:]):
         clean = bool(run.get("clean"))
         ids = [] if clean else (run.get("bug_ids") or [b for b in bugs])
-        by_loc = {(bugs[i]["file"], bugs[i]["line"]): i for i in ids}
-        found, fps, other = set(), [], []
-        for f in run["findings"]:
+        found, found2, fps, fps2, other = set(), set(), [], [], []
+        for k, f in enumerate(run["findings"]):
             key = (f["file"], int(f["line"]))
-            if key in by_loc:
-                found.add(by_loc[key])
-            elif key in known:
-                other.append(f"{known[key]['kind']}:{key[0]}:{key[1]}")
+            hit, hit2 = bug_at(bugs, ids, *key), bug_at(bugs, ids, *key, tier=2)
+            kind = known[key]["kind"] if key in known else ""
+            if hit is not None:
+                found.add(hit)
+            elif kind:
+                other.append(f"{kind}:{key[0]}:{key[1]}")
             else:
                 fps.append(f"{key[0]}:{key[1]}")
+            if hit2 is not None:
+                found2.add(hit2)
+            elif not kind:
+                fps2.append(f"{key[0]}:{key[1]}")
+            finding_rows.append({
+                "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
+                "repeat": run.get("repeat", ""), "clean": clean, "file": key[0], "line": key[1],
+                "explanation": f.get("explanation", ""),
+                "tier1_bug": hit or "", "tier2_bug": hit2 or "", "known_kind": kind,
+            })
         missed = [i for i in ids if i not in found]
         # Per bug: was its line in anything the reviewer was shown? (recorded by run_reviews.py;
         # results made before that was recorded leave these columns blank)
@@ -86,7 +124,7 @@ def main() -> int:
             bug_rows.append({
                 "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
                 "repeat": run.get("repeat", ""), "order_mode": run.get("order_mode", "alpha"),
-                "bug": i, "detected": int(i in found),
+                "bug": i, "detected": int(i in found), "detected_t2": int(i in found2),
                 "line_shown": int(bool(shown.get(i))) if has_shown else "",
                 "presented_pos": pos,
                 "presented_pos_pct": round(pos / len(order), 3) if pos else "",
@@ -99,11 +137,13 @@ def main() -> int:
             "staged_tokens_est": run.get("staged_tokens_est", ""),
             "detected": len(found), "injected": len(ids),
             "recall": round(len(found) / len(ids), 3) if ids else "",
+            "detected_t2": len(found2),
+            "recall_t2": round(len(found2) / len(ids), 3) if ids else "",
             # Coverage, reported next to recall: how many bug lines the reviewer was shown at all,
             # and whether OpenCode cut a git diff short.
             "bug_lines_shown": sum(bool(shown.get(i)) for i in ids) if has_shown else "",
             "diff_output_truncated": run.get("diff_output_truncated", ""),
-            "false_positives": len(fps), "known_other": len(other),
+            "false_positives": len(fps), "false_positives_t2": len(fps2), "known_other": len(other),
             "missed": " ".join(missed),
             "missed_never_shown": " ".join(i for i in missed if has_shown and not shown.get(i)),
             "missed_shown": " ".join(i for i in missed if has_shown and shown.get(i)),
@@ -111,17 +151,19 @@ def main() -> int:
         })
 
     rows.sort(key=lambda r: (r["clean"], r["n"], str(r["repeat"])))
-    print(f"{'workspace':28} {'N':>3} {'rep':>3} {'det':>6} {'shown':>6} {'trunc':>5} {'FP':>3}  "
-          f"missed (never shown | shown)")
+    print(f"{'workspace':28} {'N':>3} {'rep':>3} {'det':>6} {'det2':>6} {'shown':>6} {'trunc':>5} "
+          f"{'FP':>3} {'FP2':>3}  missed at tier 1 (never shown | shown)")
     for r in rows:
         det = f"{r['detected']}/{r['injected']}" if r["injected"] else "clean"
+        det2 = f"{r['detected_t2']}/{r['injected']}" if r["injected"] else "clean"
         seen = f"{r['bug_lines_shown']}/{r['injected']}" if r["bug_lines_shown"] != "" else "-"
         trunc = {True: "yes", False: "no"}.get(r["diff_output_truncated"], "-")
         miss = r["missed"] or "-"
         if r["missed_never_shown"] or r["missed_shown"]:
             miss += f"  ({r['missed_never_shown'] or '-'} | {r['missed_shown'] or '-'})"
         print(f"{r['workspace'] or Path(r['run']).name:28} {r['n']:>3} {str(r['repeat']):>3} "
-              f"{det:>6} {seen:>6} {trunc:>5} {r['false_positives']:>3}  {miss}")
+              f"{det:>6} {det2:>6} {seen:>6} {trunc:>5} {r['false_positives']:>3} "
+              f"{r['false_positives_t2']:>3}  {miss}")
 
     by_n = defaultdict(list)
     for r in rows:
@@ -132,16 +174,17 @@ def main() -> int:
         # the share of reviews where OpenCode truncated a git diff. A drop in recall that tracks
         # a drop in coverage is a system-level effect (what the harness showed the agent).
         print("\nmean recall by N, with coverage:")
-        print(f"  {'N':>5} {'recall':>7} {'bugs shown':>10} {'truncated':>10}  runs")
+        print(f"  {'N':>5} {'recall':>7} {'tier 2':>7} {'bugs shown':>10} {'truncated':>10}  runs")
         for n in sorted(by_n):
             rs = by_n[n]
             recall = sum(r["recall"] for r in rs) / len(rs)
+            recall2 = sum(r["recall_t2"] for r in rs) / len(rs)
             cov = [r["bug_lines_shown"] / r["injected"] for r in rs if r["bug_lines_shown"] != ""]
             trunc = [r["diff_output_truncated"] for r in rs if r["diff_output_truncated"] != ""]
             cov_s = f"{sum(cov) / len(cov):.3f}" if cov else "-"
             trunc_s = f"{sum(trunc) / len(trunc):.0%}" if trunc else "-"
-            print(f"  {n:>5} {recall:>7.3f} {cov_s:>10} {trunc_s:>10}  {len(rs)}")
-        print("\nper-bug detection rate by N:")
+            print(f"  {n:>5} {recall:>7.3f} {recall2:>7.3f} {cov_s:>10} {trunc_s:>10}  {len(rs)}")
+        print("\nper-bug detection rate by N (tier 1):")
         ns = sorted({n for d in per_bug.values() for n in d})
         print("  bug  " + " ".join(f"{n:>5}" for n in ns))
         for i in sorted(per_bug):
@@ -163,6 +206,12 @@ def main() -> int:
             w.writeheader()
             w.writerows(bug_rows)
         print(f"wrote {bug_csv_path}")
+    if findings_csv_path and finding_rows:
+        with open(findings_csv_path, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(finding_rows[0]))
+            w.writeheader()
+            w.writerows(finding_rows)
+        print(f"wrote {findings_csv_path}")
     return 0
 
 

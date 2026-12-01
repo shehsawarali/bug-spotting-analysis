@@ -41,9 +41,9 @@ if [ -z "${MODEL:-}" ]; then
   MODEL="$(python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); print(c.get("agent",{}).get("reviewer",{}).get("model") or c.get("model") or "")' "$CONFIG")"
 fi
 [ -n "$MODEL" ] || { echo "error: no MODEL set in experiment.conf and none in env-setup/opencode.json" >&2; exit 1; }
-BUG_SET="${BUG_SET:-all}"; N_MIN="${N_MIN:-14}"; N_MAX="${N_MAX:-34}"; N_STEP="${N_STEP:-1}"
-CLEAN_NS="${CLEAN_NS-14 24 34}"; SEED="${SEED:-621}"; ORDER="${ORDER:-shuffle}"; ORDER_KEY="${ORDER_KEY:-${USER:-me}-s${SEED}}"
-REPEATS="${REPEATS:-5}"; TIMEOUT="${TIMEOUT:-10800}"; RETRIES="${RETRIES:-2}"; PAUSE="${PAUSE:-5}"
+BUG_SET="${BUG_SET:-all}"; N_MIN="${N_MIN:-14}"; N_MAX="${N_MAX:-34}"; N_STEP="${N_STEP:-4}"
+CLEAN_NS="${CLEAN_NS-14 34}"; SEED="${SEED:-630}"; ORDER="${ORDER:-shuffle}"; ORDER_KEY="${ORDER_KEY:-${USER:-me}-s${SEED}}"
+REPEATS="${REPEATS:-1}"; TIMEOUT="${TIMEOUT:-3600}"; RETRIES="${RETRIES:-2}"; PAUSE="${PAUSE:-5}"
 
 case "$RUN_NAME" in *[!A-Za-z0-9._-]*|"") echo "error: RUN_NAME may only use letters, digits, . _ -" >&2; exit 1 ;; esac
 case "$ORDER" in shuffle|alpha) ;; *) echo "error: ORDER must be shuffle or alpha" >&2; exit 1 ;; esac
@@ -213,7 +213,7 @@ cmd_build() {
     say "Rebuilding $RUN_NAME from scratch with the new design."
     rm -rf "${WORKSPACES:?}" "$INDEX"
   fi
-  case "$BUG_SET" in all|pilot|spare) sel=(--set "$BUG_SET") ;; *) sel=(--ids $BUG_SET) ;; esac
+  case "$BUG_SET" in all) sel=(--set all) ;; *) sel=(--ids $BUG_SET) ;; esac
   extra=(); [ "$force" = 1 ] && extra=(--force)
   common=(--repo "$CLEAN" --suite "$SUITE" --out "$WORKSPACES" --index "$INDEX" --seed "$SEED" --tag gauze "${sel[@]}")
   ns=(); for n in $(seq "$N_MIN" "$N_STEP" "$N_MAX"); do ns+=("$n"); done
@@ -346,7 +346,8 @@ PY
 cmd_score() {
   dirs=("$@"); [ ${#dirs[@]} -eq 0 ] && dirs=("$RESULTS")
   python3 "$SCRIPTS/score.py" "$SUITE" "$SCRIPTS/known_issues.json" "${dirs[@]}" \
-    --csv "${dirs[0]}/scores.csv" --bug-csv "${dirs[0]}/bug_scores.csv"
+    --csv "${dirs[0]}/scores.csv" --bug-csv "${dirs[0]}/bug_scores.csv" \
+    --findings-csv "${dirs[0]}/findings.csv"
 }
 
 case "${1:-help}" in

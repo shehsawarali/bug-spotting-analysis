@@ -56,7 +56,7 @@ The model is free only for a limited time. If it disappears mid-study, stop and 
 ## How an experiment works
 
 1. **A fixed version of llm-gauze.** Commit `f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb`, so every review sees the same code.
-2. **Injected bugs.** 14 by default. Each is a single-line change in its own file, across 7 categories such as off-by-one errors, inverted conditions and missing checks. Every bug passes linting and type checks, makes at least one test fail, and doesn't interfere with the others (all 14 together fail exactly the 22 tests they fail individually). Details: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
+2. **Injected bugs.** 14 by default, one per file, across four kinds (logic, data, state and ordering, error handling), each either wrong code or missing code, from easy to hard. Some span several lines or remove a whole statement. Every bug passes linting and type checks, makes at least one test fail, and doesn't interfere with the others (all 14 together fail exactly the 24 tests they fail individually). Details: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
 3. **A fake pull request (a "workspace")** for each pull-request size N.
    - A fresh git repository with a single commit, "Initial commit", containing everything except the pull request's files.
    - The bug-injected files, staged as new files.
@@ -64,9 +64,9 @@ The model is free only for a limited time. If it disappears mid-study, stop and 
 
    Whole files are staged, so the diff never points at the changed lines. Tests, docs and agent instruction files are removed, so the reviewer can't look up the correct behavior.
 4. **A review.** An OpenCode agent named `reviewer` gets the prompt in `opencode-review/review_prompt.txt` in a fresh session. It reads the staged changes, can open any file in its workspace, and ends with one JSON line per bug (file, line, explanation) followed by `DONE`. Every review starts from scratch, so nothing carries over between reviews. With `ORDER=shuffle` (the default), the files in its `git diff --cached` come in a new random order for every review, so no bug file is stuck at the same position in the diff ([why](rationale.md#file-order-in-the-pull-request)).
-5. **Scoring.** A finding counts only if it names the right file **and** the exact line of an injected bug.
+5. **Scoring.** Recall is scored in two automatic tiers. **Tier 1:** a finding names the right file **and** a line of an injected bug: its exact line, any line of a multi-line bug, or within 3 lines of where missing code should be. **Tier 2:** tier 1, or the enclosing function's signature or docstring. Every finding is also written to `findings.csv` for manual scoring ([below](#manual-scoring)).
 
-With the default settings, N runs from 14 (only the bug files) to 34 (every non-test Python file in llm-gauze, about 7,800 lines or 74k tokens). Each size is reviewed 5 times. **Clean controls** at N = 14, 24 and 34 are the same pull requests without the bugs; they measure false positives.
+With the default settings, N runs from 14 (only the bug files) to 34 (every non-test Python file in llm-gauze, about 7,800 lines or 74k tokens) in steps of 4, and each size is reviewed once per seed. **Clean controls** at N = 14 and 34 are the same pull requests without the bugs; they measure false positives.
 
 Workspaces have readable names like `gauze_all_N20` (bug set and size, with `_clean` for controls; `custom` when you list bug IDs), but their folders on disk have neutral names like `run-43665f1c7f/pr-295dbc04db`. That's deliberate: **the reviewer sees its folder path in its system prompt**, and a name like `gauze_all_N34_clean` would tell it the size, or that there are no bugs. `./exp.sh where` lists which folder is which. To look inside one:
 
@@ -84,15 +84,15 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `RUN_NAME` | `<you>-deepseek-all14` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. Include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
-| `BUG_SET` | `all` | Which bugs to inject: `all` (14), `pilot` (11), `spare` (3), or IDs such as `"B01 B03 B07"`. |
-| `N_MIN`, `N_MAX`, `N_STEP` | `14`, `34`, `1` | Pull-request sizes, in files. `N_MIN` must be at least the number of bug files; `N_MAX` at most 34. |
-| `CLEAN_NS` | `"14 24 34"` | Sizes that also get a bug-free control. `""` for none. |
+| `RUN_NAME` | `<you>-<model>-s<SEED>` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. Include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
+| `BUG_SET` | `all` | Which bugs to inject: `all` (14), or IDs such as `"B01 B03 B15"`. |
+| `N_MIN`, `N_MAX`, `N_STEP` | `14`, `34`, `4` | Pull-request sizes, in files. `N_MIN` must be at least the number of bug files; `N_MAX` at most 34. |
+| `CLEAN_NS` | `"14 34"` | Sizes that also get a bug-free control. `""` for none. |
 | `SEED` | `630` | Order in which distractor files are added, and the base seed for `ORDER=shuffle`. |
 | `ORDER` | `shuffle` | File order in the reviewer's `git diff --cached`. `shuffle`: a new random order per review, seeded by `SEED`, `ORDER_KEY`, workspace and repeat; retries see the same order. |
 | `ORDER_KEY` | `<you>-s<SEED>` | Extra seed input for `shuffle`. Runs with the same key get the same orders: by default your runs of different models are paired, and teammates' runs differ. `alpha`: git's alphabetical order, which ties each bug file to a fixed position. |
-| `REPEATS` | `5` | Reviews per workspace. |
-| `TIMEOUT` | `10800` | Seconds before one review is killed (3 hours). |
+| `REPEATS` | `1` | Reviews per workspace. |
+| `TIMEOUT` | `3600` | Seconds before one review is killed (1 hour). |
 | `RETRIES` | `2` | Extra attempts for a review that fails. |
 | `PAUSE` | `5` | Seconds between reviews, for rate limits. |
 | `WORKSPACES_ROOT` | next to the repo | Where workspaces are built. Must be outside every git repository. See [Folders](#folders). |
@@ -122,7 +122,7 @@ If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue
   - saw its files in the order that was set (`order=ok`), checked within each `git diff` output the agent got. `order=not checked` means no output showed two or more files.
 
   These test reviews count as repeat 1 and aren't redone by `run`. Note how long the largest review took: if it's more than about an hour, raise `TIMEOUT`.
-- **`./exp.sh run` starts the batch in the background** and returns immediately. With the defaults that's 24 workspaces × 5 reviews = 120 reviews. On the free tier a review can take from a few minutes to an hour, so expect the batch to run for hours, often overnight.
+- **`./exp.sh run` starts the batch in the background** and returns immediately. With the defaults that's 8 workspaces (6 sizes plus 2 clean controls) × 1 review = 8 reviews per seed. On the free tier a review can take from a few minutes to an hour, so expect the batch to run for hours, often overnight.
 - **Keep the computer awake and online.** On macOS, `exp.sh` prevents idle sleep while the batch runs, but closing a laptop lid still suspends it. Plug it in and keep it open.
 - **It's resumable.** If the batch stops for any reason, `./exp.sh run` continues where it left off and skips finished reviews.
 - **It stops itself** if a review reached outside its workspace (`STOP: agent reached outside ...`), wasn't running in its workspace at all (`STOP: the reviewer was not running inside ...`), or changed its workspace (`STOP: agent modified ...`). Look at that review's result file before resuming.
@@ -150,11 +150,11 @@ Each review writes `results/<RUN_NAME>/<workspace>/r<repeat>.json`. Its main fie
 Next to them, `settings.txt`, `experiment.conf.snapshot` and `config_snapshot/` record exactly what produced the results.
 
 `./exp.sh score` prints:
-- a table with one row per review;
-- mean recall at each N, which is the main curve;
-- a grid of each bug's detection rate at each N.
+- a table with one row per review (detected and false positives at tier 1 and tier 2);
+- mean recall at each N (tier 1 and tier 2), which is the main curve;
+- a grid of each bug's tier-1 detection rate at each N.
 
-It also writes `scores.csv` (one row per review) and `bug_scores.csv` (one row per review and bug: detected or not, whether its line was shown, and its file's position in the diff the reviewer was given, `presented_pos`). Use `bug_scores.csv` for per-bug and position analyses. In `scores.csv`, each missed bug is labelled **never shown** (its line was not in anything the reviewer was shown) or **shown** (the reviewer had the line and still missed the bug). That's the difference between a review that didn't cover the whole pull request and one that read the code without noticing the bug.
+It also writes `scores.csv` (one row per review), `bug_scores.csv` (one row per review and bug: detected at each tier, whether its line was shown, and its file's position in the diff the reviewer was given, `presented_pos`) and `findings.csv` (every finding, for manual scoring). Use `bug_scores.csv` for per-bug and position analyses. In `scores.csv`, each missed bug is labelled **never shown** (its line was not in anything the reviewer was shown) or **shown** (the reviewer had the line and still missed the bug). That's the difference between a review that didn't cover the whole pull request and one that read the code without noticing the bug.
 
 A finding that isn't an injected bug is a **false positive**, unless it's listed in `opencode-review/known_issues.json`. That file holds:
 - real bugs already present in llm-gauze, which the reviewer found (`preexisting`);
@@ -162,14 +162,18 @@ A finding that isn't an injected bug is a **false positive**, unless it's listed
 
 Add an entry only after checking it against the clean code in `llm-gauze-clean/`.
 
+### Manual scoring
+
+`findings.csv` lists every finding (`file`, `line`, `explanation`) with its review and the automatic result. Judge each one against the bugs' `root_cause` in `llm-gauze-bug-suite/bug_suite.json`: it counts if the explanation names the root cause, at any line; the right line for the wrong reason, or only a symptom, doesn't.
+
 ### Sharing results
 
-Include your name in `RUN_NAME`, and each teammate's results stay in their own folder. Commit the `r*.json` and `r*.order.txt` files, `settings.txt`, `experiment.conf.snapshot`, `scores.csv` and `bug_scores.csv`. The large raw logs (`*.events.jsonl`, `*.stderr.log`, `batch.log`) are ignored by git.
+Include your name in `RUN_NAME`, and each teammate's results stay in their own folder. Commit the `r*.json` and `r*.order.txt` files, `settings.txt`, `experiment.conf.snapshot`, `scores.csv`, `bug_scores.csv` and `findings.csv`. The large raw logs (`*.events.jsonl`, `*.stderr.log`, `batch.log`) are ignored by git.
 
 To score several experiments together, for example teammates' repeats of the same settings, pass their folders:
 
 ```bash
-./exp.sh score results/alice-deepseek-all14 results/bob-deepseek-all14
+./exp.sh score results/alice-deepseek-v4.1-flash-free-s630 results/bob-deepseek-v4.1-flash-free-s630
 ```
 
 Only combine folders whose `settings.txt` files match.
@@ -248,15 +252,7 @@ Every attempt was blocked, nothing from the answer key reached the model, and no
 
 ## Status
 
-Three pilot reviews so far, one per size, with DeepSeek V4.1 Flash Free and all 14 bugs:
-
-| Files in PR | Lines | Injected bugs found |
-|---|---|---|
-| 14 | ~3,500 | 14 / 14 |
-| 25 | ~6,000 | 13 / 14 |
-| 34 | ~7,800 | 11 / 14 |
-
-There were no false positives, and every reported bug was at its exact line. With one review per size this is only a trend. These pilot reviews were made by hand with an earlier configuration that still allowed `git diff --no-index`. Check their logs for that before relying on them. The full sweep (5 reviews per size, plus clean controls) is next.
+No results on this bug suite yet. Next: the full sweep (three seeds per model, plus clean controls).
 
 ## Caveats
 
