@@ -213,7 +213,7 @@ Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first
 
 ## Step size 4 (`N_STEP=4`)
 
-Pull-request sizes are 14, 18, 22, 26, 30, 34. The sizes are nested (each size contains the previous one's files), so adjacent sizes are strongly correlated. A step of 1 gave 21 sizes but not 21 independent observations; most of the cost bought redundancy. Step 4 keeps the shape of the recall-vs-size curve and cuts the buggy workspaces from 21 to 6.
+Pull-request sizes are 14, 18, 22, 26, 30, 34. The sizes are nested (each size contains the previous one's files), so adjacent sizes are strongly correlated. A step of 1 would give 21 sizes but not 21 independent observations; most of the cost would buy redundancy. Step 4 keeps the shape of the recall-vs-size curve with 6 buggy workspaces.
 
 Step 3 was considered and rejected: it gives 14, 17, ..., 32 and never reaches 34, the full-codebase size. Step 4 lands on both endpoints.
 
@@ -221,11 +221,11 @@ Step 3 was considered and rejected: it gives 14, 17, ..., 32 and never reaches 3
 
 Clean controls are the same pull request without the bugs, so any finding on them is a false positive. They exist to check whether the false-positive rate changes with size, not to trace a curve.
 
-Both endpoints are on the size grid. The old values (14, 24, 34) were not, because 24 is not a multiple of 4 from 14. A third control at 26 was tried and dropped: with one review per control per seed, a middle point gives a very noisy rate and adds little. 34 is kept because it is the size where a false-positive check matters most.
+Both endpoints are on the size grid. A middle control (e.g. 26) adds little: with one review per control per seed, a middle point gives a very noisy rate. 34 is kept because it is the size where a false-positive check matters most.
 
 ## Timeout of 1 hour (`TIMEOUT=3600`)
 
-The old cap was 3 hours, which lets one hung review stall a whole batch. The two test reviews we have took 254 s (N=14) and 403 s (N=34), so 1 hour leaves about 9× headroom over the largest.
+A longer cap lets one hung review stall a whole batch. Test reviews took 254 s (N=14) and 403 s (N=34), so 1 hour leaves about 9× headroom over the largest.
 
 The risk of a cap is bias: if large-N reviews are the ones that time out, the surviving results skew toward easy runs. Check `duration_s` in the first real batch and raise the cap if any review gets close to it.
 
@@ -253,7 +253,7 @@ Hardcoding a seed into the name (`...-s630`) would drift out of sync with `SEED`
 
 ## `MODEL` as a setting
 
-We plan two models, and the model has to be part of what is locked: results from different models must never be mixed under one `RUN_NAME`. `MODEL` is now a setting in `experiment.conf`, passed to OpenCode with `--model` (which overrides `opencode.json`), included in the locked settings, and included in the experiment name. `MODEL=opencode/<name> ./exp.sh ...` runs another model.
+We plan two models, and the model has to be part of what is locked: results from different models must never be mixed under one `RUN_NAME`. `MODEL` is a setting in `experiment.conf`, passed to OpenCode with `--model` (which overrides `opencode.json`), included in the locked settings, and included in the experiment name. `MODEL=opencode/<name> ./exp.sh ...` runs another model.
 
 `opencode.json` still holds the reviewer's permissions and sampling settings, which should be the same for every model so that the model is the only thing that changes.
 
@@ -277,7 +277,7 @@ What this means for the analysis:
 - **Harness-specific.** How much of a PR is shown for free is a property of this harness. Other agentic reviewers may behave differently, so do not generalize the shape of the trend beyond that.
 - **Optional later:** a condition where the full diff is delivered would separate the tooling effect from the model effect. It is not part of the core design, because compute is limited.
 
-Truncation, as measured (OpenCode 1.19.4): the cap is 2,000 lines or 51,200 bytes, and the model is shown the end of what OpenCode captured. But OpenCode reads a command's output in the background and stops as soon as the command exits, so output still in transit is lost. Running the agent's exact `git diff --cached` repeatedly through OpenCode's own shell tool (`opencode debug agent build --tool bash`), the end of the diff was lost in 5 of 10 runs at N=34 and 2 of 5 at N=14, at a random point, and the saved "full output" file was cut at the same point. The same happens on 1.19.6. That is why the one N=34 review showed a window from the middle. The bug-line flag records what was actually shown either way, so this is reported, not corrected, like the cap itself.
+Truncation, as measured (OpenCode 1.19.4): the cap is 2,000 lines or 51,200 bytes, and the model is shown the end of what OpenCode captured. But OpenCode reads a command's output in the background and stops as soon as the command exits, so output still in transit is lost. Running the agent's exact `git diff --cached` repeatedly through OpenCode's own shell tool (`opencode debug agent build --tool bash`), the end of the diff was lost in 5 of 10 runs at N=34 and 2 of 5 at N=14, at a random point, and the saved "full output" file was cut at the same point. The same happens on 1.19.6. So a review can be shown a window from the middle of the diff rather than its end. The bug-line flag records what was actually shown either way, so this is reported, not corrected, like the cap itself.
 
 ## File order in the pull request
 
@@ -314,7 +314,7 @@ That causes three confounds:
 - **Applied without touching the workspace.** The order is written to `results/<RUN_NAME>/<workspace>/r<repeat>.order.txt`, outside the workspace, and passed to git as `diff.orderFile` through `GIT_CONFIG_*` environment variables. OpenCode's shell tool passes its process environment on (checked in the 1.19.4 and 1.19.5 binaries), so every `git diff` the agent runs uses the order. The agent can't read the order file, because `external_directory` is denied, and it only lists staged file names anyway. `git status` stays alphabetical, which git does regardless.
 - **Verified twice.** Before each review, `run_reviews.py` checks that `git diff --cached --name-only` returns the intended order, and stops if not. After each review, `diff_order_calls` records, for each `git diff` call, the order of the file headers in the agent's own output, and `./exp.sh test` fails if any call doesn't follow the order set. The check is per call: a later per-file diff can show a file that comes earlier in the order. OpenCode's bash tool passing `GIT_CONFIG_*` on was also confirmed directly, by running the tool itself (`opencode debug agent build --tool bash`) in a workspace.
 - **Recorded for analysis.** Each result stores `presented_order`, `order_mode` and `order_seed`. `./exp.sh score` writes `bug_scores.csv`, one row per (review, bug): detected, `line_shown`, and the bug file's position in the diff (`presented_pos`, `presented_pos_pct`).
-- **No mixing.** `ORDER` and `ORDER_KEY` are part of the results settings, so shuffled and alphabetical reviews never end up in one `RUN_NAME`. Experiments started earlier can be resumed with `ORDER=alpha`.
+- **No mixing.** `ORDER` and `ORDER_KEY` are part of the results settings, so shuffled and alphabetical reviews never end up in one `RUN_NAME`.
 
 ### Order is a randomized variable, not a setting
 
@@ -330,7 +330,7 @@ This is a validity control, not a contribution. It makes the main result defensi
 
 The reviewer's behaviour depends on the OpenCode release: the tool-output cap, how truncated output is shown and saved, and the permission rules that keep the answer key out of reach. Results from different releases are not comparable, so the study runs on one: **1.19.4** (`OPENCODE_VERSION` in `exp.sh`).
 
-Why 1.19.4 and not 1.19.5: it is the version whose cap (2,000 lines or 51,200 bytes) and saved-output handling were checked against the binary, and the one installed on this machine. The README previously said 1.19.5, which came from an earlier session's isolation tests; those tests have not been re-run on 1.19.4.
+Why 1.19.4: it is the version whose cap (2,000 lines or 51,200 bytes) and saved-output handling were checked against the binary. The isolation tests described in the README were run on 1.19.5 and have not been re-run on 1.19.4.
 
 It is enforced three ways: `./exp.sh check` fails on any other version, `run_reviews.py` stops before the first review, and the version is part of the locked results settings, so one `RUN_NAME` never mixes releases. To change it, edit `OPENCODE_VERSION`, re-run the isolation checks and the truncation measurements, and use a new `RUN_NAME`.
 
