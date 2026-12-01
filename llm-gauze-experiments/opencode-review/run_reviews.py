@@ -454,6 +454,37 @@ def isolation_problems(config_files: list[Path], agent: str) -> list[str]:
     return problems
 
 
+def save_session(args, ws: Path, env: dict, data_tmp: Path, events_path: Path) -> str | None:
+    """Keep the review's OpenCode session and saved full outputs before the temp folder goes.
+
+    Writes session.r<repeat>.a<attempt>.json (`opencode export`, which reads OpenCode's
+    database on disk: no model or network call) and tool-output.r<repeat>.a<attempt>/
+    next to the events log. The names don't start with "r", so nothing mistakes them
+    for result files. The two are saved independently. Returns None, or why saving
+    failed; it never fails the review.
+    """
+    tag = events_path.name.removesuffix(".events.jsonl")
+    errors = []
+    try:
+        m = re.search(r'"sessionID"\s*:\s*"(ses_[^"]+)"', events_path.read_text(errors="replace"))
+        if not m:
+            raise RuntimeError("no session id in the events log")
+        out = subprocess.run([args.opencode_bin, "export", m.group(1)], cwd=ws, env=env,
+                             capture_output=True, text=True, timeout=120)
+        if out.returncode != 0:
+            raise RuntimeError(f"opencode export failed: {out.stderr.strip()[-300:]}")
+        (events_path.parent / f"session.{tag}.json").write_text(out.stdout)
+    except Exception as exc:  # saving is a convenience; a review must never fail over it
+        errors.append(f"session: {exc}")
+    try:
+        saved = data_tmp / "opencode" / "tool-output"
+        if saved.is_dir():
+            shutil.copytree(saved, events_path.parent / f"tool-output.{tag}", dirs_exist_ok=True)
+    except Exception as exc:
+        errors.append(f"tool-output: {exc}")
+    return "; ".join(errors) or None
+
+
 def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: dict) -> dict:
     before = workspace_fingerprint(ws)
     # OpenCode takes its project folder from $PWD, not from the process's working
@@ -517,6 +548,7 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
     elif not done:
         status = "no_done"
     leaks, blocked = leak_evidence(parsed["tools"], ws, (own_output,))
+    save_error = save_session(args, ws, env, data_tmp, events_path)
     shutil.rmtree(data_tmp, ignore_errors=True)
     wrong_ws = wrong_workspace(parsed["tools"])
     if wrong_ws:
@@ -527,7 +559,7 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
         status = "workspace_modified"
     return {
         "leak_evidence": leaks, "blocked_outside_attempts": blocked,
-        "wrong_workspace_evidence": wrong_ws,
+        "wrong_workspace_evidence": wrong_ws, "session_save_error": save_error,
         "status": status, "returncode": proc.returncode, "duration_s": duration,
         "findings": findings, "done": done, "nonconforming_lines": junk,
         "files_read": read,

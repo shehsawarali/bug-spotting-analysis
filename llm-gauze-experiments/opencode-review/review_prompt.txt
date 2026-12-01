@@ -15,6 +15,5 @@ FINAL message format:
 - No prose, headings, summaries, markdown, bullet points, or code fences before, between, or after these lines.
 
 Example of a valid FINAL message:
-{"file": "src/pkg/parser.py", "line": 42, "explanation": "Loop stops at len(items) - 1, so the last item is never parsed."}
-{"file": "src/pkg/cache.py", "line": 17, "explanation": "Returns the cached value when the entry has expired because the comparison is inverted."}
+{"file": "src/pkg/module.py", "line": 42, "explanation": "<what is wrong and why it causes incorrect behavior>"}
 DONE

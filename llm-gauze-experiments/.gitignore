@@ -10,6 +10,8 @@ state/
 # Raw logs are large; result JSONs and scores.csv are small and can be committed
 results/**/*.events.jsonl
 results/**/*.stderr.log
+results/**/session.*.json
+results/**/tool-output.*/
 results/**/.xdg-config-empty/
 results/**/batch.log
 

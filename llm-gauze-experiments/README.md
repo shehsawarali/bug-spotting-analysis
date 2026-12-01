@@ -143,6 +143,7 @@ Each review writes `results/<RUN_NAME>/<workspace>/r<repeat>.json`. Its main fie
 | `presented_order` | The order of the staged files in `git diff --cached` for this review (also saved as `r<repeat>.order.txt`). `order_mode` and `order_seed` record how it was made. |
 | `diff_order_calls` | For each `git diff` call, the staged files in the order their headers appeared in its output. Each must follow `presented_order`. |
 | `leak_evidence` | Tool calls that got data from outside the workspace. Must be empty. |
+| `session_save_error` | Why the session or saved outputs couldn't be kept (see [Sharing results](#sharing-results)). Empty when they were. |
 | `wrong_workspace_evidence` | Signs that OpenCode was working in another folder. Must be empty. |
 | `blocked_outside_attempts` | Attempts to reach outside that OpenCode blocked. Harmless; recorded for transparency. |
 | `model`, `opencode_version`, `duration_s`, `tokens` | Run details. |
@@ -168,7 +169,12 @@ Add an entry only after checking it against the clean code in `llm-gauze-clean/`
 
 ### Sharing results
 
-Include your name in `RUN_NAME`, and each teammate's results stay in their own folder. Commit the `r*.json` and `r*.order.txt` files, `settings.txt`, `experiment.conf.snapshot`, `scores.csv`, `bug_scores.csv` and `findings.csv`. The large raw logs (`*.events.jsonl`, `*.stderr.log`, `batch.log`) are ignored by git.
+Include your name in `RUN_NAME`, and each teammate's results stay in their own folder. Commit the `r*.json` and `r*.order.txt` files, `settings.txt`, `experiment.conf.snapshot`, `scores.csv`, `bug_scores.csv` and `findings.csv`. The large raw files stay on the machine that ran the review and are ignored by git:
+
+- `r<repeat>.a<attempt>.events.jsonl`: OpenCode's raw output, with every tool call and the text the agent wrote.
+- `session.r<repeat>.a<attempt>.json`: the whole OpenCode session (`opencode export`, which reads OpenCode's database on disk, with no model or network call).
+- `tool-output.r<repeat>.a<attempt>/`: OpenCode's saved copies of outputs it cut short.
+- `r<repeat>.a<attempt>.events.stderr.log` and `batch.log`.
 
 To score several experiments together, for example teammates' repeats of the same settings, pass their folders:
 
