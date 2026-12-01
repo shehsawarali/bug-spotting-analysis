@@ -27,7 +27,7 @@ Every line must say `ok`. If any says `FAIL`, stop and report it. Don't try to f
 ./exp.sh build
 ```
 
-This takes a few seconds. With the default settings it creates 21 workspaces (N = 14 to 34 files in the pull request) plus 3 clean controls (N = 14, 24, 34), in `llm-gauze-workspaces/` next to the repository, under neutral folder names (`./exp.sh where` lists them). Existing workspaces are skipped.
+This takes a few seconds. With the default settings it creates 6 workspaces (N = 14, 18, 22, 26, 30, 34 files in the pull request) plus 2 clean controls (N = 14 and 34), in `llm-gauze-workspaces/` next to the repository, under neutral folder names (`./exp.sh where` lists them). Existing workspaces are skipped.
 
 ## 3. Test run
 
@@ -37,7 +37,7 @@ This takes a few seconds. With the default settings it creates 21 workspaces (N 
 
 This reviews the smallest and largest workspace once each. Both lines must say `ok`: status `ok`, at least one finding, at least one file read or bug line shown, `leaks=0`, and `order=ok` (or `order=not checked` if no `git diff` output showed two or more files). `order=MISMATCH` means the shuffled file order did not reach the agent; stop and report it. `blocked=N` is fine; it means OpenCode stopped the agent from reaching outside its workspace. If either line says `FAIL`, stop and report the two `r1.json` result files under `results/<RUN_NAME>/`.
 
-Note how long the 34-file review took. If it is over about an hour, tell the user that `TIMEOUT` (default 10800 s) may need raising.
+Note how long the 34-file review took. If it is over about an hour, tell the user that `TIMEOUT` (default 3600 s) may need raising.
 
 ## 4. Full batch
 
@@ -45,7 +45,7 @@ Note how long the 34-file review took. If it is over about an hour, tell the use
 ./exp.sh run
 ```
 
-This starts in the background and takes hours (with the defaults: 24 workspaces × 5 reviews). The test reviews count as repeat 1 and aren't redone. Check on it with:
+This starts in the background and takes hours (with the defaults: 8 workspaces × 1 review). The test reviews count as repeat 1 and aren't redone. Check on it with:
 
 ```bash
 ./exp.sh status
@@ -65,6 +65,6 @@ Only after `./exp.sh status` says no batch is running:
 ./exp.sh score
 ```
 
-This prints a table per review, mean recall by N and a per-bug detection grid, and writes `results/<RUN_NAME>/scores.csv`. Each missed bug is labelled **never shown** (its line was not in anything the agent was shown) or **shown** (it had the line and still missed the bug). To combine experiments, pass their folders, for example `./exp.sh score results/alice-deepseek-all14 results/bob-deepseek-all14`. Only combine folders whose `settings.txt` files match.
+This prints a table per review, mean recall by N (tier 1 and tier 2) and a per-bug detection grid, and writes `scores.csv`, `bug_scores.csv` and `findings.csv` (every finding, for manual scoring) to `results/<RUN_NAME>/`. Each missed bug is labelled **never shown** (its line was not in anything the agent was shown) or **shown** (it had the line and still missed the bug). To combine experiments, pass their folders, for example `./exp.sh score results/alice-deepseek-all14 results/bob-deepseek-all14`. Only combine folders whose `settings.txt` files match.
 
 Findings that aren't injected bugs count as false positives unless they're listed in `opencode-review/known_issues.json`. Report new candidates to the user instead of adding them yourself; each one has to be checked against the clean code first.

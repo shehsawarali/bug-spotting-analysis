@@ -2,7 +2,7 @@
 
 Usage:
     python apply_bugs.py <repo> --set pilot          # the bugs marked "pilot"
-    python apply_bugs.py <repo> --ids B01 B05 B13    # a chosen subset (e.g. final K)
+    python apply_bugs.py <repo> --ids B01 B15 B13    # a chosen subset
     python apply_bugs.py <repo> --set all
 
 The checkout must be at the pinned commit with an unmodified working tree.

@@ -2,8 +2,8 @@
 """Build one review workspace per PR size N.
 
 N = total files in the staged diff = K bug files + (N - K) distractor files.
-For the 11-bug pilot set on llm-gauze, N runs from 11 (bugs only) to 34 (all
-non-test Python files).
+For all 14 bugs on llm-gauze, N runs from 14 (bugs only) to 34 (all non-test
+Python files).
 
 Each workspace is a fresh git repo:
   base commit = repo minus hidden files (tests, docs, ...) minus the staged files
