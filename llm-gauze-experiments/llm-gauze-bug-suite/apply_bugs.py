@@ -1,7 +1,7 @@
 """Inject llm-gauze bugs from bug_suite.json into a checkout.
 
 Usage:
-    python apply_bugs.py <repo> --set pilot          # the 11 pilot bugs
+    python apply_bugs.py <repo> --set pilot          # the bugs marked "pilot"
     python apply_bugs.py <repo> --ids B01 B05 B13    # a chosen subset (e.g. final K)
     python apply_bugs.py <repo> --set all
 

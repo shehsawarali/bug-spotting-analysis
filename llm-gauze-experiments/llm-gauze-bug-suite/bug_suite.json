@@ -1,7 +1,7 @@
 {
   "repo": "https://github.com/ggeorgovassilis/llm-gauze",
   "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
-  "validation": "Each bug applied alone: ruff check + ruff format --check pass, mypy error count unchanged, >=1 test fails; clean repo passes 562/562 (557 upstream + 5 repro).",
+  "validation": "Each bug applied alone: ruff check + ruff format --check pass, mypy error count unchanged, >=1 test fails; all 14 together fail exactly the union of the individual failures (24 tests, none shared). Clean repo passes 562/562 (557 upstream + 5 repro).",
   "bugs": [
     {
       "id": "B01",
@@ -30,7 +30,17 @@
       "edit": {
         "old": "        return diagnosis.retryable and attempt < self.max_attempts\n",
         "new": "        return diagnosis.retryable and attempt <= self.max_attempts\n"
-      }
+      },
+      "bucket": "logic",
+      "subtype": "boundary / comparison",
+      "mode": "incorrect",
+      "difficulty": "hard",
+      "shown_lines": [
+        {
+          "line": 95,
+          "text": "return diagnosis.retryable and attempt <= self.max_attempts"
+        }
+      ]
     },
     {
       "id": "B02",
@@ -59,7 +69,17 @@
       "edit": {
         "old": "            delay = policy.backoff.delay(attempt)\n",
         "new": "            delay = policy.backoff.delay(attempt - 1)\n"
-      }
+      },
+      "bucket": "data",
+      "subtype": "function call / API use",
+      "mode": "incorrect",
+      "difficulty": "hard",
+      "shown_lines": [
+        {
+          "line": 590,
+          "text": "delay = policy.backoff.delay(attempt - 1)"
+        }
+      ]
     },
     {
       "id": "B03",
@@ -89,60 +109,17 @@
       "edit": {
         "old": "        outcome=\"stalled\",\n",
         "new": "        outcome=\"stall_aborted\",\n"
-      }
-    },
-    {
-      "id": "B04",
-      "set": "spare",
-      "file": "source/app/remediation/stall.py",
-      "line": 108,
-      "line_range": [
-        108,
-        108
-      ],
-      "file_lines": 231,
-      "position_pct": 47,
-      "category": "boolean logic",
-      "scope": "local",
-      "context_files": [],
-      "original": "if not (reasoning or content or tool_calls):",
-      "buggy": "if not (reasoning or content):",
-      "root_cause": "StallDetector.note ignores events that carry only tool-call fragments. A model slowly streaming tool-call arguments is working (the module and _token_chars treat tool calls as content), but the gap timer is never reset, so such streams are falsely aborted as stalled.",
-      "failing_tests": [
-        "tests/test_zz_repro.py::test_repro_B04_tool_call_only_event_resets_gap_timer"
-      ],
-      "validated_by": "repro test (tests/test_zz_repro.py)",
-      "edit": {
-        "old": "        if not (reasoning or content or tool_calls):\n",
-        "new": "        if not (reasoning or content):\n"
-      }
-    },
-    {
-      "id": "B05",
-      "set": "pilot",
-      "file": "source/app/remediation/runaway.py",
-      "line": 66,
-      "line_range": [
-        66,
-        66
-      ],
-      "file_lines": 135,
-      "position_pct": 49,
-      "category": "boolean logic",
-      "scope": "local",
-      "context_files": [],
-      "original": "if content or tool_calls:",
-      "buggy": "if content and tool_calls:",
-      "root_cause": "RunawayReasoningDetector only marks content as seen when a delta carries BOTH visible content and tool calls in the same event. Ordinary content deltas (or tool-call-only deltas) no longer disarm it, so a turn that reasons at length and then answers is still aborted as runaway reasoning once the token budget is crossed.",
-      "failing_tests": [
-        "tests/test_runaway.py::test_detector_disarmed_by_content",
-        "tests/test_runaway.py::test_detector_tool_call_counts_as_content"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "        if content or tool_calls:\n",
-        "new": "        if content and tool_calls:\n"
-      }
+      },
+      "bucket": "data",
+      "subtype": "wrong constant / literal",
+      "mode": "incorrect",
+      "difficulty": "hard",
+      "shown_lines": [
+        {
+          "line": 57,
+          "text": "outcome=\"stall_aborted\","
+        }
+      ]
     },
     {
       "id": "B06",
@@ -168,33 +145,17 @@
       "edit": {
         "old": "        window = self._buffer[-self.window_bytes :]\n",
         "new": "        window = self._buffer[: self.window_bytes]\n"
-      }
-    },
-    {
-      "id": "B07",
-      "set": "pilot",
-      "file": "source/app/telemetry.py",
-      "line": 105,
-      "line_range": [
-        105,
-        105
-      ],
-      "file_lines": 180,
-      "position_pct": 58,
-      "category": "operator swap",
-      "scope": "local",
-      "context_files": [],
-      "original": "if seconds <= upper:",
-      "buggy": "if seconds >= upper:",
-      "root_cause": "Latency histogram buckets are cumulative upper bounds (count of samples <= bound). With >= a sample is counted in every bucket whose bound is at or below it, inverting the histogram: fast requests land only in the smallest bucket(s) and slow requests inflate the low buckets.",
-      "failing_tests": [
-        "tests/test_telemetry.py::test_prometheus_rendering"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "                if seconds <= upper:\n",
-        "new": "                if seconds >= upper:\n"
-      }
+      },
+      "bucket": "logic",
+      "subtype": "boundary / comparison",
+      "mode": "incorrect",
+      "difficulty": "easy",
+      "shown_lines": [
+        {
+          "line": 90,
+          "text": "window = self._buffer[: self.window_bytes]"
+        }
+      ]
     },
     {
       "id": "B08",
@@ -220,7 +181,17 @@
       "edit": {
         "old": "        haystack = text.lower()\n",
         "new": "        haystack = text\n"
-      }
+      },
+      "bucket": "data",
+      "subtype": "function call / API use",
+      "mode": "missing",
+      "difficulty": "easy",
+      "shown_lines": [
+        {
+          "line": 64,
+          "text": "haystack = text"
+        }
+      ]
     },
     {
       "id": "B09",
@@ -246,7 +217,17 @@
       "edit": {
         "old": "                new_messages = list(messages)\n",
         "new": "                new_messages = messages\n"
-      }
+      },
+      "bucket": "data",
+      "subtype": "aliasing / copying",
+      "mode": "missing",
+      "difficulty": "medium",
+      "shown_lines": [
+        {
+          "line": 74,
+          "text": "new_messages = messages"
+        }
+      ]
     },
     {
       "id": "B10",
@@ -272,62 +253,17 @@
       "edit": {
         "old": "    for opener in reversed(stack):\n",
         "new": "    for opener in stack:\n"
-      }
-    },
-    {
-      "id": "B11",
-      "set": "pilot",
-      "file": "source/app/remediation/think.py",
-      "line": 164,
-      "line_range": [
-        164,
-        164
-      ],
-      "file_lines": 167,
-      "position_pct": 98,
-      "category": "missing check",
-      "scope": "local",
-      "context_files": [],
-      "original": "if content.strip() == \"\" and reasoning.strip() != \"\" and not tool_calls:",
-      "buggy": "if content.strip() == \"\" and reasoning.strip() != \"\":",
-      "root_cause": "The tool-call exemption is dropped from the empty-content guard. A tool-call turn legitimately has empty visible content, but now gets the placeholder text injected as content whenever reasoning is present.",
-      "failing_tests": [
-        "tests/test_proxy_buffered.py::test_streaming_valid_reasoning_tools_and_usage_preserved[True]",
-        "tests/test_think_cleanup.py::test_reconstructed_tool_call_turn_no_placeholder",
-        "tests/test_think_cleanup.py::test_tool_call_turn_is_not_replaced",
-        "tests/test_think_cleanup.py::test_tool_call_turn_still_relocates_leaked_tag"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "        if content.strip() == \"\" and reasoning.strip() != \"\" and not tool_calls:\n",
-        "new": "        if content.strip() == \"\" and reasoning.strip() != \"\":\n"
-      }
-    },
-    {
-      "id": "B12",
-      "set": "pilot",
-      "file": "source/app/analysis/reader.py",
-      "line": 41,
-      "line_range": [
-        41,
-        41
-      ],
-      "file_lines": 134,
-      "position_pct": 31,
-      "category": "wrong variable",
-      "scope": "local",
-      "context_files": [],
-      "original": "match = _TIMESTAMP_RE.search(path.stem)",
-      "buggy": "match = _TIMESTAMP_RE.search(path.name)",
-      "root_cause": "The end-anchored timestamp regex is matched against the full file name (with .jsonl suffix) instead of the stem, so it never matches. Every rotated file gets the fallback sort key and rotated files are ordered by name only, so same-second rotations with counters (-2 vs -10) are read in the wrong order.",
-      "failing_tests": [
-        "tests/test_analysis_reader.py::test_rotated_files_are_sorted_by_timestamp_suffix"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "    match = _TIMESTAMP_RE.search(path.stem)\n",
-        "new": "    match = _TIMESTAMP_RE.search(path.name)\n"
-      }
+      },
+      "bucket": "state",
+      "subtype": "iteration / data order",
+      "mode": "missing",
+      "difficulty": "medium",
+      "shown_lines": [
+        {
+          "line": 97,
+          "text": "for opener in stack:"
+        }
+      ]
     },
     {
       "id": "B13",
@@ -354,7 +290,17 @@
       "edit": {
         "old": "    except (json.JSONDecodeError, ValueError):\n        decoded = None\n    if decoded is not None:\n",
         "new": "    except (json.JSONDecodeError, ValueError):\n        return\n    if decoded is not None:\n"
-      }
+      },
+      "bucket": "logic",
+      "subtype": "control transfer",
+      "mode": "incorrect",
+      "difficulty": "medium",
+      "shown_lines": [
+        {
+          "line": 153,
+          "text": "return"
+        }
+      ]
     },
     {
       "id": "B14",
@@ -381,7 +327,238 @@
       "edit": {
         "old": "        raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n",
         "new": "        raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n"
-      }
+      },
+      "bucket": "error",
+      "subtype": "wrong error signal",
+      "mode": "incorrect",
+      "difficulty": "medium",
+      "shown_lines": [
+        {
+          "line": 62,
+          "text": "raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc"
+        }
+      ]
+    },
+    {
+      "id": "B15",
+      "set": "pilot",
+      "file": "source/app/telemetry.py",
+      "line": 113,
+      "line_range": [
+        110,
+        116
+      ],
+      "file_lines": 178,
+      "position_pct": 63,
+      "category": "missing state reset (dropped `elif not down:` branch)",
+      "scope": "local",
+      "context_files": [
+        "source/app/main.py"
+      ],
+      "original": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            elif not down:\n                self._upstream_down_since = None\n            self._upstream_down = down",
+      "buggy": "self._upstream_down = down",
+      "root_cause": "Telemetry.set_upstream_down no longer clears _upstream_down_since when the upstream recovers. The gauge flips back to up, but the 'down since' timestamp from the old outage stays set, so the JSON /metrics exposition reports upstream_down=false together with a stale upstream_down_since. The next outage does not reset it either, because the timestamp is only written on an up-to-down transition.",
+      "failing_tests": [
+        "tests/test_telemetry.py::test_upstream_down_gauge_transitions"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            elif not down:\n                self._upstream_down_since = None\n            self._upstream_down = down\n",
+        "new": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            self._upstream_down = down\n"
+      },
+      "bucket": "state",
+      "subtype": "reset / invalidation",
+      "mode": "missing",
+      "difficulty": "medium",
+      "shown_lines": [
+        {
+          "line": 112,
+          "text": "self._upstream_down_since = time.time()"
+        },
+        {
+          "line": 113,
+          "text": "self._upstream_down = down"
+        }
+      ]
+    },
+    {
+      "id": "B16",
+      "set": "pilot",
+      "file": "source/app/remediation/think.py",
+      "line": 78,
+      "line_range": [
+        78,
+        79
+      ],
+      "file_lines": 167,
+      "position_pct": 47,
+      "category": "statement order (relocate and guard_empty swapped)",
+      "scope": "local",
+      "context_files": [],
+      "original": "        content, reasoning, changes = self.relocate(content, reasoning)\n        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        changes.extend(guard_changes)",
+      "buggy": "content, guard_changes = self.guard_empty(content, reasoning, tool_calls)",
+      "root_cause": "ThinkContentGuard.clean applies the empty-content placeholder before relocating leaked <think> blocks instead of after. A turn whose visible content is only a <think>...</think> block is still non-empty when guard_empty runs, so no placeholder is added; relocate then strips the block, and the client receives empty content, which is exactly what the placeholder exists to prevent. The guard also sees the reasoning from before relocation.",
+      "failing_tests": [
+        "tests/test_change_records.py::test_think_emits_documented_keys",
+        "tests/test_think_cleanup.py::test_relocates_unmatched_opening_tag",
+        "tests/test_think_cleanup.py::test_tags_are_case_insensitive",
+        "tests/test_think_cleanup.py::test_reasoning_tag_variant",
+        "tests/test_think_cleanup.py::test_preserves_existing_reasoning",
+        "tests/test_think_cleanup.py::test_custom_tags",
+        "tests/test_think_cleanup.py::test_think_only_emits_placeholder_not_empty"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "        content, reasoning, changes = self.relocate(content, reasoning)\n        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        changes.extend(guard_changes)\n",
+        "new": "        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        content, reasoning, changes = self.relocate(content, reasoning)\n        changes.extend(guard_changes)\n"
+      },
+      "bucket": "state",
+      "subtype": "statement order",
+      "mode": "incorrect",
+      "difficulty": "hard",
+      "shown_lines": [
+        {
+          "line": 78,
+          "text": "content, guard_changes = self.guard_empty(content, reasoning, tool_calls)"
+        },
+        {
+          "line": 79,
+          "text": "content, reasoning, changes = self.relocate(content, reasoning)"
+        }
+      ]
+    },
+    {
+      "id": "B17",
+      "set": "pilot",
+      "file": "source/app/remediation/runaway.py",
+      "line": 73,
+      "line_range": [
+        73,
+        73
+      ],
+      "file_lines": 135,
+      "position_pct": 54,
+      "category": "missing unit conversion (tokens vs characters)",
+      "scope": "local",
+      "context_files": [],
+      "original": "        if self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN:",
+      "buggy": "if self._reasoning_chars >= self.token_threshold:",
+      "root_cause": "RunawayReasoningDetector.check compares the reasoning character count with token_threshold directly, dropping the CHARS_PER_TOKEN conversion. The budget is in tokens and the counter is in characters, so the detector trips at about a quarter of the configured budget and aborts streams that are still well within it.",
+      "failing_tests": [
+        "tests/test_zz_repro.py::test_repro_B17_runaway_budget_counts_tokens_not_characters"
+      ],
+      "validated_by": "repro test (test_zz_repro.py)",
+      "edit": {
+        "old": "        if self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN:\n",
+        "new": "        if self._reasoning_chars >= self.token_threshold:\n"
+      },
+      "bucket": "data",
+      "subtype": "expression / arithmetic",
+      "mode": "missing",
+      "difficulty": "medium",
+      "shown_lines": [
+        {
+          "line": 73,
+          "text": "if self._reasoning_chars >= self.token_threshold:"
+        }
+      ]
+    },
+    {
+      "id": "B18",
+      "set": "pilot",
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "line_range": [
+        164,
+        170
+      ],
+      "file_lines": 229,
+      "position_pct": 73,
+      "category": "missing guard (speed-floor setting ignored)",
+      "scope": "local",
+      "context_files": [
+        "source/app/config.py"
+      ],
+      "original": "        gap_deadline = self._last_token + self.gap_seconds\n        if not self.speed_floor_enabled:\n            return gap_deadline\n        return min(gap_deadline, self._speed_floor_deadline())",
+      "buggy": "return min(gap_deadline, self._speed_floor_deadline())",
+      "root_cause": "StallDetector.deadline no longer returns the plain gap deadline when the speed floor is disabled, so the minimum-speed floor is enforced even with stall_speed_floor_enabled=False. Slow but live streams are aborted, and because verdict() still honours the setting, the abort is reported as a token gap that never happened.",
+      "failing_tests": [
+        "tests/test_stall_detector.py::test_speed_floor_disabled_restores_gap_only_behaviour"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "        gap_deadline = self._last_token + self.gap_seconds\n        if not self.speed_floor_enabled:\n            return gap_deadline\n        return min(gap_deadline, self._speed_floor_deadline())\n",
+        "new": "        gap_deadline = self._last_token + self.gap_seconds\n        return min(gap_deadline, self._speed_floor_deadline())\n"
+      },
+      "bucket": "logic",
+      "subtype": "guard / validation",
+      "mode": "missing",
+      "difficulty": "medium",
+      "shown_lines": [
+        {
+          "line": 166,
+          "text": "gap_deadline = self._last_token + self.gap_seconds"
+        },
+        {
+          "line": 167,
+          "text": "return min(gap_deadline, self._speed_floor_deadline())"
+        }
+      ]
+    },
+    {
+      "id": "B19",
+      "set": "pilot",
+      "file": "source/app/analysis/reader.py",
+      "line": 106,
+      "line_range": [
+        103,
+        113
+      ],
+      "file_lines": 129,
+      "position_pct": 82,
+      "category": "missing error handling (dropped `except OSError`)",
+      "scope": "local",
+      "context_files": [],
+      "original": "    try:\n        with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n            for line in handle:\n                record = _parse_line(line)\n                if record is not None:\n                    yield _timestamp(record), record\n    except OSError:\n        # A file can vanish between discovery and opening; analysis continues\n        # with whatever remains rather than failing wholesale.\n        return",
+      "buggy": "with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:",
+      "root_cause": "_iter_file no longer catches OSError. A record file that is listed by discover_record_files but vanishes (or becomes unreadable) before it is opened now raises out of the lazy heapq merge, aborting the whole analysis read instead of continuing with the remaining files.",
+      "failing_tests": [
+        "tests/test_analysis_reader.py::test_unreadable_file_does_not_abort_the_read"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "    try:\n        with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n            for line in handle:\n                record = _parse_line(line)\n                if record is not None:\n                    yield _timestamp(record), record\n    except OSError:\n        # A file can vanish between discovery and opening; analysis continues\n        # with whatever remains rather than failing wholesale.\n        return\n",
+        "new": "    with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n        for line in handle:\n            record = _parse_line(line)\n            if record is not None:\n                yield _timestamp(record), record\n"
+      },
+      "bucket": "error",
+      "subtype": "missing handling",
+      "mode": "missing",
+      "difficulty": "medium",
+      "shown_lines": [
+        {
+          "line": 105,
+          "text": "\"\"\""
+        },
+        {
+          "line": 106,
+          "text": "with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:"
+        }
+      ]
     }
-  ]
+  ],
+  "taxonomy": {
+    "buckets": {
+      "logic": "Logic & control flow",
+      "data": "Data & values",
+      "state": "State & ordering",
+      "error": "Error handling & cleanup"
+    },
+    "modes": {
+      "incorrect": "the code is there but wrong",
+      "missing": "code that should be there is absent"
+    },
+    "scoring": "A finding counts if it names the bug's file and a line inside line_range. Single-line and token-level bugs: exactly the bug's line. Statement-level omissions: within 3 lines of the gap. Multi-line edits: any changed line.",
+    "shown_lines": "Lines that must all have been shown to the reviewer for bug_lines_shown to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap.",
+    "rationale": "See ../rationale.md (Bug suite)."
+  }
 }

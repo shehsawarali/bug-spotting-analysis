@@ -502,10 +502,12 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
     for bid in ([] if meta["clean"] else meta["bug_ids"]):
         if bid not in args.bug_lines:
             continue
-        bug_file, bug_line, buggy_text = args.bug_lines[bid]
-        bug_shown[bid] = (bug_file, bug_line) in shown
-        if sd.content.get((bug_file, bug_line), "").strip() != buggy_text.strip():
-            bug_mismatch.append(bid)       # the suite's line number does not match the workspace
+        bug_file, needed = args.bug_lines[bid]
+        # Shown only if every line the bug needs was shown: its buggy line(s), or for a
+        # statement-level omission the lines either side of the gap.
+        bug_shown[bid] = all((bug_file, n) in shown for n, _ in needed)
+        if any(sd.content.get((bug_file, n), "").strip() != text.strip() for n, text in needed):
+            bug_mismatch.append(bid)       # the suite's line numbers do not match the workspace
     unchanged = workspace_fingerprint(ws) == before
     status = "ok"
     if timed_out:
@@ -585,8 +587,10 @@ def main() -> int:
     prompt = args.prompt.expanduser().read_text()
     args.bug_lines = {}
     if args.suite:
-        args.bug_lines = {b["id"]: (b["file"], b["line"], b["buggy"])
-                          for b in json.loads(args.suite.expanduser().read_text())["bugs"]}
+        args.bug_lines = {
+            b["id"]: (b["file"], [(x["line"], x["text"]) for x in b.get("shown_lines")
+                                  or [{"line": b["line"], "text": b["buggy"]}]])
+            for b in json.loads(args.suite.expanduser().read_text())["bugs"]}
     index_path = (args.index.expanduser().resolve() if args.index else ws_root / "index.json")
     index = json.loads(index_path.read_text())
     names = args.only or sorted(index)

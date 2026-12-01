@@ -15,7 +15,7 @@ from app.recorder import Recorder
 from app.remediation.base import Diagnosis, RetryPolicy
 from app.remediation.loop import ThinkingLoopDetector
 from app.remediation.overflow import MessageOverflowGuard
-from app.remediation.stall import StallDetector
+from app.remediation.runaway import RunawayReasoningDetector
 from app.remediation.tool_call import ToolCallGuard
 
 
@@ -36,18 +36,6 @@ def test_repro_B02_backoff_receives_one_based_attempt(tmp_path):
     )
     assert decision == "retry"
     assert seen == [1]
-
-
-def test_repro_B04_tool_call_only_event_resets_gap_timer():
-    now = [0.0]
-    detector = StallDetector(
-        ttft_seconds=10, gap_seconds=5, speed_floor_enabled=False, clock=lambda: now[0]
-    )
-    detector.note(content="hi")
-    now[0] = 4.0
-    detector.note(tool_calls=[{"function": {"name": "f", "arguments": '{"a'}}])
-    now[0] = 8.0
-    assert detector.check() is None
 
 
 def test_repro_B06_loop_detected_after_first_window():
@@ -74,3 +62,10 @@ def test_repro_B10_nested_truncation_is_repaired():
     changes = ToolCallGuard().validate(calls)
     assert changes == [{"kind": "repaired_arguments", "index": 0}]
     assert json.loads(calls[0]["function"]["arguments"]) == {"a": [1, 2]}
+
+
+def test_repro_B17_runaway_budget_counts_tokens_not_characters():
+    detector = RunawayReasoningDetector(token_threshold=100)
+    # ~37 tokens of reasoning (150 characters at ~4 characters per token): well under budget.
+    detector.note(reasoning="x" * 150)
+    assert detector.check() is None

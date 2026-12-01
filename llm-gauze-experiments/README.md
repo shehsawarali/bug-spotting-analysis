@@ -56,7 +56,7 @@ The model is free only for a limited time. If it disappears mid-study, stop and 
 ## How an experiment works
 
 1. **A fixed version of llm-gauze.** Commit `f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb`, so every review sees the same code.
-2. **Injected bugs.** 14 by default. Each is a single-line change in its own file, across 7 categories such as off-by-one errors, inverted conditions and missing checks. Every bug passes linting and type checks, makes at least one test fail, and doesn't interfere with the others (all 14 together fail exactly the 22 tests they fail individually). Details: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
+2. **Injected bugs.** 14 by default, one per file, across four kinds (logic, data, state and ordering, error handling), each either wrong code or missing code, from easy to hard. Some span several lines or remove a whole statement. Every bug passes linting and type checks, makes at least one test fail, and doesn't interfere with the others (all 14 together fail exactly the 24 tests they fail individually). Details: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
 3. **A fake pull request (a "workspace")** for each pull-request size N.
    - A fresh git repository with a single commit, "Initial commit", containing everything except the pull request's files.
    - The bug-injected files, staged as new files.
@@ -64,7 +64,7 @@ The model is free only for a limited time. If it disappears mid-study, stop and 
 
    Whole files are staged, so the diff never points at the changed lines. Tests, docs and agent instruction files are removed, so the reviewer can't look up the correct behavior.
 4. **A review.** An OpenCode agent named `reviewer` gets the prompt in `opencode-review/review_prompt.txt` in a fresh session. It reads the staged changes, can open any file in its workspace, and ends with one JSON line per bug (file, line, explanation) followed by `DONE`. Every review starts from scratch, so nothing carries over between reviews. With `ORDER=shuffle` (the default), the files in its `git diff --cached` come in a new random order for every review, so no bug file is stuck at the same position in the diff ([why](rationale.md#file-order-in-the-pull-request)).
-5. **Scoring.** A finding counts only if it names the right file **and** the exact line of an injected bug.
+5. **Scoring.** A finding counts only if it names the right file **and** a line of an injected bug: its exact line, any line of a multi-line bug, or within 3 lines of where missing code should be.
 
 With the default settings, N runs from 14 (only the bug files) to 34 (every non-test Python file in llm-gauze, about 7,800 lines or 74k tokens). Each size is reviewed 5 times. **Clean controls** at N = 14, 24 and 34 are the same pull requests without the bugs; they measure false positives.
 
@@ -84,15 +84,15 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `RUN_NAME` | `<you>-deepseek-all14` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. Include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
-| `BUG_SET` | `all` | Which bugs to inject: `all` (14), `pilot` (11), `spare` (3), or IDs such as `"B01 B03 B07"`. |
-| `N_MIN`, `N_MAX`, `N_STEP` | `14`, `34`, `1` | Pull-request sizes, in files. `N_MIN` must be at least the number of bug files; `N_MAX` at most 34. |
-| `CLEAN_NS` | `"14 24 34"` | Sizes that also get a bug-free control. `""` for none. |
+| `RUN_NAME` | `<you>-<model>-s<SEED>` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. Include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
+| `BUG_SET` | `all` | Which bugs to inject: `all` (14), `pilot` (12), `spare` (2), or IDs such as `"B01 B03 B15"`. |
+| `N_MIN`, `N_MAX`, `N_STEP` | `14`, `34`, `4` | Pull-request sizes, in files. `N_MIN` must be at least the number of bug files; `N_MAX` at most 34. |
+| `CLEAN_NS` | `"14 34"` | Sizes that also get a bug-free control. `""` for none. |
 | `SEED` | `630` | Order in which distractor files are added, and the base seed for `ORDER=shuffle`. |
 | `ORDER` | `shuffle` | File order in the reviewer's `git diff --cached`. `shuffle`: a new random order per review, seeded by `SEED`, `ORDER_KEY`, workspace and repeat; retries see the same order. |
 | `ORDER_KEY` | `<you>-s<SEED>` | Extra seed input for `shuffle`. Runs with the same key get the same orders: by default your runs of different models are paired, and teammates' runs differ. `alpha`: git's alphabetical order, which ties each bug file to a fixed position. |
-| `REPEATS` | `5` | Reviews per workspace. |
-| `TIMEOUT` | `10800` | Seconds before one review is killed (3 hours). |
+| `REPEATS` | `1` | Reviews per workspace. |
+| `TIMEOUT` | `3600` | Seconds before one review is killed (1 hour). |
 | `RETRIES` | `2` | Extra attempts for a review that fails. |
 | `PAUSE` | `5` | Seconds between reviews, for rate limits. |
 | `WORKSPACES_ROOT` | next to the repo | Where workspaces are built. Must be outside every git repository. See [Folders](#folders). |
@@ -122,7 +122,7 @@ If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue
   - saw its files in the order that was set (`order=ok`), checked within each `git diff` output the agent got. `order=not checked` means no output showed two or more files.
 
   These test reviews count as repeat 1 and aren't redone by `run`. Note how long the largest review took: if it's more than about an hour, raise `TIMEOUT`.
-- **`./exp.sh run` starts the batch in the background** and returns immediately. With the defaults that's 24 workspaces × 5 reviews = 120 reviews. On the free tier a review can take from a few minutes to an hour, so expect the batch to run for hours, often overnight.
+- **`./exp.sh run` starts the batch in the background** and returns immediately. With the defaults that's 8 workspaces (6 sizes plus 2 clean controls) × 1 review = 8 reviews per seed. On the free tier a review can take from a few minutes to an hour, so expect the batch to run for hours, often overnight.
 - **Keep the computer awake and online.** On macOS, `exp.sh` prevents idle sleep while the batch runs, but closing a laptop lid still suspends it. Plug it in and keep it open.
 - **It's resumable.** If the batch stops for any reason, `./exp.sh run` continues where it left off and skips finished reviews.
 - **It stops itself** if a review reached outside its workspace (`STOP: agent reached outside ...`), wasn't running in its workspace at all (`STOP: the reviewer was not running inside ...`), or changed its workspace (`STOP: agent modified ...`). Look at that review's result file before resuming.
@@ -248,7 +248,7 @@ Every attempt was blocked, nothing from the answer key reached the model, and no
 
 ## Status
 
-Three pilot reviews so far, one per size, with DeepSeek V4.1 Flash Free and all 14 bugs:
+Three pilot reviews so far, one per size, with DeepSeek V4.1 Flash Free and all 14 bugs of the **first version** of the bug suite (mostly easy single-token bugs, five of which have since been replaced; see [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md#changes-from-the-first-version)):
 
 | Files in PR | Lines | Injected bugs found |
 |---|---|---|
@@ -256,7 +256,7 @@ Three pilot reviews so far, one per size, with DeepSeek V4.1 Flash Free and all 
 | 25 | ~6,000 | 13 / 14 |
 | 34 | ~7,800 | 11 / 14 |
 
-There were no false positives, and every reported bug was at its exact line. With one review per size this is only a trend. These pilot reviews were made by hand with an earlier configuration that still allowed `git diff --no-index`. Check their logs for that before relying on them. The full sweep (5 reviews per size, plus clean controls) is next.
+There were no false positives, and every reported bug was at its exact line. With one review per size this is only a trend. These pilot reviews were made by hand with an earlier configuration that still allowed `git diff --no-index`. Check their logs for that before relying on them. They are not comparable with runs on the current suite. The full sweep (three seeds per model, plus clean controls) is next.
 
 ## Caveats
 

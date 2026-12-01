@@ -9,8 +9,9 @@ Usage:
 it was detected, whether its line was shown, and its file's position in the diff the
 reviewer was given (presented_pos, 1 = first), for position analyses.
 
-A finding is a true positive when its file matches and its line is exactly the
-bug's line. Other findings are classed with known_issues.json:
+A finding is a true positive when its file matches and its line is inside the
+bug's line_range: the exact line for single-line and token-level bugs, any changed
+line for multi-line edits, within 3 lines of the gap for statement-level omissions. Other findings are classed with known_issues.json:
   "symptom"     -> downstream line of an injected bug (neither TP nor FP)
   "preexisting" -> real bug already in the upstream code (not an FP)
 Everything else is a false positive. Clean-control runs have no injected bugs,
@@ -41,6 +42,23 @@ def load_runs(paths: list[str]) -> list[tuple[Path, dict]]:
     return runs
 
 
+def bug_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
+    """The injected bug a finding at (file, line) hits, if any.
+
+    A finding hits a bug if it names the bug's file and a line inside its
+    line_range: the exact line for single-line and token-level bugs, any changed
+    line for multi-line edits, and within 3 lines of the gap for statement-level
+    omissions (see bug_suite.json "taxonomy"). Older suites without line_range
+    use the bug's line.
+    """
+    for i in ids:
+        b = bugs[i]
+        lo, hi = b.get("line_range") or (b["line"], b["line"])
+        if b["file"] == file and lo <= line <= hi:
+            return i
+    return None
+
+
 def main() -> int:
     argv = sys.argv[1:]
     csv_path = bug_csv_path = None
@@ -63,12 +81,12 @@ def main() -> int:
     for path, run in load_runs(argv[2:]):
         clean = bool(run.get("clean"))
         ids = [] if clean else (run.get("bug_ids") or [b for b in bugs])
-        by_loc = {(bugs[i]["file"], bugs[i]["line"]): i for i in ids}
         found, fps, other = set(), [], []
         for f in run["findings"]:
             key = (f["file"], int(f["line"]))
-            if key in by_loc:
-                found.add(by_loc[key])
+            hit = bug_at(bugs, ids, *key)
+            if hit is not None:
+                found.add(hit)
             elif key in known:
                 other.append(f"{known[key]['kind']}:{key[0]}:{key[1]}")
             else:
