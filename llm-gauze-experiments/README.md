@@ -166,10 +166,10 @@ Add an entry only after checking it against the clean code in `llm-gauze-clean/`
 
 Location scoring misses a reviewer who names the right bug at another line, such as a correct fix placed elsewhere in the function. To judge each finding by hand:
 
-1. Copy `findings.csv` to `judged.csv`. Each row has the finding (`file`, `line`, `explanation`), the bug injected in that file (`bug_in_file`, `bug_line_range`) and its `root_cause`.
-2. For each finding, set `manual_bug` to the bug's ID if the explanation identifies that bug's root cause, at any line; leave it blank otherwise. Add a reason in `manual_note` if useful.
+1. Copy `findings.csv` to `judged.csv`. Each row has the finding (`file`, `line`, `explanation`) and the injected bugs it could be about (`candidate_bugs`, `candidate_files`, `root_cause`): the bug in that file, cross-file bugs whose contract involves the file (e.g. a finding in `proxy.py` lists B02, and also B01 and B03), and the bug a known symptom line belongs to. A review with no findings has one empty row; leave it as it is, so the review scores 0.
+2. For each finding, set `manual_bug` to the bug's ID if the explanation identifies that bug's root cause, at any line; leave it blank otherwise. Any injected bug's ID is allowed, not just the candidates (full list in `llm-gauze-bug-suite/bug_suite.json`). Add a reason in `manual_note` if useful.
 3. Hide the `workspace`, `n`, `tier1_bug` and `tier2_bug` columns while judging, so the judgment isn't swayed by the PR size or the automatic score.
-4. Rescore: `python3 opencode-review/score.py llm-gauze-bug-suite/bug_suite.json opencode-review/known_issues.json results/<RUN_NAME> --manual judged.csv`. This adds `recall_manual` (each bug counted at most once per review). Only reviews in the sheet get a manual score.
+4. Rescore: `python3 opencode-review/score.py llm-gauze-bug-suite/bug_suite.json opencode-review/known_issues.json results/<RUN_NAME> --manual judged.csv`. This adds `recall_manual` (each bug counted at most once per review). Reviews are matched by `<experiment>/<workspace>/r<repeat>.json`, so the sheet works from any folder or machine. Reviews missing from the sheet get no manual score and are listed in a warning, as are sheet rows that match no review.
 
 What counts as identifying the bug:
 

@@ -9,10 +9,14 @@ Usage:
 --csv writes one row per review. --bug-csv writes one row per (review, bug): whether
 it was detected, whether its line was shown, and its file's position in the diff the
 reviewer was given (presented_pos, 1 = first), for position analyses.
---findings-csv writes one row per finding for manual scoring, with the bug in that
-file and its root_cause, and blank manual_bug / manual_note columns to fill in.
+--findings-csv writes one row per finding for manual scoring (and one empty row per
+review with no findings), with the candidate bugs and their root_cause, and blank
+manual_bug / manual_note columns to fill in. Candidates are the bug in the finding's
+file, bugs that list the file in context_files, and the bug a known symptom belongs to.
 --manual reads such a sheet back and adds recall_manual: each bug counted once per
 review if any finding in it was judged to identify that bug (manual_bug = its id).
+Reviews are matched by <experiment>/<workspace>/r<repeat>.json, so the sheet works from
+any directory or machine; reviews missing from the sheet are reported.
 
 Recall has two automatic tiers (see bug_suite.json "taxonomy"):
   tier 1  the finding names the bug's file and a line inside line_range: the exact
@@ -72,9 +76,26 @@ def bug_at(bugs: dict, ids: list, file: str, line: int, tier: int = 1) -> str | 
     return None
 
 
+def run_key(path: Path) -> str:
+    """A review's ID in findings.csv: <experiment>/<workspace>/r<repeat>.json. It doesn't
+    depend on the working directory or machine, so a judged sheet matches when rescored
+    from anywhere."""
+    return "/".join(path.parts[-3:])
+
+
+def candidates(bugs: dict, ids: list, known: dict, file: str, line: int | None) -> list:
+    """Injected bugs a finding in this file could be about: the bug in the file, bugs
+    whose context_files include it (cross-file bugs), and the bug a known symptom
+    line belongs to."""
+    of = known.get((file, line), {}).get("of")
+    return [i for i in ids if bugs[i]["file"] == file or i == of
+            or file in (bugs[i].get("context_files") or [])]
+
+
 def load_manual(path: str) -> dict:
-    """judged.csv -> {run path: set of bug ids judged found}. Runs present in the
-    sheet are scored even if no finding in them was credited."""
+    """judged.csv -> {run key: set of bug ids judged found}. Every review is in the
+    sheet (a review with no findings has one empty row), so a review missing from it
+    is reported rather than scored."""
     judged: dict = defaultdict(set)
     with open(path, newline="") as fh:
         for r in csv.DictReader(fh):
@@ -82,6 +103,21 @@ def load_manual(path: str) -> dict:
             for bid in (r.get("manual_bug") or "").replace(",", " ").split():
                 judged[r["run"]].add(bid.strip())
     return judged
+
+
+def finding_row(path, run, k, f, hit, hit2, kind, cand, bugs) -> dict:
+    return {
+        "run": run_key(path), "finding": k, "workspace": run.get("workspace", ""),
+        "n": run["n"], "repeat": run.get("repeat", ""), "clean": bool(run.get("clean")),
+        "file": f.get("file", ""), "line": f.get("line", ""), "explanation": f.get("explanation", ""),
+        "tier1_bug": hit or "", "tier2_bug": hit2 or "", "known_kind": kind,
+        "candidate_bugs": " ".join(cand),
+        "candidate_files": " | ".join(
+            f"{i}: {bugs[i]['file']}:{'-'.join(map(str, bugs[i].get('line_range') or [bugs[i]['line']]))}"
+            for i in cand),
+        "root_cause": " | ".join(f"{i}: {bugs[i].get('root_cause', '')}" for i in cand),
+        "manual_bug": "", "manual_note": "",
+    }
 
 
 def main() -> int:
@@ -102,7 +138,7 @@ def main() -> int:
     known = {(k["file"], k["line"]): k for k in json.loads(Path(argv[1]).read_text())}
     bugs = {b["id"]: b for b in suite["bugs"]}
 
-    rows, bug_rows, finding_rows = [], [], []
+    rows, bug_rows, finding_rows, unjudged, matched = [], [], [], [], set()
     per_bug = defaultdict(lambda: defaultdict(list))
     for path, run in load_runs(argv[2:]):
         clean = bool(run.get("clean"))
@@ -122,20 +158,18 @@ def main() -> int:
                 found2.add(hit2)
             elif not kind:
                 fps2.append(f"{key[0]}:{key[1]}")
-            here = [i for i in ids if bugs[i]["file"] == key[0]]
-            finding_rows.append({
-                "run": str(path), "finding": k, "workspace": run.get("workspace", ""),
-                "n": run["n"], "repeat": run.get("repeat", ""), "clean": clean,
-                "file": key[0], "line": key[1], "explanation": f.get("explanation", ""),
-                "tier1_bug": hit or "", "tier2_bug": hit2 or "", "known_kind": kind,
-                "bug_in_file": " ".join(here),
-                "bug_line_range": " ".join(f"{bugs[i]['line_range'][0]}-{bugs[i]['line_range'][1]}"
-                                           for i in here if bugs[i].get("line_range")),
-                "root_cause": " | ".join(bugs[i].get("root_cause", "") for i in here),
-                "manual_bug": "", "manual_note": "",
-            })
+            finding_rows.append(finding_row(path, run, k, f, hit, hit2, kind,
+                                            candidates(bugs, ids, known, *key), bugs))
+        if not run["findings"]:
+            # One empty row, so a review with no findings is in the sheet and scores 0.
+            finding_rows.append(finding_row(path, run, "", {"explanation": "(no findings)"},
+                                            None, None, "", [], bugs))
         missed = [i for i in ids if i not in found]
-        judged = manual.get(str(path)) if manual is not None else None
+        judged = manual.get(run_key(path)) if manual is not None else None
+        if manual is not None:
+            if judged is None:
+                unjudged.append(run_key(path))
+            matched.add(run_key(path))
         found_m = {i for i in judged if i in ids} if judged is not None else None
         # Per bug: was its line in anything the reviewer was shown? (recorded by run_reviews.py;
         # results made before that was recorded leave these columns blank)
@@ -177,6 +211,15 @@ def main() -> int:
             "fp_locations": " ".join(fps), "other_locations": " ".join(other),
         })
 
+    if manual is not None:
+        if unjudged:
+            print(f"warning: {len(unjudged)} review(s) not in {opts['--manual']}, no manual "
+                  f"score: {' '.join(unjudged[:5])}{' ...' if len(unjudged) > 5 else ''}",
+                  file=sys.stderr)
+        extra = sorted(set(manual) - matched)
+        if extra:
+            print(f"warning: {len(extra)} review(s) in {opts['--manual']} match no result "
+                  f"given: {' '.join(extra[:5])}{' ...' if len(extra) > 5 else ''}", file=sys.stderr)
     rows.sort(key=lambda r: (r["clean"], r["n"], str(r["repeat"])))
     print(f"{'workspace':28} {'N':>3} {'rep':>3} {'det':>6} {'det2':>6} {'shown':>6} {'trunc':>5} "
           f"{'FP':>3} {'FP2':>3}  missed at tier 1 (never shown | shown)")
