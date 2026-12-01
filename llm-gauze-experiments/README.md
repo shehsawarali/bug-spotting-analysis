@@ -171,6 +171,14 @@ Location scoring misses a reviewer who names the right bug at another line, such
 3. Hide the `workspace`, `n`, `tier1_bug` and `tier2_bug` columns while judging, so the judgment isn't swayed by the PR size or the automatic score.
 4. Rescore: `python3 opencode-review/score.py llm-gauze-bug-suite/bug_suite.json opencode-review/known_issues.json results/<RUN_NAME> --manual judged.csv`. This adds `recall_manual` (each bug counted at most once per review). Only reviews in the sheet get a manual score.
 
+What counts as identifying the bug:
+
+- **Yes:** the explanation names the root cause, or a fix that would remove it, even at another line, in another function, or in a caller (e.g. B09 fixed by copying the list where it is used, B01 fixed in the proxy's retry loop).
+- **No:** the right line for the wrong reason, even if tier 1 credited it. Also no for a symptom only (e.g. "UnboundLocalError at proxy.py:781" without the off-by-one), or a vague "this may be wrong" with no cause.
+- **One bug per finding.** If a finding names two injected bugs, credit the one its explanation is mainly about.
+- **Clean controls:** leave `manual_bug` blank. They have no injected bugs.
+- **Unsure?** Leave it blank and write why in `manual_note`. If there's time, have a second person judge a sample and report how often you agree.
+
 ### Sharing results
 
 Include your name in `RUN_NAME`, and each teammate's results stay in their own folder. Commit the `r*.json` and `r*.order.txt` files, `settings.txt`, `experiment.conf.snapshot`, `scores.csv`, `bug_scores.csv`, `findings.csv` and any `judged.csv`. The large raw logs (`*.events.jsonl`, `*.stderr.log`, `batch.log`) are ignored by git.
