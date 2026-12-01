@@ -1,0 +1,14 @@
+diff --git a/source/app/remediation/think.py b/source/app/remediation/think.py
+index e6e1c97..b2dacec 100644
+--- a/source/app/remediation/think.py
++++ b/source/app/remediation/think.py
+@@ -75,8 +75,8 @@ class ThinkContentGuard(Transform):
+         reasoning = reasoning or ""
+         changes: list[dict] = []
+ 
+-        content, reasoning, changes = self.relocate(content, reasoning)
+         content, guard_changes = self.guard_empty(content, reasoning, tool_calls)
++        content, reasoning, changes = self.relocate(content, reasoning)
+         changes.extend(guard_changes)
+         return content, reasoning, changes
+ 

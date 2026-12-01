@@ -1,0 +1,13 @@
+diff --git a/source/app/remediation/context.py b/source/app/remediation/context.py
+index a5afaeb..dd1d82b 100644
+--- a/source/app/remediation/context.py
++++ b/source/app/remediation/context.py
+@@ -61,7 +61,7 @@ class ContextWindowDetector(Detector):
+         return cls(fallback, markers or _DEFAULT_MARKERS)
+ 
+     def matches(self, text: str) -> bool:
+-        haystack = text.lower()
++        haystack = text
+         return any(marker in haystack for marker in self.markers)
+ 
+     def _overflow(self) -> Diagnosis:

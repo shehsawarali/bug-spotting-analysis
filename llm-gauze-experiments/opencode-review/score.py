@@ -123,12 +123,13 @@ def main() -> int:
             pos = order.index(bugs[i]["file"]) + 1 if bugs[i]["file"] in order else ""
             bug_rows.append({
                 "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
-                "repeat": run.get("repeat", ""),
+                "repeat": run.get("repeat", ""), "order_mode": run.get("order_mode", "alpha"),
                 "bug": i, "detected": int(i in found), "detected_t2": int(i in found2),
                 "line_shown": int(bool(shown.get(i))) if has_shown else "",
                 "presented_pos": pos,
                 "presented_pos_pct": round(pos / len(order), 3) if pos else "",
                 "line_pos_pct": bugs[i].get("position_pct", ""),
+                "diff_output_truncated": run.get("diff_output_truncated", ""),
             })
         rows.append({
             "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
@@ -138,8 +139,10 @@ def main() -> int:
             "recall": round(len(found) / len(ids), 3) if ids else "",
             "detected_t2": len(found2),
             "recall_t2": round(len(found2) / len(ids), 3) if ids else "",
-            # Coverage, reported next to recall: how many bug lines the reviewer was shown at all.
+            # Coverage, reported next to recall: how many bug lines the reviewer was shown at all,
+            # and whether OpenCode cut a git diff short.
             "bug_lines_shown": sum(bool(shown.get(i)) for i in ids) if has_shown else "",
+            "diff_output_truncated": run.get("diff_output_truncated", ""),
             "false_positives": len(fps), "false_positives_t2": len(fps2), "known_other": len(other),
             "missed": " ".join(missed),
             "missed_never_shown": " ".join(i for i in missed if has_shown and not shown.get(i)),
@@ -148,17 +151,18 @@ def main() -> int:
         })
 
     rows.sort(key=lambda r: (r["clean"], r["n"], str(r["repeat"])))
-    print(f"{'workspace':28} {'N':>3} {'rep':>3} {'det':>6} {'det2':>6} {'shown':>6} "
+    print(f"{'workspace':28} {'N':>3} {'rep':>3} {'det':>6} {'det2':>6} {'shown':>6} {'trunc':>5} "
           f"{'FP':>3} {'FP2':>3}  missed at tier 1 (never shown | shown)")
     for r in rows:
         det = f"{r['detected']}/{r['injected']}" if r["injected"] else "clean"
         det2 = f"{r['detected_t2']}/{r['injected']}" if r["injected"] else "clean"
         seen = f"{r['bug_lines_shown']}/{r['injected']}" if r["bug_lines_shown"] != "" else "-"
+        trunc = {True: "yes", False: "no"}.get(r["diff_output_truncated"], "-")
         miss = r["missed"] or "-"
         if r["missed_never_shown"] or r["missed_shown"]:
             miss += f"  ({r['missed_never_shown'] or '-'} | {r['missed_shown'] or '-'})"
         print(f"{r['workspace'] or Path(r['run']).name:28} {r['n']:>3} {str(r['repeat']):>3} "
-              f"{det:>6} {det2:>6} {seen:>6} {r['false_positives']:>3} "
+              f"{det:>6} {det2:>6} {seen:>6} {trunc:>5} {r['false_positives']:>3} "
               f"{r['false_positives_t2']:>3}  {miss}")
 
     by_n = defaultdict(list)
@@ -166,18 +170,20 @@ def main() -> int:
         if not r["clean"]:
             by_n[r["n"]].append(r)
     if by_n:
-        # Recall is reported with coverage: the share of bug lines the reviewer was shown. A drop
-        # in recall that tracks a drop in coverage is a system-level effect (what the harness
-        # showed the agent).
+        # Recall is reported with coverage: the share of bug lines the reviewer was shown, and
+        # the share of reviews where OpenCode truncated a git diff. A drop in recall that tracks
+        # a drop in coverage is a system-level effect (what the harness showed the agent).
         print("\nmean recall by N, with coverage:")
-        print(f"  {'N':>5} {'recall':>7} {'tier 2':>7} {'bugs shown':>10}  runs")
+        print(f"  {'N':>5} {'recall':>7} {'tier 2':>7} {'bugs shown':>10} {'truncated':>10}  runs")
         for n in sorted(by_n):
             rs = by_n[n]
             recall = sum(r["recall"] for r in rs) / len(rs)
             recall2 = sum(r["recall_t2"] for r in rs) / len(rs)
             cov = [r["bug_lines_shown"] / r["injected"] for r in rs if r["bug_lines_shown"] != ""]
+            trunc = [r["diff_output_truncated"] for r in rs if r["diff_output_truncated"] != ""]
             cov_s = f"{sum(cov) / len(cov):.3f}" if cov else "-"
-            print(f"  {n:>5} {recall:>7.3f} {recall2:>7.3f} {cov_s:>10}  {len(rs)}")
+            trunc_s = f"{sum(trunc) / len(trunc):.0%}" if trunc else "-"
+            print(f"  {n:>5} {recall:>7.3f} {recall2:>7.3f} {cov_s:>10} {trunc_s:>10}  {len(rs)}")
         print("\nper-bug detection rate by N (tier 1):")
         ns = sorted({n for d in per_bug.values() for n in d})
         print("  bug  " + " ".join(f"{n:>5}" for n in ns))

@@ -42,7 +42,7 @@ Paths are relative to `source/app/`. Mix: 4 Logic, 5 Data, 3 State, 2 Error hand
 - **`line_range`** is where a finding counts as a hit: the exact line for single-line and token-level bugs, any changed line for multi-line edits (B16: 78–79), and for statement-level omissions within 3 lines of the gap (B15: 110–116, B18: 164–170). B19 is missing a `try`/`except` *around* a block, so its range is the block plus 3 lines either side (103–113). `line` is the anchor line inside that range. This is **tier 1** recall.
 - **`signature_range`** is the enclosing function's `def` line(s), decorators included, and its docstring. **Tier 2** recall counts a finding inside `line_range` *or* `signature_range`, for reviewers who point at the function rather than the line. B03 is module-level, so it has no signature range (tier 2 = tier 1).
 - **Manual scoring.** `score.py --findings-csv` writes every finding; judge each against the bugs' `root_cause`, at any line.
-- **`shown_lines`** are the lines the reviewer must have been shown for `bug_lines_shown` to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap. Each comes with its text, which `build_workspaces.py` checks against every workspace it builds.
+- **`shown_lines`** are the lines the reviewer must have been shown for `bug_lines_shown` to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap. Each comes with its text, which `run_reviews.py` checks against the workspace (`bug_line_mismatch`).
 
 ## Validation
 
@@ -66,10 +66,10 @@ You don't need this for the experiment: `./exp.sh build` injects the bugs into e
 ```bash
 # from llm-gauze-experiments/
 git clone llm-gauze-clean /tmp/gauze-buggy
-python3 llm-gauze-bug-suite/apply_bugs.py /tmp/gauze-buggy     # or: --ids B01 B03 ...
+python3 llm-gauze-bug-suite/apply_bugs.py /tmp/gauze-buggy --set all     # or: --ids B01 B03 ...
 ```
 
-`apply_bugs.py` refuses to run on the wrong commit or a modified tree. Every edit must match exactly once, and no edits are written unless all of them check out.
+`apply_bugs.py` refuses to run on the wrong commit or a modified tree. Every edit must match exactly once, and no edits are written unless all of them check out. `patches/*.diff` holds the same edits as unified diffs.
 
 To confirm the injections, copy `test_zz_repro.py` into that copy's `tests/` and run `pytest`. Never put it in a review workspace.
 

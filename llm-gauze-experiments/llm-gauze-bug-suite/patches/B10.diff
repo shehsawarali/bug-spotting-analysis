@@ -1,0 +1,13 @@
+diff --git a/source/app/remediation/tool_call.py b/source/app/remediation/tool_call.py
+index 2cd5c05..9f30a62 100644
+--- a/source/app/remediation/tool_call.py
++++ b/source/app/remediation/tool_call.py
+@@ -94,7 +94,7 @@ def _try_repair_arguments(text: str) -> str | None:
+ 
+     # Close open containers innermost-first, trimming a trailing comma before
+     # each closer (``{"a": 1,`` -> ``{"a": 1}``).
+-    for opener in reversed(stack):
++    for opener in stack:
+         _drop_trailing_comma(out)
+         out.append("}" if opener == "{" else "]")
+ 

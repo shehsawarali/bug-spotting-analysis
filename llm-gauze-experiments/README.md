@@ -10,7 +10,7 @@ This is part of the project *LLM Bug Detection in a Growing Review Diff*. Why th
 
 ## Quick start
 
-You need macOS or Linux, Python 3.9+, git, and the OpenCode CLI. The study is pinned to **OpenCode 1.19.4** (`OPENCODE_VERSION` in `exp.sh`): `run_reviews.py` refuses to start on any other version, and the version is part of the locked results settings.
+You need macOS or Linux, Python 3.9+, git, and the OpenCode CLI. The study is pinned to **OpenCode 1.19.4** (`OPENCODE_VERSION` in `exp.sh`): `./exp.sh check` fails on any other version, `run_reviews.py` refuses to start, and the version is part of the locked results settings.
 
 ```bash
 curl -fsSL https://opencode.ai/install | bash -s -- --version 1.19.4
@@ -31,7 +31,7 @@ Then, from this folder (`llm-gauze-experiments/`):
 | `./exp.sh stop` | Stops the batch. `./exp.sh run` resumes it later. | instant |
 | `./exp.sh score` | Scores the results. | seconds |
 
-Run `./exp.sh` on its own to list the commands.
+Run `./exp.sh` on its own to list the commands. You can also ask Claude Code to follow [`opencode-review/RUNBOOK.md`](opencode-review/RUNBOOK.md); it walks an agent through the same steps, and tells it not to change the settings on its own.
 
 ## Credentials
 
@@ -63,7 +63,7 @@ The model is free only for a limited time. If it disappears mid-study, stop and 
    - *N − (number of bug files)* unchanged files, also staged as new files, as distractors. They're added in a fixed random order, so each larger pull request contains the smaller one's files plus more.
 
    Whole files are staged, so the diff never points at the changed lines. Tests, docs and agent instruction files are removed, so the reviewer can't look up the correct behavior.
-4. **A review.** An OpenCode agent named `reviewer` gets the prompt in `opencode-review/review_prompt.txt` in a fresh session. It reads the staged changes, can open any file in its workspace, and ends with one JSON line per bug (file, line, explanation) followed by `DONE`. Every review starts from scratch, so nothing carries over between reviews. The files in its `git diff --cached` come in a new random order for every review, so no bug file is stuck at the same position in the diff ([why](rationale.md#file-order-in-the-pull-request)).
+4. **A review.** An OpenCode agent named `reviewer` gets the prompt in `opencode-review/review_prompt.txt` in a fresh session. It reads the staged changes, can open any file in its workspace, and ends with one JSON line per bug (file, line, explanation) followed by `DONE`. Every review starts from scratch, so nothing carries over between reviews. With `ORDER=shuffle` (the default), the files in its `git diff --cached` come in a new random order for every review, so no bug file is stuck at the same position in the diff ([why](rationale.md#file-order-in-the-pull-request)).
 5. **Scoring.** Recall is scored in two automatic tiers. **Tier 1:** a finding names the right file **and** a line of an injected bug: its exact line, any line of a multi-line bug, or within 3 lines of where missing code should be. **Tier 2:** tier 1, or the enclosing function's signature or docstring. Every finding is also written to `findings.csv` for manual scoring ([below](#manual-scoring)).
 
 With the default settings, N runs from 14 (only the bug files) to 34 (every non-test Python file in llm-gauze, about 7,800 lines or 74k tokens) in steps of 4, and each size is reviewed once per seed. **Clean controls** at N = 14 and 34 are the same pull requests without the bugs; they measure false positives.
@@ -76,7 +76,7 @@ git log --oneline                     # one commit: "Initial commit"
 git diff --cached --name-status       # 20 lines, all starting with "A"
 ```
 
-**How the reviewer sees a large pull request.** OpenCode caps one tool output at 2,000 lines or 51,200 bytes (checked in 1.19.4). Longer output is cut down, with `...output truncated...` at the top, and the full output is saved to a file the agent can open with its read tool. The full `git diff --cached` is 143,266 characters (3,638 lines) at N = 14 and 310,759 (8,003 lines) at N = 34, so the agent is shown at most about a third of it at N = 14 and about a sixth at N = 34. The visible part is the end of what OpenCode captured, but OpenCode sometimes stops capturing before the command finishes: in about half of large `git diff` outputs the end is lost at a random point, and the saved copy is cut at the same point. So the visible part is not always the end of the diff. The agent has to open the rest itself. This is how the reviewer genuinely behaves on a big pull request, so it's part of what the experiment measures. Every result records, for each bug, whether its line was shown to the agent at all (`bug_lines_shown`).
+**How the reviewer sees a large pull request.** OpenCode caps one tool output at 2,000 lines or 51,200 bytes (checked in 1.19.4). Longer output is cut down, with `...output truncated...` at the top, and the full output is saved to a file the agent can open with its read tool. The full `git diff --cached` is 143,266 characters (3,638 lines) at N = 14 and 310,759 (8,003 lines) at N = 34, so the agent is shown at most about a third of it at N = 14 and about a sixth at N = 34. The visible part is the end of what OpenCode captured, but OpenCode sometimes stops capturing before the command finishes: in about half of large `git diff` outputs the end is lost at a random point, and the saved copy is cut at the same point. So the visible part is not always the end of the diff. The agent has to open the rest itself. This is how the reviewer genuinely behaves on a big pull request, so it's part of what the experiment measures. Every result records `diff_output_truncated` and, for each bug, whether its line was shown to the agent at all (`bug_lines_shown`).
 
 ## Experiment settings
 
@@ -84,13 +84,13 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `MODEL` | `opencode/deepseek-v4.1-flash-free` | Reviewer model, passed to OpenCode with `--model` (overrides `opencode.json`). Run another with `MODEL=opencode/<name> ./exp.sh ...`. |
 | `RUN_NAME` | `<you>-<model>-s<SEED>` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. Include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
 | `BUG_SET` | `all` | Which bugs to inject: `all` (14), or IDs such as `"B01 B03 B15"`. |
 | `N_MIN`, `N_MAX`, `N_STEP` | `14`, `34`, `4` | Pull-request sizes, in files. `N_MIN` must be at least the number of bug files; `N_MAX` at most 34. |
 | `CLEAN_NS` | `"14 34"` | Sizes that also get a bug-free control. `""` for none. |
-| `SEED` | `630` | Order in which distractor files are added, and the base seed for the file-order shuffle. |
-| `ORDER_KEY` | `<you>-s<SEED>` | The files in the reviewer's `git diff --cached` come in a new random order per review, seeded by `SEED`, `ORDER_KEY`, workspace and repeat; retries see the same order. Runs with the same key get the same orders: by default your runs of different models are paired, and teammates' runs differ. |
+| `SEED` | `630` | Order in which distractor files are added, and the base seed for `ORDER=shuffle`. |
+| `ORDER` | `shuffle` | File order in the reviewer's `git diff --cached`. `shuffle`: a new random order per review, seeded by `SEED`, `ORDER_KEY`, workspace and repeat; retries see the same order. |
+| `ORDER_KEY` | `<you>-s<SEED>` | Extra seed input for `shuffle`. Runs with the same key get the same orders: by default your runs of different models are paired, and teammates' runs differ. `alpha`: git's alphabetical order, which ties each bug file to a fixed position. |
 | `REPEATS` | `1` | Reviews per workspace. |
 | `TIMEOUT` | `3600` | Seconds before one review is killed (1 hour). |
 | `RETRIES` | `2` | Extra attempts for a review that fails. |
@@ -99,7 +99,7 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 
 Two more things define an experiment, and live elsewhere:
 
-- **The reviewer** (temperature, permissions; the same for every model): `env-setup/opencode.json`.
+- **The reviewer** (model, temperature, permissions): `env-setup/opencode.json`.
 - **The prompt**: `opencode-review/review_prompt.txt`.
 
 For a one-off change, set a variable on the command line, for example `REPEATS=3 ./exp.sh run`.
@@ -107,7 +107,7 @@ For a one-off change, set a variable on the command line, for example `REPEATS=3
 ### One `RUN_NAME` = one set of settings
 
 - **Fixed at build:** the design settings (`BUG_SET`, the N range, `CLEAN_NS`, `SEED`).
-- **Fixed at the first review:** the model, the reviewer config, the prompt and `ORDER_KEY`.
+- **Fixed at the first review:** the reviewer config, the prompt, `ORDER` and `ORDER_KEY`. Experiments started before `ORDER` existed used alphabetical order; resume them with `ORDER=alpha`.
 - **Free to change at any time:** `REPEATS`, `TIMEOUT`, `RETRIES` and `PAUSE`. Raising `REPEATS` and running again just adds reviews.
 
 If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue, so results made under different settings never end up mixed. To try something new, pick a new `RUN_NAME`. `./exp.sh build --force` rebuilds an experiment's workspaces with new design settings, but only while it has no results yet.
@@ -117,10 +117,9 @@ If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue
 - **Always start with `./exp.sh test`.** It reviews the smallest and largest workspace once, and checks that each review:
   - finished with status `ok`,
   - reported at least one finding,
-  - was shown at least one bug line,
-  - had no leaks.
-
-  The file order is checked before every review; a review whose order git didn't apply never starts.
+  - read at least one file,
+  - had no leaks,
+  - saw its files in the order that was set (`order=ok`), checked within each `git diff` output the agent got. `order=not checked` means no output showed two or more files.
 
   These test reviews count as repeat 1 and aren't redone by `run`. Note how long the largest review took: if it's more than about an hour, raise `TIMEOUT`.
 - **`./exp.sh run` starts the batch in the background** and returns immediately. With the defaults that's 8 workspaces (6 sizes plus 2 clean controls) × 1 review = 8 reviews per seed. On the free tier a review can take from a few minutes to an hour, so expect the batch to run for hours, often overnight.
@@ -135,15 +134,20 @@ Each review writes `results/<RUN_NAME>/<workspace>/r<repeat>.json`. Its main fie
 
 | Field | Meaning |
 |---|---|
-| `status` | `ok` if the review finished and printed `DONE`. Otherwise `timeout`, `api_error`, `no_done`, `leaked` or `workspace_modified`. **Only `ok` reviews are scored.** Failed reviews are retried up to `RETRIES` times. |
+| `status` | `ok` if the review finished and printed `DONE`. Otherwise `timeout`, `api_error`, `no_done`, `leaked`, `wrong_workspace` or `workspace_modified`. **Only `ok` reviews are scored.** Failed reviews are retried up to `RETRIES` times. |
 | `findings` | The bugs the reviewer reported: file, line, explanation. |
 | `bug_lines_shown` | For each injected bug, whether its line was in anything the reviewer was shown: a `git diff` output (the visible part), a `read` of a workspace file (exactly the lines returned), a `read` of OpenCode's saved copy of a truncated output, or a `grep` match. Exact, not per file. A line is not counted if the text cannot be placed exactly once in the staged diff, or if only part of the line was shown, so it can understate exposure but never overstate it. Empty for clean controls. |
-| `presented_order` | The order of the staged files in `git diff --cached` for this review (also saved as `r<repeat>.order.txt`). `order_seed` records how it was made. |
+| `bug_line_mismatch` | Bugs whose line in the suite does not match the workspace. Must be empty. |
+| `files_read` | Files the reviewer opened with its read tool. Raw evidence only; it says nothing about which lines were shown. |
+| `diff_output_truncated` | Whether OpenCode cut a `git diff` output short (see [How an experiment works](#how-an-experiment-works)). |
+| `presented_order` | The order of the staged files in `git diff --cached` for this review (also saved as `r<repeat>.order.txt`). `order_mode` and `order_seed` record how it was made. |
+| `diff_order_calls` | For each `git diff` call, the staged files in the order their headers appeared in its output. Each must follow `presented_order`. |
 | `leak_evidence` | Tool calls that got data from outside the workspace. Must be empty. |
+| `wrong_workspace_evidence` | Signs that OpenCode was working in another folder. Must be empty. |
 | `blocked_outside_attempts` | Attempts to reach outside that OpenCode blocked. Harmless; recorded for transparency. |
 | `model`, `opencode_version`, `duration_s`, `tokens` | Run details. |
 
-Next to them, `settings.txt` records exactly what produced the results: the design, the model, the OpenCode version, hashes of the reviewer config and prompt, and `ORDER_KEY`.
+Next to them, `settings.txt`, `experiment.conf.snapshot` and `config_snapshot/` record exactly what produced the results.
 
 `./exp.sh score` prints:
 - a table with one row per review (detected and false positives at tier 1 and tier 2);
@@ -164,7 +168,7 @@ Add an entry only after checking it against the clean code in `llm-gauze-clean/`
 
 ### Sharing results
 
-Include your name in `RUN_NAME`, and each teammate's results stay in their own folder. Commit the `r*.json` and `r*.order.txt` files, `settings.txt`, `scores.csv`, `bug_scores.csv` and `findings.csv`. The large raw logs (`*.events.jsonl`, `*.stderr.log`, `batch.log`) are ignored by git.
+Include your name in `RUN_NAME`, and each teammate's results stay in their own folder. Commit the `r*.json` and `r*.order.txt` files, `settings.txt`, `experiment.conf.snapshot`, `scores.csv`, `bug_scores.csv` and `findings.csv`. The large raw logs (`*.events.jsonl`, `*.stderr.log`, `batch.log`) are ignored by git.
 
 To score several experiments together, for example teammates' repeats of the same settings, pass their folders:
 
@@ -183,7 +187,7 @@ Only combine folders whose `settings.txt` files match.
 | `experiment.conf` | The control variables. | yes |
 | `llm-gauze-bug-suite/` | The bugs and **the answer key** (details below). | yes |
 | `env-setup/` | The reviewer's configuration, and your OpenCode login (details below). | `opencode.json` only |
-| `opencode-review/` | The experiment scripts and the review prompt (details below). | yes |
+| `opencode-review/` | The experiment scripts, the review prompt and the runbook (details below). | yes |
 | `.gitignore` | Keeps credentials, the clean clone, machine state and raw logs out of git. **Commit it.** | yes |
 | `llm-gauze-clean/` | A clean clone of llm-gauze at the pinned commit. Created by `./exp.sh setup`. Never edit it. | no |
 | `state/<RUN_NAME>/` | Machine-specific state: the workspace index (which names the bug files), the design the workspaces were built with, and the batch process ID. | no |
@@ -199,7 +203,8 @@ Only combine folders whose `settings.txt` files match.
 
 | File | What it is |
 |---|---|
-| `bug_suite.json` | The answer key: for each bug, its file, line, taxonomy, original and buggy code, root cause, and the tests it breaks. |
+| `bug_suite.json` | The answer key: for each bug, its file, line, category, original and buggy code, root cause, and the tests it breaks. |
+| `patches/B01.diff` … `B14.diff` | Each bug as a standalone diff. |
 | `apply_bugs.py` | Injects bugs into a copy of llm-gauze. It refuses to run on the wrong commit or a modified checkout. `exp.sh build` does this for you; use it directly only to inspect the buggy code, in a throwaway copy. |
 | `test_zz_repro.py` | Extra tests for the 5 bugs llm-gauze's own tests don't catch, proving those bugs change behavior. |
 | `README.md` | Every bug, and how each was validated. |
@@ -220,6 +225,7 @@ Only combine folders whose `settings.txt` files match.
 | `run_reviews.py` | Runs the reviews (called by `exp.sh test` and `exp.sh run`). It retries failed reviews and can be stopped and resumed. It checks the reviewer's permissions before starting, and every tool call afterwards. |
 | `score.py` | Scores results against `bug_suite.json` (called by `exp.sh score`). |
 | `known_issues.json` | Findings that aren't false positives even though they aren't injected bugs. |
+| `RUNBOOK.md` | Step-by-step instructions for a Claude Code agent running the study. |
 
 ## Keeping the answers hidden
 
@@ -227,7 +233,7 @@ The answer key sits in this repository, so the reviewer must never be able to re
 
 1. **Location and naming.** Workspaces are built outside every git repository, in neutrally named folders, so the folder path in the reviewer's system prompt reveals nothing about the experiment. The index naming the bug files stays in `state/`, here, not next to the workspaces. The answer key can still be reached by walking up from a workspace (`../../<your repo>/...`), which is why the next two layers matter.
 2. **Permissions.** OpenCode blocks the reviewer from reading, searching or running commands outside its workspace. Its shell is limited to `git diff --cached`, `git diff --staged` and `git status`. `git diff --no-index`, which can print *any* file on disk, is explicitly blocked; an early pilot run read the answer key that way.
-3. **Detection.** Every tool call is checked after each review. A review that got any data from outside its workspace is marked `leaked`, is never scored, and stops the batch. Attempts that OpenCode blocked are only recorded, as `blocked_outside_attempts`.
+3. **Detection.** Every tool call is checked after each review. A review whose `git status` or `git diff --cached` shows a different repository is marked `wrong_workspace` and stops the batch. A review that got any data from outside its workspace is marked `leaked`, is never scored, and stops the batch. Attempts that OpenCode blocked are only recorded, as `blocked_outside_attempts`.
 
 **How this was tested:** an earlier session reported that the real OpenCode CLI (1.19.5) ran against a fake model scripted to reach the answer key every way we could think of:
 - absolute paths and `../` paths, including the `../../` route from the default workspace location;
@@ -240,7 +246,7 @@ Every attempt was blocked, nothing from the answer key reached the model, and no
 
 **Personal instruction files are switched off.** OpenCode normally loads Claude Code files such as `~/.claude/CLAUDE.md` (your personal Claude instructions) and skills into its system prompt, which would make each teammate's reviewer different. `run_reviews.py` disables this for every review (`OPENCODE_DISABLE_CLAUDE_CODE` and related switches), and keeps your normal OpenCode config out too. Tested with a planted `~/.claude/CLAUDE.md`: it no longer reaches the model.
 
-**One more pitfall, now fixed.** OpenCode decides which folder is "the project" from the `PWD` environment variable, not from the folder it's started in. In the first real test, `PWD` still pointed at `llm-gauze-experiments/`, so the reviewer worked inside your repository, where the outside-the-workspace rules didn't apply, and it grepped the answer key. The run was caught, marked `leaked`, and discarded. `run_reviews.py` now sets `PWD` and `--dir` to the workspace for every review. If you ever run OpenCode by hand for this study, `cd` into the workspace first.
+**One more pitfall, now fixed.** OpenCode decides which folder is "the project" from the `PWD` environment variable, not from the folder it's started in. In the first real test, `PWD` still pointed at `llm-gauze-experiments/`, so the reviewer worked inside your repository, where the outside-the-workspace rules didn't apply, and it grepped the answer key. The run was caught, marked `leaked`, and discarded. `run_reviews.py` now sets `PWD` and `--dir` to the workspace for every review, and stops any review that turns out to be running elsewhere. If you ever run OpenCode by hand for this study, `cd` into the workspace first.
 
 **If you edit `env-setup/opencode.json`,** `./exp.sh check` (and every `test` and `run`) re-verifies these rules, and refuses to run if a change would let the reviewer out.
 
@@ -251,8 +257,7 @@ No results on this bug suite yet. Next: the full sweep (three seeds per model, p
 ## Caveats
 
 - One small repository (at most ~74k tokens) and one model so far.
-- `--model` does not override `small_model` in `opencode.json`. Check that it does not influence reviews before running a second model.
-- OpenCode cuts long `git diff` output down to 50 KB, and sometimes loses the end of it first, so how much of the pull request the reviewer gets "for free" varies between runs. `bug_lines_shown` records it; analyses should account for it.
+- OpenCode cuts long `git diff` output down to 50 KB, and sometimes loses the end of it first, so how much of the pull request the reviewer gets "for free" varies between runs. `diff_output_truncated` and `bug_lines_shown` record it; analyses should account for it.
 - llm-gauze is largely AI-written and densely documented, which may make bugs easier to spot.
 - The bugs were written by an LLM.
 - Two early runs read the answer key and were discarded: one through `git diff --no-index`, one because OpenCode ran in the repository instead of the workspace. Both routes are now blocked and detected.
@@ -264,9 +269,10 @@ No results on this bug suite yet. Next: the full sweep (three seeds per model, p
 | `./exp.sh: Permission denied` | Run `chmod +x exp.sh` once, and commit it so teammates get the executable bit. |
 | "Database is not empty and has no session table" | You ran `opencode` without the study's data folder. Use `./exp.sh`, or set `XDG_DATA_HOME="$PWD/env-setup/opencode-data"`. |
 | `check` says not logged in | Run `./exp.sh setup`. |
-| `build` says the workspaces folder is inside a git repo | Usually your home folder or the folder above your repo is itself a git repo (for example, a dotfiles setup). Set `WORKSPACES_ROOT` in `experiment.conf` to a folder outside it, such as `/tmp/llm-gauze-workspaces`. |
+| `check` says the workspaces folder is inside a git repo | Usually your home folder or the folder above your repo is itself a git repo (for example, a dotfiles setup). Set `WORKSPACES_ROOT` in `experiment.conf` to a folder outside it, such as `/tmp/llm-gauze-workspaces`. |
 | `build`, `test` or `run` refuses because settings changed | Intentional: the experiment was started with other settings. Use a new `RUN_NAME`, or undo the change. |
 | Old leaked runs left answers in OpenCode's cache | Delete `env-setup/opencode-data/opencode/tool-output/`. It only holds saved tool outputs; the reviewer can't read it anyway, but there's no reason to keep answer-key text there. |
+| `STOP: the reviewer was not running inside ...` | OpenCode worked in the wrong folder. Make sure you're on the latest `run_reviews.py` (it sets `PWD` and `--dir`), and report it. |
 | `STOP: agent reached outside ...` | See `leak_evidence` in that review's result file. Don't resume until you know how it happened, and tell the team. |
 | Reviews end in `timeout` | Raise `TIMEOUT`, then `./exp.sh run` again. Finished reviews are skipped. |
 | The batch stopped when the computer slept | `./exp.sh run` resumes it. |
