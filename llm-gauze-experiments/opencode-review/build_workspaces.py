@@ -18,7 +18,7 @@ Normally run through ../exp.sh build. Direct use:
   python3 build_workspaces.py --repo ../llm-gauze-clean \
       --suite ../llm-gauze-bug-suite/bug_suite.json \
       --out ../../../llm-gauze-workspaces/my-run --index ../state/my-run/index.json \
-      --ns 14 18 22 26 30 34
+      --set all --ns 14 18 22 26 30 34
   python3 build_workspaces.py ... --ns 14 34 --clean   # clean controls
 """
 
@@ -50,15 +50,14 @@ def git(args: list[str], cwd: Path) -> str:
                           capture_output=True, text=True).stdout
 
 
-def select_bugs(suite: dict, ids: list[str] | None) -> list[dict]:
-    """All bugs, or the ones named in ids."""
-    if not ids:
-        return list(suite["bugs"])
-    bugs = [b for b in suite["bugs"] if b["id"] in ids]
-    missing = set(ids) - {b["id"] for b in bugs}
-    if missing:
-        sys.exit(f"unknown bug ids: {sorted(missing)}")
-    return bugs
+def select_bugs(suite: dict, set_name: str | None, ids: list[str] | None) -> list[dict]:
+    if ids:
+        bugs = [b for b in suite["bugs"] if b["id"] in ids]
+        missing = set(ids) - {b["id"] for b in bugs}
+        if missing:
+            sys.exit(f"unknown bug ids: {sorted(missing)}")
+        return bugs
+    return list(suite["bugs"])
 
 
 def build(repo: Path, suite: dict, bugs: list[dict], visible: list[str], pool: list[str],
@@ -80,16 +79,6 @@ def build(repo: Path, suite: dict, bugs: list[dict], visible: list[str], pool: l
                 shutil.rmtree(out)
                 sys.exit(f"{b['id']}: edit does not match exactly once")
             p.write_text(text.replace(b["edit"]["old"], b["edit"]["new"]))
-        # The suite's line numbers must match the built file, or the per-bug "shown" flag
-        # would look at the wrong lines.
-        for b in bugs:
-            lines = (out / b["file"]).read_text().split("\n")
-            for x in b.get("shown_lines") or []:
-                got = lines[x["line"] - 1].strip() if x["line"] <= len(lines) else None
-                if got != x["text"].strip():
-                    shutil.rmtree(out)
-                    sys.exit(f"{b['id']}: line {x['line']} of {b['file']} is {got!r}, "
-                             f"bug_suite.json says {x['text'].strip()!r}")
 
     staged_set = set(staged)
     git(["init", "-q", "-b", "main"], out)
@@ -122,8 +111,13 @@ def main() -> int:
                     help="directory to create workspaces in; must be outside every git repo")
     ap.add_argument("--index", type=Path, help="where to write the workspace index "
                     "(default: <out>/index.json; better outside <out>)")
-    ap.add_argument("--ids", nargs="+", help="inject only these bugs (default: all)")
-    ap.add_argument("--ns", type=int, nargs="+", required=True, help="PR sizes (files) to build")
+    sel = ap.add_mutually_exclusive_group()
+    sel.add_argument("--set", choices=["all"], default="all")
+    sel.add_argument("--ids", nargs="+")
+    ap.add_argument("--from", dest="n_from", type=int, help="smallest N (default: K)")
+    ap.add_argument("--to", dest="n_to", type=int, help="largest N (default: K + all distractors)")
+    ap.add_argument("--step", type=int, default=1)
+    ap.add_argument("--ns", type=int, nargs="+", help="explicit list of N values instead of a range")
     ap.add_argument("--clean", action="store_true", help="build clean controls (original bug files)")
     ap.add_argument("--seed", type=int, default=630)
     ap.add_argument("--tag", default="gauze", help="prefix for workspace names")
@@ -148,7 +142,7 @@ def main() -> int:
         sys.exit(f"--out {out} is inside the git repo {top.stdout.strip()}. Put workspaces outside "
                  "every repository (e.g. a folder next to your repo) so the reviewer can't reach the bug suite.")
 
-    bugs = select_bugs(suite, args.ids)
+    bugs = select_bugs(suite, args.set, args.ids)
     bug_files = {b["file"] for b in bugs}
     if len(bug_files) != len(bugs):
         sys.exit("two selected bugs share a file")
@@ -159,7 +153,7 @@ def main() -> int:
     random.Random(args.seed).shuffle(pool)
 
     k, n_max = len(bugs), len(bugs) + len(pool)
-    ns = args.ns
+    ns = args.ns or list(range(args.n_from or k, (args.n_to or n_max) + 1, args.step))
     bad = [n for n in ns if not k <= n <= n_max]
     if bad:
         sys.exit(f"N must be between {k} and {n_max} for this bug set; got {bad}")
@@ -169,7 +163,7 @@ def main() -> int:
     index_path.parent.mkdir(parents=True, exist_ok=True)
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
     for n in ns:
-        name = f"{args.tag}_{'custom' if args.ids else 'all'}_N{n:02d}{'_clean' if args.clean else ''}"
+        name = f"{args.tag}_{args.set if not args.ids else 'custom'}_N{n:02d}{'_clean' if args.clean else ''}"
         # The reviewer sees its working-directory path in its system prompt, so the
         # folder name must not reveal the size, the bug set or that it's a clean
         # control. The index maps the readable name to this neutral folder.

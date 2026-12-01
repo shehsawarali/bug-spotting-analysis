@@ -1,8 +1,8 @@
 """Inject llm-gauze bugs from bug_suite.json into a checkout.
 
 Usage:
-    python apply_bugs.py <repo>                      # all bugs
     python apply_bugs.py <repo> --ids B01 B15 B13    # a chosen subset
+    python apply_bugs.py <repo> --set all
 
 The checkout must be at the pinned commit with an unmodified working tree.
 Each edit must match exactly once, so a drifted or already-bugged tree fails
@@ -22,7 +22,9 @@ SUITE = Path(__file__).with_name("bug_suite.json")
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("repo", type=Path)
-    parser.add_argument("--ids", nargs="+", help="apply only these bugs (default: all)")
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--set", choices=["all"])
+    group.add_argument("--ids", nargs="+")
     args = parser.parse_args()
 
     suite = json.loads(SUITE.read_text())
@@ -69,7 +71,7 @@ def main() -> int:
 
     for bug, path, new_text in planned:
         path.write_text(new_text)
-        print(f"{bug['id']}  {bug['file']}:{bug['line']}  {bug['subtype']} ({bug['mode']})")
+        print(f"{bug['id']}  {bug['file']}:{bug['line']}  {bug['category']}")
 
     subprocess.run(["ruff", "format", *[str(p) for _, p, _ in planned]], check=False)
     return 0
