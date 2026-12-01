@@ -11,9 +11,7 @@ reviewer was given (presented_pos, 1 = first), for position analyses.
 
 A finding is a true positive when its file matches and its line is inside the
 bug's line_range: the exact line for single-line and token-level bugs, any changed
-line for multi-line edits, within 3 lines of the gap for statement-level omissions.
-A secondary, lenient metric (recall_function, detected_function) also accepts any
-line of the smallest function or class enclosing the bug (function_range). Other findings are classed with known_issues.json:
+line for multi-line edits, within 3 lines of the gap for statement-level omissions. Other findings are classed with known_issues.json:
   "symptom"     -> downstream line of an injected bug (neither TP nor FP)
   "preexisting" -> real bug already in the upstream code (not an FP)
 Everything else is a false positive. Clean-control runs have no injected bugs,
@@ -61,18 +59,6 @@ def bug_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
     return None
 
 
-def bugs_in_function(bugs: dict, ids: list, file: str, line: int) -> set:
-    """Lenient match: the injected bugs whose enclosing function (function_range) holds
-    (file, line). A secondary metric for reviewers that point at the function signature
-    or docstring rather than the bug's lines."""
-    out = set()
-    for i in ids:
-        lo, hi = bugs[i].get("function_range") or (None, None)
-        if lo is not None and bugs[i]["file"] == file and lo <= line <= hi:
-            out.add(i)
-    return out
-
-
 def main() -> int:
     argv = sys.argv[1:]
     csv_path = bug_csv_path = None
@@ -96,10 +82,8 @@ def main() -> int:
         clean = bool(run.get("clean"))
         ids = [] if clean else (run.get("bug_ids") or [b for b in bugs])
         found, fps, other = set(), [], []
-        found_fn = set()  # lenient: a finding anywhere in the bug's enclosing function
         for f in run["findings"]:
             key = (f["file"], int(f["line"]))
-            found_fn |= bugs_in_function(bugs, ids, *key)
             hit = bug_at(bugs, ids, *key)
             if hit is not None:
                 found.add(hit)
@@ -120,7 +104,7 @@ def main() -> int:
             bug_rows.append({
                 "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
                 "repeat": run.get("repeat", ""), "order_mode": run.get("order_mode", "alpha"),
-                "bug": i, "detected": int(i in found), "detected_function": int(i in found_fn | found),
+                "bug": i, "detected": int(i in found),
                 "line_shown": int(bool(shown.get(i))) if has_shown else "",
                 "presented_pos": pos,
                 "presented_pos_pct": round(pos / len(order), 3) if pos else "",
@@ -133,7 +117,6 @@ def main() -> int:
             "staged_tokens_est": run.get("staged_tokens_est", ""),
             "detected": len(found), "injected": len(ids),
             "recall": round(len(found) / len(ids), 3) if ids else "",
-            "recall_function": round(len(found_fn | found) / len(ids), 3) if ids else "",
             # Coverage, reported next to recall: how many bug lines the reviewer was shown at all,
             # and whether OpenCode cut a git diff short.
             "bug_lines_shown": sum(bool(shown.get(i)) for i in ids) if has_shown else "",
@@ -166,17 +149,16 @@ def main() -> int:
         # Recall is reported with coverage: the share of bug lines the reviewer was shown, and
         # the share of reviews where OpenCode truncated a git diff. A drop in recall that tracks
         # a drop in coverage is a system-level effect (what the harness showed the agent).
-        print("\nmean recall by N, with coverage (recall_fn = lenient, any line of the bug's function):")
-        print(f"  {'N':>5} {'recall':>7} {'recall_fn':>9} {'bugs shown':>10} {'truncated':>10}  runs")
+        print("\nmean recall by N, with coverage:")
+        print(f"  {'N':>5} {'recall':>7} {'bugs shown':>10} {'truncated':>10}  runs")
         for n in sorted(by_n):
             rs = by_n[n]
             recall = sum(r["recall"] for r in rs) / len(rs)
-            recall_fn = sum(r["recall_function"] for r in rs) / len(rs)
             cov = [r["bug_lines_shown"] / r["injected"] for r in rs if r["bug_lines_shown"] != ""]
             trunc = [r["diff_output_truncated"] for r in rs if r["diff_output_truncated"] != ""]
             cov_s = f"{sum(cov) / len(cov):.3f}" if cov else "-"
             trunc_s = f"{sum(trunc) / len(trunc):.0%}" if trunc else "-"
-            print(f"  {n:>5} {recall:>7.3f} {recall_fn:>9.3f} {cov_s:>10} {trunc_s:>10}  {len(rs)}")
+            print(f"  {n:>5} {recall:>7.3f} {cov_s:>10} {trunc_s:>10}  {len(rs)}")
         print("\nper-bug detection rate by N:")
         ns = sorted({n for d in per_bug.values() for n in d})
         print("  bug  " + " ".join(f"{n:>5}" for n in ns))

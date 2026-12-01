@@ -49,8 +49,7 @@ The first version had 14 single-token mutations, 6 of them easy and none in the 
 
 ## Scoring
 
-- **`line_range`** is where a finding counts as a hit (strict): the exact line for single-line and token-level bugs, any changed line for multi-line edits (B16: 78–79), and for statement-level omissions within 3 lines of the gap (B15: 110–116, B18: 164–170). B19 is missing a `try`/`except` *around* a block, so its range is the block plus 3 lines either side (103–113). `line` is the anchor line inside that range.
-- **`function_range`** is the smallest function or class enclosing the bug, used for a secondary, lenient metric (`recall_function`, `detected_function`). It also credits a reviewer who points at the function's signature or docstring, which the strict range misses for B15 (signature at 108) and B19 (signature at 100). Report strict as the main result and lenient alongside it.
+- **`line_range`** is where a finding counts as a hit: the exact line for single-line and token-level bugs, any changed line for multi-line edits (B16: 78–79), and for statement-level omissions within 3 lines of the gap (B15: 110–116, B18: 164–170). B19 is missing a `try`/`except` *around* a block, so its range is the block plus 3 lines either side (103–113). `line` is the anchor line inside that range.
 - **`shown_lines`** are the lines the reviewer must have been shown for `bug_lines_shown` to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap. Each comes with its text, which `run_reviews.py` checks against the workspace (`bug_line_mismatch`).
 
 ## Validation
