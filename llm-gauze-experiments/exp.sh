@@ -346,7 +346,8 @@ PY
 cmd_score() {
   dirs=("$@"); [ ${#dirs[@]} -eq 0 ] && dirs=("$RESULTS")
   python3 "$SCRIPTS/score.py" "$SUITE" "$SCRIPTS/known_issues.json" "${dirs[@]}" \
-    --csv "${dirs[0]}/scores.csv" --bug-csv "${dirs[0]}/bug_scores.csv"
+    --csv "${dirs[0]}/scores.csv" --bug-csv "${dirs[0]}/bug_scores.csv" \
+    --findings-csv "${dirs[0]}/findings.csv"
 }
 
 case "${1:-help}" in

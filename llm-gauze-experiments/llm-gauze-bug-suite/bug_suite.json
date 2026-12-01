@@ -40,6 +40,10 @@
           "line": 95,
           "text": "return diagnosis.retryable and attempt <= self.max_attempts"
         }
+      ],
+      "signature_range": [
+        94,
+        94
       ]
     },
     {
@@ -80,7 +84,11 @@
           "text": "delay = policy.backoff.delay(attempt - 1)"
         }
       ],
-      "contract": "source/app/remediation/base.py, Backoff.delay docstring: \"`attempt` is 1-based; the first retry is attempt 1.\""
+      "contract": "source/app/remediation/base.py, Backoff.delay docstring: \"`attempt` is 1-based; the first retry is attempt 1.\"",
+      "signature_range": [
+        566,
+        580
+      ]
     },
     {
       "id": "B03",
@@ -120,7 +128,8 @@
           "line": 57,
           "text": "outcome=\"stall_aborted\","
         }
-      ]
+      ],
+      "signature_range": null
     },
     {
       "id": "B06",
@@ -157,7 +166,11 @@
           "text": "window = self._buffer[: self.window_bytes]"
         }
       ],
-      "contract": "source/app/remediation/loop.py, _check_window docstring: \"Compression-ratio check over the most recent ``window_bytes``.\""
+      "contract": "source/app/remediation/loop.py, _check_window docstring: \"Compression-ratio check over the most recent ``window_bytes``.\"",
+      "signature_range": [
+        88,
+        89
+      ]
     },
     {
       "id": "B08",
@@ -193,6 +206,10 @@
           "line": 64,
           "text": "haystack = text"
         }
+      ],
+      "signature_range": [
+        63,
+        63
       ]
     },
     {
@@ -230,7 +247,11 @@
           "text": "new_messages = messages"
         }
       ],
-      "contract": "source/app/remediation/overflow.py, MessageOverflowGuard docstring: \"The input body is never mutated\"."
+      "contract": "source/app/remediation/overflow.py, MessageOverflowGuard docstring: \"The input body is never mutated\".",
+      "signature_range": [
+        54,
+        55
+      ]
     },
     {
       "id": "B10",
@@ -267,7 +288,11 @@
           "text": "for opener in stack:"
         }
       ],
-      "contract": "source/app/remediation/tool_call.py, comment above the closing loop: \"Close open containers innermost-first\"."
+      "contract": "source/app/remediation/tool_call.py, comment above the closing loop: \"Close open containers innermost-first\".",
+      "signature_range": [
+        46,
+        53
+      ]
     },
     {
       "id": "B13",
@@ -304,6 +329,10 @@
           "line": 153,
           "text": "return"
         }
+      ],
+      "signature_range": [
+        133,
+        139
       ]
     },
     {
@@ -341,6 +370,10 @@
           "line": 62,
           "text": "raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc"
         }
+      ],
+      "signature_range": [
+        57,
+        58
       ]
     },
     {
@@ -383,6 +416,10 @@
           "line": 113,
           "text": "self._upstream_down = down"
         }
+      ],
+      "signature_range": [
+        108,
+        109
       ]
     },
     {
@@ -429,6 +466,10 @@
           "line": 79,
           "text": "content, reasoning, changes = self.relocate(content, reasoning)"
         }
+      ],
+      "signature_range": [
+        61,
+        73
       ]
     },
     {
@@ -466,7 +507,11 @@
           "text": "if self._reasoning_chars >= self.token_threshold:"
         }
       ],
-      "contract": "source/app/remediation/runaway.py: the budget is in tokens (setting runaway_reasoning_token_threshold, verdict text \"reasoning token budget exceeded\") and CHARS_PER_TOKEN converts the character count to tokens (see reasoning_tokens)."
+      "contract": "source/app/remediation/runaway.py: the budget is in tokens (setting runaway_reasoning_token_threshold, verdict text \"reasoning token budget exceeded\") and CHARS_PER_TOKEN converts the character count to tokens (see reasoning_tokens).",
+      "signature_range": [
+        69,
+        70
+      ]
     },
     {
       "id": "B18",
@@ -508,6 +553,10 @@
           "line": 167,
           "text": "return min(gap_deadline, self._speed_floor_deadline())"
         }
+      ],
+      "signature_range": [
+        162,
+        163
       ]
     },
     {
@@ -548,6 +597,10 @@
           "line": 106,
           "text": "with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:"
         }
+      ],
+      "signature_range": [
+        100,
+        105
       ]
     }
   ],
@@ -562,7 +615,7 @@
       "incorrect": "the code is there but wrong",
       "missing": "code that should be there is absent"
     },
-    "scoring": "A finding counts if it names the bug's file and a line inside line_range: the exact line for single-line and token-level bugs, any changed line for multi-line edits, and for statement-level omissions within 3 lines of the gap (or of the block the missing code should surround, for B19).",
+    "scoring": "Tier 1: a finding counts if it names the bug's file and a line inside line_range: the exact line for single-line and token-level bugs, any changed line for multi-line edits, and for statement-level omissions within 3 lines of the gap (or of the block the missing code should surround, for B19). Tier 2: tier 1, or a line of the enclosing function's signature and docstring (signature_range; null for module-level code such as B03). Manual: findings judged by hand against root_cause, at any line.",
     "shown_lines": "Lines that must all have been shown to the reviewer for bug_lines_shown to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap.",
     "rationale": "See ../rationale.md (Bug suite).",
     "contract": "For bugs caught only by a repro test: the contract stated in the code itself that the bug breaks and the repro test checks."
