@@ -7,12 +7,8 @@ llm-gauze-clean/
 # Workspace index and batch state (machine-specific)
 state/
 
-# Raw logs are large; result JSONs and scores.csv are small and can be committed
-results/**/*.events.jsonl
-results/**/*.stderr.log
-results/**/session.*.json
-results/**/tool-output.*/
+# Everything else under results/ is committed: results, raw logs, session exports
+# and saved outputs.
 results/**/.xdg-config-empty/
-results/**/batch.log
 
 __pycache__/

@@ -201,6 +201,9 @@ print("\n".join(rr.isolation_problems([Path(sys.argv[1])], "reviewer")))' "$CONF
 cmd_build() {
   ( cmd_check ) >/dev/null || die "preflight failed; run ./exp.sh check"
   force=0; [ "${1:-}" = "--force" ] && force=1
+  # Workspaces that have been reviewed are never deleted or rebuilt.
+  [ "$force" = 1 ] && [ -n "$(ls -A "$RESULTS" 2>/dev/null)" ] && \
+    die "$RUN_NAME already has results, so its workspaces stay as they are. Use a new RUN_NAME."
   mkdir -p "$STATE"
   if [ -f "$DESIGN_FILE" ] && [ "$(design)" != "$(cat "$DESIGN_FILE")" ]; then
     if [ "$force" = 0 ]; then
@@ -208,8 +211,6 @@ cmd_build() {
       diff <(cat "$DESIGN_FILE") <(design) | sed -n 's/^</  was/p;s/^>/  now/p'
       die "use a new RUN_NAME in experiment.conf, or ./exp.sh build --force to rebuild $RUN_NAME from scratch"
     fi
-    [ -d "$RESULTS" ] && [ -n "$(ls -A "$RESULTS" 2>/dev/null)" ] && \
-      die "$RUN_NAME already has results; rebuilding would make them incomparable. Use a new RUN_NAME."
     say "Rebuilding $RUN_NAME from scratch with the new design."
     rm -rf "${WORKSPACES:?}" "$INDEX"
   fi
