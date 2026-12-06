@@ -36,7 +36,7 @@ The simplest bug suite is single-token edits: an operator swap, a dropped call, 
 
 ## Bug taxonomy: 4 buckets × 2 modes
 
-**Status: Decided** (at most 4 buckets with subtypes, plus bugs of omission). Using "mode" as a second dimension rather than a fifth bucket is the recommended way to fit omission in; see the alternative at the end of this section.
+**Status: Decided** (at most 4 buckets, each split into categories, plus bugs of omission). Using "mode" as a second dimension rather than a fifth bucket is the recommended way to fit omission in; see the alternative at the end of this section.
 
 Every bug gets a **bucket** (what kind of thing is wrong) and a **mode**:
 
@@ -57,13 +57,13 @@ Omission bugs are also harder to review in principle: nothing on the page is wro
 
 ### The buckets
 
-Subtypes are language-agnostic. The "Current" column maps the suite's 14 bugs.
+Categories are language-agnostic, and each bug's `category` in `bug_suite.json` is one of them. The "Current" column maps the suite's 14 bugs.
 
 #### Bucket 1: Logic & control flow
 
 Bugs in the decisions that pick which code runs. The values are fine; the program takes the wrong path.
 
-| Subtype | What it is | Incorrect | Missing | Current |
+| Category | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
 | Boundary / comparison | A limit, index or range is off by one step | `<` instead of `<=`; slice takes the first *n* instead of the last *n* | (a missing edge check counts as a guard) | B01, B06 |
 | Condition logic | A boolean condition selects the wrong set of cases | `and`/`or` swapped; negation flipped | a clause dropped from a compound condition | |
@@ -75,7 +75,7 @@ Bugs in the decisions that pick which code runs. The values are fine; the progra
 
 Bugs in the values that get computed, read or passed. The path is right; the data is wrong.
 
-| Subtype | What it is | Incorrect | Missing | Current |
+| Category | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
 | Wrong identifier | Reads or writes the wrong variable, field or attribute | `name` instead of `stem`; a sibling field | | |
 | Wrong constant / literal | A hard-coded value is wrong | wrong label, status code, threshold | | B03 |
@@ -88,7 +88,7 @@ Bugs in the values that get computed, read or passed. The path is right; the dat
 
 Bugs in what an object remembers between uses, and in the order things happen. Each statement can be correct on its own; the bug is in timing or history.
 
-| Subtype | What it is | Incorrect | Missing | Current |
+| Category | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
 | Initialization | State starts with the wrong value | wrong initial value | a field never set on one path | |
 | Reset / invalidation | State not cleared when it should be | the wrong field is reset | a field not cleared; a cache never invalidated | missing: B15 |
@@ -102,7 +102,7 @@ Lu et al. (2008) found that about a third of real non-deadlock concurrency bugs 
 
 Bugs on the failure path. The normal path works, so ordinary testing rarely exercises them.
 
-| Subtype | What it is | Incorrect | Missing | Current |
+| Category | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
 | Catch scope | The handler catches the wrong set of errors | too broad (hides failures) or too narrow | | |
 | Swallowed / masked error | A failure turned into normal output | `except: pass`; a fallback that hides a failure | | |
@@ -166,7 +166,7 @@ Difficulty is assigned from observable properties of the bug, not from intuition
 
 Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first assumed:
 
-| Subtype | Applies? | Where |
+| Category | Applies? | Where |
 |---|---|---|
 | Initialization | Yes | detector constructors and `from_settings()`; `Telemetry.__init__` |
 | Reset / invalidation | Partly | **Not** the `reset()` methods (see below). Real candidates are state cleared or updated *during* a run: `Telemetry.set_upstream_down` clearing `_upstream_down_since`; `StallDetector._prune` dropping aged-out events; the runaway detector's `_saw_content` disarm |
