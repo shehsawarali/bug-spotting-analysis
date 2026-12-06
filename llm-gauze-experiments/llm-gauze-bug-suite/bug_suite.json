@@ -14,6 +14,7 @@
       "file_lines": 228,
       "position_pct": 42,
       "category": "boundary",
+      "subtype": "off_by_one",
       "scope": "cross-file",
       "context_files": [
         "source/app/proxy.py"
@@ -55,6 +56,7 @@
       "file_lines": 1544,
       "position_pct": 38,
       "category": "api_use",
+      "subtype": "wrong_argument",
       "scope": "cross-file",
       "context_files": [
         "source/app/remediation/base.py",
@@ -97,6 +99,7 @@
       "file_lines": 80,
       "position_pct": 71,
       "category": "constant",
+      "subtype": "producer_consumer_mismatch",
       "scope": "cross-file",
       "context_files": [
         "source/app/analysis/classify.py",
@@ -136,6 +139,7 @@
       "file_lines": 110,
       "position_pct": 82,
       "category": "boundary",
+      "subtype": "wrong_slice",
       "scope": "local",
       "context_files": [],
       "original": "window = self._buffer[-self.window_bytes :]",
@@ -175,6 +179,7 @@
       "file_lines": 84,
       "position_pct": 76,
       "category": "api_use",
+      "subtype": "missing_normalization",
       "scope": "local",
       "context_files": [],
       "original": "haystack = text.lower()",
@@ -213,6 +218,7 @@
       "file_lines": 104,
       "position_pct": 71,
       "category": "aliasing",
+      "subtype": "missing_copy",
       "scope": "local",
       "context_files": [],
       "original": "new_messages = list(messages)",
@@ -252,6 +258,7 @@
       "file_lines": 200,
       "position_pct": 48,
       "category": "iteration_order",
+      "subtype": "missing_reverse",
       "scope": "local",
       "context_files": [],
       "original": "for opener in reversed(stack):",
@@ -291,6 +298,7 @@
       "file_lines": 295,
       "position_pct": 52,
       "category": "control_transfer",
+      "subtype": "early_return",
       "scope": "local",
       "context_files": [],
       "original": "decoded = None",
@@ -330,6 +338,7 @@
       "file_lines": 62,
       "position_pct": 100,
       "category": "wrong_error",
+      "subtype": "sibling_exception",
       "scope": "local",
       "context_files": [],
       "original": "raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc",
@@ -369,6 +378,7 @@
       "file_lines": 178,
       "position_pct": 63,
       "category": "reset",
+      "subtype": "missing_reset",
       "scope": "local",
       "context_files": [
         "source/app/main.py"
@@ -413,6 +423,7 @@
       "file_lines": 167,
       "position_pct": 47,
       "category": "statement_order",
+      "subtype": "swapped_statements",
       "scope": "local",
       "context_files": [],
       "original": "        content, reasoning, changes = self.relocate(content, reasoning)\n        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        changes.extend(guard_changes)",
@@ -461,6 +472,7 @@
       "file_lines": 135,
       "position_pct": 54,
       "category": "arithmetic",
+      "subtype": "unit_conversion",
       "scope": "local",
       "context_files": [],
       "original": "        if self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN:",
@@ -500,6 +512,7 @@
       "file_lines": 229,
       "position_pct": 73,
       "category": "guard",
+      "subtype": "missing_guard",
       "scope": "local",
       "context_files": [
         "source/app/config.py"
@@ -544,6 +557,7 @@
       "file_lines": 129,
       "position_pct": 82,
       "category": "missing_handling",
+      "subtype": "missing_except",
       "scope": "local",
       "context_files": [],
       "original": "    try:\n        with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n            for line in handle:\n                record = _parse_line(line)\n                if record is not None:\n                    yield _timestamp(record), record\n    except OSError:\n        # A file can vanish between discovery and opening; analysis continues\n        # with whatever remains rather than failing wholesale.\n        return",
@@ -591,6 +605,7 @@
     "shown_lines": "Lines that must all have been shown to the reviewer for bug_lines_shown to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap.",
     "rationale": "See ../rationale.md (Bug suite).",
     "category": "One of the categories listed for the bug's bucket in ../rationale.md (Bug taxonomy).",
+    "subtype": "A short free-text tag for the specific bug, below its category; not a fixed list.",
     "contract": "For bugs caught only by a repro test: the contract stated in the code itself that the bug breaks and the repro test checks."
   }
 }
