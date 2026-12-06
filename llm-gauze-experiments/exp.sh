@@ -208,7 +208,7 @@ cmd_build() {
       diff <(cat "$DESIGN_FILE") <(design) | sed -n 's/^</  was/p;s/^>/  now/p'
       die "use a new RUN_NAME in experiment.conf, or ./exp.sh build --force to rebuild $RUN_NAME from scratch"
     fi
-    [ -d "$RESULTS" ] && [ -n "$(ls -A "$RESULTS" 2>/dev/null)" ] && \
+    compgen -G "$RESULTS/*/r*.json" >/dev/null && \
       die "$RUN_NAME already has results; rebuilding would make them incomparable. Use a new RUN_NAME."
     say "Rebuilding $RUN_NAME from scratch with the new design."
     rm -rf "${WORKSPACES:?}" "$INDEX"
@@ -222,7 +222,26 @@ cmd_build() {
     python3 "$SCRIPTS/build_workspaces.py" "${common[@]}" --ns $CLEAN_NS --clean ${extra[@]+"${extra[@]}"}
   fi
   design > "$DESIGN_FILE"
+  archive_workspaces
   say "Workspaces for $RUN_NAME are in $WORKSPACES. Next: ./exp.sh test"
+}
+
+# Pack the workspaces, .git included (it holds the staged diff the reviewer saw), into the
+# results folder under their real names, so they can be committed with the results.
+archive_workspaces() {
+  python3 - "$INDEX" "$WORKSPACES" "$RESULTS/workspaces.tar.gz" <<'PY'
+import json, sys, tarfile
+from pathlib import Path
+index, root, out = json.load(open(sys.argv[1])), Path(sys.argv[2]), Path(sys.argv[3])
+out.parent.mkdir(parents=True, exist_ok=True)
+tmp = out.with_name(out.name + ".tmp")
+with tarfile.open(tmp, "w:gz") as tar:
+    for name, meta in sorted(index.items()):
+        tar.add(root / meta["dir"], arcname=name)
+    tar.add(sys.argv[1], arcname="index.json")
+tmp.replace(out)
+print(f"archived {len(index)} workspaces to {out}")
+PY
 }
 
 # Refuse to add runs made with different settings to an experiment's results.

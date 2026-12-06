@@ -169,12 +169,15 @@ Add an entry only after checking it against the clean code in `llm-gauze-clean/`
 
 ### Sharing results
 
-Include your name in `RUN_NAME`, and each teammate's results stay in their own folder. Commit the `r*.json` and `r*.order.txt` files, `settings.txt`, `experiment.conf.snapshot`, `scores.csv`, `bug_scores.csv` and `findings.csv`. The large raw files stay on the machine that ran the review and are ignored by git:
+Include your name in `RUN_NAME`, and each teammate's results stay in their own folder. Commit the whole `results/<RUN_NAME>/` folder: everything in it is needed for manual scoring and for studying the agent's behaviour. Besides the results and scores, it holds:
 
-- `r<repeat>.a<attempt>.events.jsonl`: OpenCode's raw output, with every tool call and the text the agent wrote.
+- `r<repeat>.a<attempt>.events.jsonl`: OpenCode's raw output, with every tool call (and its output exactly as the agent saw it) and the text the agent wrote.
 - `session.r<repeat>.a<attempt>.json`: the whole OpenCode session (`opencode export`, which reads OpenCode's database on disk, with no model or network call).
 - `tool-output.r<repeat>.a<attempt>/`: OpenCode's saved copies of outputs it cut short.
 - `r<repeat>.a<attempt>.events.stderr.log` and `batch.log`.
+- `workspaces.tar.gz`: every workspace of the experiment, written by `./exp.sh build`, with each one under its real name (`gauze_all_N14/`, …) and the workspace index as `index.json`. Each keeps its `.git`, so after `tar xzf workspaces.tar.gz`, `git -C gauze_all_N14 diff --cached` shows exactly the pull request the reviewer got. About 2.5 MB for the default design.
+
+None of these contain your OpenCode login, which stays in `env-setup/opencode-data/` and is never committed. Reviews still run in `WORKSPACES_ROOT`, outside the repo; only the archive lives in it.
 
 To score several experiments together, for example teammates' repeats of the same settings, pass their folders:
 
@@ -194,10 +197,10 @@ Only combine folders whose `settings.txt` files match.
 | `llm-gauze-bug-suite/` | The bugs and **the answer key** (details below). | yes |
 | `env-setup/` | The reviewer's configuration, and your OpenCode login (details below). | `opencode.json` only |
 | `opencode-review/` | The experiment scripts, the review prompt and the runbook (details below). | yes |
-| `.gitignore` | Keeps credentials, the clean clone, machine state and raw logs out of git. **Commit it.** | yes |
+| `.gitignore` | Keeps credentials, the clean clone and machine state out of git. **Commit it.** | yes |
 | `llm-gauze-clean/` | A clean clone of llm-gauze at the pinned commit. Created by `./exp.sh setup`. Never edit it. | no |
 | `state/<RUN_NAME>/` | Machine-specific state: the workspace index (which names the bug files), the design the workspaces were built with, and the batch process ID. | no |
-| `results/<RUN_NAME>/` | One folder per experiment (see [Results and scoring](#results-and-scoring)). | results yes, raw logs no |
+| `results/<RUN_NAME>/` | One folder per experiment, including raw logs and the workspaces archive (see [Results and scoring](#results-and-scoring)). | yes |
 
 **The workspaces are not in this repository.** They're built in a folder next to it, `<parent of your repo>/llm-gauze-workspaces/run-<id>/pr-<id>/`; `./exp.sh where` shows which is which. For example, if your repository is `~/code/bug-spotting-analysis/`, they go in `~/code/llm-gauze-workspaces/`. That keeps them outside every git repository, which is part of keeping the answers hidden (see the next section), and makes them easy to find. Change the location with `WORKSPACES_ROOT`; `exp.sh` refuses any location inside a git repository.
 
