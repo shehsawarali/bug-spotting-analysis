@@ -71,7 +71,7 @@ def main() -> int:
 
     for bug, path, new_text in planned:
         path.write_text(new_text)
-        print(f"{bug['id']}  {bug['file']}:{bug['line']}  {bug['category']}")
+        print(f"{bug['id']}  {bug['file']}:{bug['line']}  {bug['bucket']}/{bug['mode']}: {bug['subtype']}")
 
     subprocess.run(["ruff", "format", *[str(p) for _, p, _ in planned]], check=False)
     return 0

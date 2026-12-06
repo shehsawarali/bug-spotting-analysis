@@ -29,7 +29,7 @@ Every bug has a **bucket** (what kind of thing is wrong) and a **mode** (`incorr
 
 Paths are relative to `source/app/`. Mix: 4 Logic, 5 Data, 3 State, 2 Error handling; 7 incorrect, 7 missing; 3 easy, 7 medium, 4 hard. Difficulty follows the rubric in the rationale and is a label, not a measurement; a solo run per bug can check it.
 
-`bug_suite.json` has the full ground truth for each bug: the original and buggy code, the exact edit, a root-cause write-up for root-cause scoring, the context files, the failing tests, the labels (`bucket`, `mode`, `difficulty`, `scope`, `category`, and `subtype`, a short tag for the specific bug), and the line fields described under [Scoring](#scoring).
+`bug_suite.json` has the full ground truth for each bug: the original and buggy code, the exact edit, a root-cause write-up for root-cause scoring, the context files, the failing tests, the labels (`bucket`, `mode`, `difficulty`, `scope`, and `subtype`, a short tag for the specific bug), and the line fields described under [Scoring](#scoring).
 
 ### Bugs considered and rejected
 
