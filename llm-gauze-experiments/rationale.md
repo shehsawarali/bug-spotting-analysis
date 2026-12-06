@@ -65,11 +65,11 @@ Bugs in the decisions that pick which code runs. The values are fine; the progra
 
 | Category | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
-| Boundary / comparison | A limit, index or range is off by one step | `<` instead of `<=`; slice takes the first *n* instead of the last *n* | (a missing edge check counts as a guard) | B01, B06 |
-| Condition logic | A boolean condition selects the wrong set of cases | `and`/`or` swapped; negation flipped | a clause dropped from a compound condition | |
-| Guard / validation | A check that protects later code | the guard tests the wrong thing | no empty/null/range check before use | missing: B18 |
-| Missing case | A known input category has no branch | routed to the wrong branch | no branch for one status or input shape, so it hits the default | |
-| Control transfer | Leaving a block or loop at the wrong point | `return` in the wrong block; loop exits early | missing `return`/`break`, so execution falls through | B13 |
+| `boundary` | A limit, index or range is off by one step | `<` instead of `<=`; slice takes the first *n* instead of the last *n* | (a missing edge check counts as a guard) | B01, B06 |
+| `condition` | A boolean condition selects the wrong set of cases | `and`/`or` swapped; negation flipped | a clause dropped from a compound condition | |
+| `guard` | A check that protects later code | the guard tests the wrong thing | no empty/null/range check before use | missing: B18 |
+| `missing_case` | A known input category has no branch | routed to the wrong branch | no branch for one status or input shape, so it hits the default | |
+| `control_transfer` | Leaving a block or loop at the wrong point | `return` in the wrong block; loop exits early | missing `return`/`break`, so execution falls through | B13 |
 
 #### Bucket 2: Data & values
 
@@ -77,12 +77,12 @@ Bugs in the values that get computed, read or passed. The path is right; the dat
 
 | Category | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
-| Wrong identifier | Reads or writes the wrong variable, field or attribute | `name` instead of `stem`; a sibling field | | |
-| Wrong constant / literal | A hard-coded value is wrong | wrong label, status code, threshold | | B03 |
-| Expression / arithmetic | A computed value uses the wrong formula | wrong operator or precedence | a missing conversion, e.g. ms → s, so units don't match | missing: B17 |
-| Function call / API use | Calling a function the wrong way | wrong function; wrong argument value or order | a needed transform call dropped (`.lower()`); an argument left off | B02; missing: B08 |
-| Aliasing / copying | Two references share one object | shallow copy, then nested data is mutated | no copy, so the caller's data is mutated | missing: B09 |
-| Type / format | A value has the wrong representation | wrong parse, truncation, encoding | a missing decode or parse | |
+| `wrong_identifier` | Reads or writes the wrong variable, field or attribute | `name` instead of `stem`; a sibling field | | |
+| `constant` | A hard-coded value is wrong | wrong label, status code, threshold | | B03 |
+| `arithmetic` | A computed value uses the wrong formula | wrong operator or precedence | a missing conversion, e.g. ms → s, so units don't match | missing: B17 |
+| `api_use` | Calling a function the wrong way | wrong function; wrong argument value or order | a needed transform call dropped (`.lower()`); an argument left off | B02; missing: B08 |
+| `aliasing` | Two references share one object | shallow copy, then nested data is mutated | no copy, so the caller's data is mutated | missing: B09 |
+| `type_mismatch` | A value has the wrong representation | wrong parse, truncation, encoding | a missing decode or parse | |
 
 #### Bucket 3: State & ordering
 
@@ -90,11 +90,11 @@ Bugs in what an object remembers between uses, and in the order things happen. E
 
 | Category | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
-| Initialization | State starts with the wrong value | wrong initial value | a field never set on one path | |
-| Reset / invalidation | State not cleared when it should be | the wrong field is reset | a field not cleared; a cache never invalidated | missing: B15 |
-| Statement order | Correct statements in the wrong sequence | cap applied before jitter; state updated before the check that reads it | | B16 |
-| Iteration / data order | Data processed in the wrong order | wrong sort key | a dropped `reversed` or sort | missing: B10 |
-| Concurrency / shared state | Correct alone, wrong when runs overlap | lock covers too little; check-then-act race | missing lock or synchronization | |
+| `initialization` | State starts with the wrong value | wrong initial value | a field never set on one path | |
+| `reset` | State not cleared when it should be | the wrong field is reset | a field not cleared; a cache never invalidated | missing: B15 |
+| `statement_order` | Correct statements in the wrong sequence | cap applied before jitter; state updated before the check that reads it | | B16 |
+| `iteration_order` | Data processed in the wrong order | wrong sort key | a dropped `reversed` or sort | missing: B10 |
+| `concurrency` | Correct alone, wrong when runs overlap | lock covers too little; check-then-act race | missing lock or synchronization | |
 
 Lu et al. (2008) found that about a third of real non-deadlock concurrency bugs are **order violations**, which is why concurrency sits in the same bucket as statement order.
 
@@ -104,11 +104,11 @@ Bugs on the failure path. The normal path works, so ordinary testing rarely exer
 
 | Category | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
-| Catch scope | The handler catches the wrong set of errors | too broad (hides failures) or too narrow | | |
-| Swallowed / masked error | A failure turned into normal output | `except: pass`; a fallback that hides a failure | | |
-| Wrong error signal | The failure reported in a way the caller misreads | wrong exception type, status code or label | | B14 |
-| Missing handling | An expected failure has no handler | | no try/except where a call can fail | missing: B19 |
-| Cleanup / resources | Resources not released correctly | cleanup on the wrong path | no `finally`/close, so resources leak | |
+| `catch_scope` | The handler catches the wrong set of errors | too broad (hides failures) or too narrow | | |
+| `swallowed_error` | A failure turned into normal output | `except: pass`; a fallback that hides a failure | | |
+| `wrong_error` | The failure reported in a way the caller misreads | wrong exception type, status code or label | | B14 |
+| `missing_handling` | An expected failure has no handler | | no try/except where a call can fail | missing: B19 |
+| `cleanup` | Resources not released correctly | cleanup on the wrong path | no `finally`/close, so resources leak | |
 
 ### How common each bucket is in real software
 
@@ -168,11 +168,11 @@ Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first
 
 | Category | Applies? | Where |
 |---|---|---|
-| Initialization | Yes | detector constructors and `from_settings()`; `Telemetry.__init__` |
-| Reset / invalidation | Partly | **Not** the `reset()` methods (see below). Real candidates are state cleared or updated *during* a run: `Telemetry.set_upstream_down` clearing `_upstream_down_since`; `StallDetector._prune` dropping aged-out events; the runaway detector's `_saw_content` disarm |
-| Statement order | Yes, widely | backoff computation, the retry loop in `proxy.py`, telemetry emits, record writes |
-| Iteration / data order | Yes | already covered by B10 |
-| Concurrency / shared state | Not in the 14 files | `Telemetry` has a `threading.Lock`, but every caller (the proxy, the pipeline and the async `/metrics` endpoint) runs on the one asyncio event-loop thread, so the lock is never contended. The only worker thread is the recorder's file write in `recorder.py`, which is not one of the 14 bug files |
+| `initialization` | Yes | detector constructors and `from_settings()`; `Telemetry.__init__` |
+| `reset` | Partly | **Not** the `reset()` methods (see below). Real candidates are state cleared or updated *during* a run: `Telemetry.set_upstream_down` clearing `_upstream_down_since`; `StallDetector._prune` dropping aged-out events; the runaway detector's `_saw_content` disarm |
+| `statement_order` | Yes, widely | backoff computation, the retry loop in `proxy.py`, telemetry emits, record writes |
+| `iteration_order` | Yes | already covered by B10 |
+| `concurrency` | Not in the 14 files | `Telemetry` has a `threading.Lock`, but every caller (the proxy, the pipeline and the async `/metrics` endpoint) runs on the one asyncio event-loop thread, so the lock is never contended. The only worker thread is the recorder's file write in `recorder.py`, which is not one of the 14 bug files |
 
 **Avoid bugs in `reset()`.** `StallDetector.reset()`, `RunawayDetector.reset()` and `ThinkingLoopDetector.reset()` are never called in production: `pipeline.py` builds fresh detectors for every stream. The only caller is one test. A bug there would be dead code, unfair to the reviewer and easy to challenge.
 
