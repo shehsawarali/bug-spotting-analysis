@@ -175,9 +175,10 @@ Include your name in `RUN_NAME`, and each teammate's results stay in their own f
 - `session.r<repeat>.a<attempt>.json`: the whole OpenCode session (`opencode export`, which reads OpenCode's database on disk, with no model or network call).
 - `tool-output.r<repeat>.a<attempt>/`: OpenCode's saved copies of outputs it cut short.
 - `r<repeat>.a<attempt>.events.stderr.log` and `batch.log`.
-- `workspaces.tar.gz`: every workspace of the experiment, written by `./exp.sh build`, with each one under its real name (`gauze_all_N14/`, …) and the workspace index as `index.json`. Each keeps its `.git`, so after `tar xzf workspaces.tar.gz`, `git -C gauze_all_N14 diff --cached` shows exactly the pull request the reviewer got. About 2.5 MB for the default design.
 
-None of these contain your OpenCode login, which stays in `env-setup/opencode-data/` and is never committed. Reviews still run in `WORKSPACES_ROOT`, outside the repo; only the archive lives in it.
+None of these contain your OpenCode login, which stays in `env-setup/opencode-data/` and is never committed.
+
+The workspaces stay in `WORKSPACES_ROOT`, outside the repo, one folder per `RUN_NAME`, so experiments never share or overwrite each other's. Once an experiment has results, `./exp.sh build` never deletes or rebuilds its workspaces, with or without `--force`. Copy them yourself when the experiments are done; each one keeps its `.git`, which holds the staged diff the reviewer saw.
 
 To score several experiments together, for example teammates' repeats of the same settings, pass their folders:
 
@@ -200,7 +201,7 @@ Only combine folders whose `settings.txt` files match.
 | `.gitignore` | Keeps credentials, the clean clone and machine state out of git. **Commit it.** | yes |
 | `llm-gauze-clean/` | A clean clone of llm-gauze at the pinned commit. Created by `./exp.sh setup`. Never edit it. | no |
 | `state/<RUN_NAME>/` | Machine-specific state: the workspace index (which names the bug files), the design the workspaces were built with, and the batch process ID. | no |
-| `results/<RUN_NAME>/` | One folder per experiment, including raw logs and the workspaces archive (see [Results and scoring](#results-and-scoring)). | yes |
+| `results/<RUN_NAME>/` | One folder per experiment, including raw logs (see [Results and scoring](#results-and-scoring)). | yes |
 
 **The workspaces are not in this repository.** They're built in a folder next to it, `<parent of your repo>/llm-gauze-workspaces/run-<id>/pr-<id>/`; `./exp.sh where` shows which is which. For example, if your repository is `~/code/bug-spotting-analysis/`, they go in `~/code/llm-gauze-workspaces/`. That keeps them outside every git repository, which is part of keeping the answers hidden (see the next section), and makes them easy to find. Change the location with `WORKSPACES_ROOT`; `exp.sh` refuses any location inside a git repository.
 

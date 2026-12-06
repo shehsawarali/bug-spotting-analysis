@@ -4,12 +4,11 @@ env-setup/opencode-data/
 # Local clone of llm-gauze (./exp.sh setup recreates it)
 llm-gauze-clean/
 
-# Workspace index and batch state (machine-specific; build copies the index into
-# results/<RUN_NAME>/workspaces.tar.gz)
+# Workspace index and batch state (machine-specific)
 state/
 
-# Everything else under results/ is committed: results, raw logs, session exports,
-# saved outputs and the workspaces archive.
+# Everything else under results/ is committed: results, raw logs, session exports
+# and saved outputs.
 results/**/.xdg-config-empty/
 
 __pycache__/
