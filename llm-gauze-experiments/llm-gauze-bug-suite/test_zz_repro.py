@@ -4,15 +4,19 @@ Each test passes on the pristine repository and fails once its bug is injected.
 Kept outside the reviewed workspace, like the upstream tests.
 """
 
+import asyncio
 import json
 import random
 import string
 
 import httpx
+from app.config import settings
+from app.proxy import Proxy
+from app.recorder import Recorder
 from app.remediation.loop import ThinkingLoopDetector
 from app.remediation.runaway import RunawayReasoningDetector
 from app.remediation.tool_call import ToolCallGuard
-from test_proxy_buffered import _run_forward
+from starlette.requests import Request
 
 
 def test_repro_B06_loop_detected_after_first_window():
@@ -41,27 +45,84 @@ def test_repro_B17_runaway_budget_counts_tokens_not_characters():
     assert detector.check() is None
 
 
+def _forward_buffered(tmp_path, handler):
+    """Drive Proxy.forward on a non-chat route against a mock httpx transport.
+
+    Self-contained (no upstream test helpers), so a change to upstream's tests
+    can't break collection of these repro tests.
+    """
+    overrides = {
+        "loop_detection_enabled": False,
+        "retry_max_attempts": 3,
+        "retry_backoff_initial": 0.0,
+        "retry_backoff_jitter": False,
+        "header_timeout_enabled": False,
+        "total_deadline_enabled": False,
+    }
+    saved = {key: getattr(settings, key) for key in overrides}
+    try:
+        for key, value in overrides.items():
+            setattr(settings, key, value)
+        proxy = Proxy(Recorder(tmp_path / "repro.jsonl"))
+        proxy.client = httpx.AsyncClient(
+            base_url="http://upstream.test", transport=httpx.MockTransport(handler)
+        )
+        body = json.dumps({"prompt": "hi"}).encode()
+        scope = {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "http",
+            "path": "/v1/completions",
+            "raw_path": b"/v1/completions",
+            "query_string": b"",
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"host", b"127.0.0.1"),
+            ],
+            "client": ("127.0.0.1", 12345),
+            "server": ("127.0.0.1", 8000),
+        }
+
+        async def receive():
+            return {"type": "http.request", "body": body, "more_body": False}
+
+        return asyncio.run(proxy.forward(Request(scope, receive), "v1/completions"))
+    finally:
+        for key, value in saved.items():
+            setattr(settings, key, value)
+
+
 class _FailingBody(httpx.AsyncByteStream):
-    closed = False
+    """A response body whose read fails; records every instance and whether it was closed."""
+
+    opened: list["_FailingBody"] = []
+
+    def __init__(self) -> None:
+        self.closed = False
+        _FailingBody.opened.append(self)
 
     async def __aiter__(self):
         raise ValueError("body read failed")
         yield b""  # pragma: no cover
 
     async def aclose(self) -> None:
-        _FailingBody.closed = True
+        self.closed = True
 
 
 def test_repro_B20_buffered_response_closed_when_read_fails(tmp_path):
-    _FailingBody.closed = False
+    _FailingBody.opened = []
 
     async def handler(request):
         return httpx.Response(
             200, headers={"content-type": "application/json"}, stream=_FailingBody()
         )
 
-    resp = _run_forward(
-        tmp_path, handler, header_timeout_enabled=False, total_deadline_enabled=False
-    )
+    resp = _forward_buffered(tmp_path, handler)
     assert resp.status_code == 502, (resp.status_code, resp.body)
-    assert _FailingBody.closed, "the streamed upstream response was never closed"
+    assert _FailingBody.opened, "no upstream response was opened"
+    leaked = sum(not body.closed for body in _FailingBody.opened)
+    assert leaked == 0, (
+        f"{leaked} of {len(_FailingBody.opened)} upstream responses were never closed"
+    )

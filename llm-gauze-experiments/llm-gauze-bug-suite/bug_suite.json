@@ -1,7 +1,7 @@
 {
   "repo": "https://github.com/ggeorgovassilis/llm-gauze",
   "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
-  "validation": "Each bug applied alone: ruff check + ruff format --check pass, mypy error count unchanged, >=1 test fails; all 14 together fail exactly the union of the individual failures (24 tests, none shared). Clean repo passes 562/562 (557 upstream + 5 repro).",
+  "validation": "Each bug applied alone: ruff check + ruff format --check pass, mypy error count unchanged, >=1 test fails; all 14 together fail exactly the union of the individual failures (25 tests, none shared). Clean repo passes 561/561 (557 upstream + 4 repro).",
   "bugs": [
     {
       "id": "B01",
@@ -533,6 +533,7 @@
           "text": "await upstream.aclose()"
         }
       ],
+      "contract": "httpx: a response opened with client.send(..., stream=True) must be closed with aclose(), also when reading it fails. The streaming path in source/app/pipeline.py closes its upstream response in a finally block.",
       "signature_range": [
         687,
         687
@@ -602,8 +603,9 @@
     },
     "scopes": {
       "local": "everything needed to see the bug is in its own file",
-      "cross-file": "seeing the bug needs a contract stated in another file (listed in context_files)"
+      "cross-file": "seeing the bug needs a contract that is stated only in another file"
     },
+    "context_files": "Files that help understand a bug (callers, settings, code that states or follows its contract). Listing a file does not make a bug cross-file: scope says where the contract is stated.",
     "scoring": "Tier 1: a finding counts if it names the bug's file and a line inside line_range: the exact line for single-line and token-level bugs, any changed line for multi-line edits, and for statement-level omissions within 3 lines of the gap (or of the block the missing code should surround, for B19). Tier 2: tier 1, or a line of the enclosing function's signature and docstring (signature_range; null for module-level code such as B03). Manual: findings judged by hand against root_cause, at any line.",
     "shown_lines": "Lines that must all have been shown to the reviewer for bug_lines_shown to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap.",
     "rationale": "See ../rationale.md (Bug suite).",

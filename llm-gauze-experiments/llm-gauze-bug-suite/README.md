@@ -75,7 +75,7 @@ To confirm the injections, copy `test_zz_repro.py` into that copy's `tests/` and
 
 ## Notes for the study
 
-- **Cross-file bugs:** B01, B03 and B21. Each is wrong only given a contract stated in another file (listed in `context_files`).
+- **Cross-file bugs:** B01, B03 and B21. Each is wrong only given a contract stated in another file. `context_files` lists files that help understand a bug; listing a file doesn't make a bug cross-file.
 - **Position in file:** the bugs span 42% to 100% of their files, none in the first third. That's a limitation of the suite (the first third of these files is mostly imports, docstrings and constants, but not only). Use `line_pos_pct` (from `position_pct`) as a covariate, and report it as a threat to validity.
 - **Provenance:** these bugs were written by an LLM (Claude), and the reviewer is an LLM. Disclose it in your threats to validity.
 

@@ -17,7 +17,8 @@ Recall has two automatic tiers (see bug_suite.json "taxonomy"):
   tier 2  tier 1, or a line of the enclosing function's signature or docstring
           (signature_range; null for module-level bugs such as B03).
 recall / false_positives are tier 1; recall_t2 / false_positives_t2 are tier 2.
-Findings that miss are classed with known_issues.json:
+Findings that miss are classed with known_issues.json (lines in the clean files,
+shifted for injected bugs that add or remove lines above them):
   "symptom"     -> downstream line of an injected bug (neither TP nor FP)
   "preexisting" -> real bug already in the upstream code (not an FP)
 Everything else is a false positive. Clean-control runs have no injected bugs,
@@ -68,6 +69,24 @@ def bug_at(bugs: dict, ids: list, file: str, line: int, tier: int = 1) -> str | 
     return None
 
 
+def known_for(known: list, bugs: dict, ids: list) -> dict:
+    """Known issues keyed by (file, line) in one run's workspace.
+
+    known_issues.json gives lines in the clean files. An injected bug that adds or
+    removes lines above an entry, in the same file, shifts it by that many lines, so
+    clean controls, subsets of bugs and the full suite all match the right line.
+    """
+    out = {}
+    for k in known:
+        line = k["line"]
+        for i in ids:
+            b = bugs[i]
+            if b["file"] == k["file"] and b["line"] < k["line"]:
+                line += b["edit"]["new"].count("\n") - b["edit"]["old"].count("\n")
+        out[(k["file"], line)] = k
+    return out
+
+
 def main() -> int:
     argv = sys.argv[1:]
     opts = {}
@@ -82,7 +101,7 @@ def main() -> int:
         print(__doc__)
         return 1
     suite = json.loads(Path(argv[0]).read_text())
-    known = {(k["file"], k["line"]): k for k in json.loads(Path(argv[1]).read_text())}
+    known_list = json.loads(Path(argv[1]).read_text())
     bugs = {b["id"]: b for b in suite["bugs"]}
 
     rows, bug_rows, finding_rows = [], [], []
@@ -90,6 +109,7 @@ def main() -> int:
     for path, run in load_runs(argv[2:]):
         clean = bool(run.get("clean"))
         ids = [] if clean else (run.get("bug_ids") or [b for b in bugs])
+        known = known_for(known_list, bugs, ids)
         found, found2, fps, fps2, other = set(), set(), [], [], []
         for k, f in enumerate(run["findings"]):
             key = (f["file"], int(f["line"]))

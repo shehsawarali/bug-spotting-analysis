@@ -56,7 +56,7 @@ The model is free only for a limited time. If it disappears mid-study, stop and 
 ## How an experiment works
 
 1. **A fixed version of llm-gauze.** Commit `f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb`, so every review sees the same code.
-2. **Injected bugs.** 14 by default, one per file, across four kinds (logic, data, state and ordering, error handling), each either wrong code or missing code, from easy to hard. Some span several lines or remove a whole statement. Every bug passes linting and type checks, makes at least one test fail, and doesn't interfere with the others (all 14 together fail exactly the 24 tests they fail individually). Details: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
+2. **Injected bugs.** 14 by default, one per file, across four kinds (logic, data, state and ordering, error handling), each either wrong code or missing code, from easy to hard. Some span several lines or remove a whole statement. Every bug passes linting and type checks, makes at least one test fail, and doesn't interfere with the others (all 14 together fail exactly the 25 tests they fail individually). Details: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
 3. **A fake pull request (a "workspace")** for each pull-request size N.
    - A fresh git repository with a single commit, "Initial commit", containing everything except the pull request's files.
    - The bug-injected files, staged as new files.
@@ -157,7 +157,7 @@ Next to them, `settings.txt`, `experiment.conf.snapshot` and `config_snapshot/` 
 
 It also writes `scores.csv` (one row per review), `bug_scores.csv` (one row per review and bug: detected at each tier, whether its line was shown, and its file's position in the diff the reviewer was given, `presented_pos`) and `findings.csv` (every finding, for manual scoring). Use `bug_scores.csv` for per-bug and position analyses. In `scores.csv`, each missed bug is labelled **never shown** (its line was not in anything the reviewer was shown) or **shown** (the reviewer had the line and still missed the bug). That's the difference between a review that didn't cover the whole pull request and one that read the code without noticing the bug.
 
-A finding that isn't an injected bug is a **false positive**, unless it's listed in `opencode-review/known_issues.json`. That file holds:
+A finding that isn't an injected bug is a **false positive**, unless it's listed in `opencode-review/known_issues.json`. Its line numbers are for the clean files; `score.py` shifts an entry when an injected bug above it adds or removes lines. That file holds:
 - real bugs already present in llm-gauze, which the reviewer found (`preexisting`);
 - lines where an injected bug's effect shows up (`symptom`).
 
