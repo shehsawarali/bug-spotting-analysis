@@ -213,7 +213,7 @@ Only combine folders whose `settings.txt` files match.
 
 | File | What it is |
 |---|---|
-| `bug_suite.json` | The answer key: for each bug, its file, line, category, original and buggy code, root cause, and the tests it breaks. |
+| `bug_suite.json` | The answer key: for each bug, its file, line, labels, original and buggy code, root cause, and the tests it breaks. |
 | `patches/B01.diff` … `B14.diff` | Each bug as a standalone diff. |
 | `apply_bugs.py` | Injects bugs into a copy of llm-gauze. It refuses to run on the wrong commit or a modified checkout. `exp.sh build` does this for you; use it directly only to inspect the buggy code, in a throwaway copy. |
 | `test_zz_repro.py` | Extra tests for the 5 bugs llm-gauze's own tests don't catch, proving those bugs change behavior. |

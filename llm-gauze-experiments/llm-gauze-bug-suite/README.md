@@ -8,28 +8,28 @@ Target: `ggeorgovassilis/llm-gauze` at commit `f4ec37a1c2bb164c4d2eb8bdd4d3b26b6
 
 ## Bugs
 
-Every bug has a **bucket** (what kind of thing is wrong) and a **mode** (`incorrect`: the code is there but wrong; `missing`: code that should be there is absent). Why these buckets, and the papers behind them: [`../rationale.md`](../rationale.md#bug-suite).
+Every bug has five labels: a **bucket** (what kind of thing is wrong), a **mode** (`incorrect`: the code is there but wrong; `missing`: code that should be there is absent), a **difficulty**, a **scope** (`local`, or `cross-file` when seeing it needs another file) and a **subtype**, a short tag naming the specific bug. Why these buckets, and the papers behind them: [`../rationale.md`](../rationale.md#bug-suite).
 
-| ID | File:line | Bucket | Mode | Difficulty | What's wrong | What breaks |
-|---|---|---|---|---|---|---|
-| B01 | `remediation/base.py:95` | Logic & control flow | incorrect | hard | off-by-one (`<` → `<=`), cross-file | `should_retry` is True on the last attempt; an exhausted retry crashes instead of returning 502 |
-| B02 | `proxy.py:590` | Data & values | incorrect | hard | wrong argument (`delay(attempt - 1)`), cross-file | Backoff schedule shifted down one step; first retry waits initial/base |
-| B03 | `remediation/verdicts.py:57` | Data & values | incorrect | hard | wrong constant (`"stalled"` → `"stall_aborted"`), cross-file | Stall aborts recorded/counted under a label consumers don't know |
-| B06 | `remediation/loop.py:90` | Logic & control flow | incorrect | easy | boundary/slice (`[-w:]` → `[:w]`) | Loop detector measures the oldest window, so late loops are missed |
-| B08 | `remediation/context.py:64` | Data & values | missing | easy | dropped `.lower()` | Context-overflow markers matched case-sensitively, so overflows are retried |
-| B09 | `remediation/overflow.py:74` | Data & values | missing | medium | dropped `list()` (aliasing) | Guard mutates the caller's request body |
-| B10 | `remediation/tool_call.py:97` | State & ordering | missing | medium | dropped `reversed` | Nested truncated tool-call JSON flagged instead of repaired |
-| B13 | `analysis/classify.py:153` | Logic & control flow | incorrect | medium | misplaced `return` (in `except`) | Raw-SSE bodies yield nothing; streamed records drop out of analysis |
-| B14 | `remediation/deadlines.py:62` | Error handling & cleanup | incorrect | easy | wrong exception class raised (sibling class) | Total-deadline expiry mislabelled `header_timeout` |
-| B15 | `telemetry.py:113` | State & ordering | missing | medium | dropped `elif not down:` reset (2 lines) | `/metrics` reports a stale "upstream down since" time after the upstream recovers |
-| B16 | `remediation/think.py:78-79` | State & ordering | incorrect | hard | two statements swapped (`guard_empty` before `relocate`) | A reply that is only a leaked `<think>` block reaches the client empty, without the placeholder |
-| B17 | `remediation/runaway.py:73` | Data & values | missing | medium | dropped `* CHARS_PER_TOKEN` (unit conversion) | Runaway detector trips at a quarter of its token budget |
-| B18 | `remediation/stall.py:167` | Logic & control flow | missing | medium | dropped "speed floor disabled" guard (2 lines) | The speed floor is enforced even when disabled in config |
-| B19 | `analysis/reader.py:106` | Error handling & cleanup | missing | medium | dropped `try`/`except OSError` around a block | A record file that vanishes mid-read aborts the whole analysis read |
+| ID | File:line | Bucket | Mode | Difficulty | Subtype | What's wrong | What breaks |
+|---|---|---|---|---|---|---|---|
+| B01 | `remediation/base.py:95` | Logic & control flow | incorrect | hard | `off_by_one` | off-by-one (`<` → `<=`), cross-file | `should_retry` is True on the last attempt; an exhausted retry crashes instead of returning 502 |
+| B02 | `proxy.py:590` | Data & values | incorrect | hard | `wrong_argument` | wrong argument (`delay(attempt - 1)`), cross-file | Backoff schedule shifted down one step; first retry waits initial/base |
+| B03 | `remediation/verdicts.py:57` | Data & values | incorrect | hard | `producer_consumer_mismatch` | wrong constant (`"stalled"` → `"stall_aborted"`), cross-file | Stall aborts recorded/counted under a label consumers don't know |
+| B06 | `remediation/loop.py:90` | Logic & control flow | incorrect | easy | `wrong_slice` | boundary/slice (`[-w:]` → `[:w]`) | Loop detector measures the oldest window, so late loops are missed |
+| B08 | `remediation/context.py:64` | Data & values | missing | easy | `missing_normalization` | dropped `.lower()` | Context-overflow markers matched case-sensitively, so overflows are retried |
+| B09 | `remediation/overflow.py:74` | Data & values | missing | medium | `missing_copy` | dropped `list()` (aliasing) | Guard mutates the caller's request body |
+| B10 | `remediation/tool_call.py:97` | State & ordering | missing | medium | `missing_reverse` | dropped `reversed` | Nested truncated tool-call JSON flagged instead of repaired |
+| B13 | `analysis/classify.py:153` | Logic & control flow | incorrect | medium | `early_return` | misplaced `return` (in `except`) | Raw-SSE bodies yield nothing; streamed records drop out of analysis |
+| B14 | `remediation/deadlines.py:62` | Error handling & cleanup | incorrect | easy | `sibling_exception` | wrong exception class raised (sibling class) | Total-deadline expiry mislabelled `header_timeout` |
+| B15 | `telemetry.py:113` | State & ordering | missing | medium | `missing_reset` | dropped `elif not down:` reset (2 lines) | `/metrics` reports a stale "upstream down since" time after the upstream recovers |
+| B16 | `remediation/think.py:78-79` | State & ordering | incorrect | hard | `swapped_statements` | two statements swapped (`guard_empty` before `relocate`) | A reply that is only a leaked `<think>` block reaches the client empty, without the placeholder |
+| B17 | `remediation/runaway.py:73` | Data & values | missing | medium | `missing_unit_conversion` | dropped `* CHARS_PER_TOKEN` (unit conversion) | Runaway detector trips at a quarter of its token budget |
+| B18 | `remediation/stall.py:167` | Logic & control flow | missing | medium | `missing_guard` | dropped "speed floor disabled" guard (2 lines) | The speed floor is enforced even when disabled in config |
+| B19 | `analysis/reader.py:106` | Error handling & cleanup | missing | medium | `missing_except` | dropped `try`/`except OSError` around a block | A record file that vanishes mid-read aborts the whole analysis read |
 
 Paths are relative to `source/app/`. Mix: 4 Logic, 5 Data, 3 State, 2 Error handling; 7 incorrect, 7 missing; 3 easy, 7 medium, 4 hard. Difficulty follows the rubric in the rationale and is a label, not a measurement; a solo run per bug can check it.
 
-`bug_suite.json` has the full ground truth for each bug: the original and buggy code, the exact edit, a root-cause write-up for root-cause scoring, the context files, the failing tests, the taxonomy fields (`bucket`, `subtype`, `mode`, `difficulty`), and the line fields described under [Scoring](#scoring).
+`bug_suite.json` has the full ground truth for each bug: the original and buggy code, the exact edit, a root-cause write-up for root-cause scoring, the context files, the failing tests, the labels (`bucket`, `mode`, `difficulty`, `scope`, and `subtype`, a short tag for the specific bug), and the line fields described under [Scoring](#scoring).
 
 ### Bugs considered and rejected
 
