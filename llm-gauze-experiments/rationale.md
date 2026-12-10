@@ -80,9 +80,9 @@ Bugs in the values that get computed, read or passed. The path is right; the dat
 | Wrong identifier | Reads or writes the wrong variable, field or attribute | `name` instead of `stem`; a sibling field | | |
 | Constant | A hard-coded value is wrong | wrong label, status code, threshold | | B03 |
 | Arithmetic | A computed value uses the wrong formula | wrong operator or precedence | a missing conversion, e.g. ms → s, so units don't match | missing: B17 |
-| API use | Calling a function the wrong way | wrong function; wrong argument value or order | a needed transform call dropped (`.lower()`); an argument left off | B02; missing: B08 |
-| Aliasing | Two references share one object | shallow copy, then nested data is mutated | no copy, so the caller's data is mutated | missing: B09 |
-| Type or format | A value has the wrong representation | wrong parse, truncation, encoding | a missing decode or parse | |
+| API use | Calling a function the wrong way | wrong function; wrong argument value or order | a needed transform call dropped (`.lower()`); an argument left off | missing: B08 |
+| Aliasing | Two references share one object | shallow copy, then nested data is mutated | no copy, so the caller's data is mutated | |
+| Type or format | A value has the wrong representation | wrong parse, truncation, encoding | a missing decode or parse; a missing length cap | missing: B21 |
 
 #### Bucket 3: State & ordering
 
@@ -108,7 +108,7 @@ Bugs on the failure path. The normal path works, so ordinary testing rarely exer
 | Swallowed or masked error | A failure turned into normal output | `except: pass`; a fallback that hides a failure | | |
 | Wrong error signal | The failure reported in a way the caller misreads | wrong exception type, status code or label | | B14 |
 | Missing handling | An expected failure has no handler | | no try/except where a call can fail | missing: B19 |
-| Cleanup | Resources not released correctly | cleanup on the wrong path | no `finally`/close, so resources leak | |
+| Cleanup | Resources not released correctly | cleanup on the wrong path | no `finally`/close, so resources leak | B20 |
 
 ### How common each bucket is in real software
 
@@ -134,11 +134,11 @@ The supporting numbers:
 | Bucket | Incorrect | Missing |
 |---|---|---|
 | 1. Logic & control flow | B01, B06, B13 | B18 |
-| 2. Data & values | B02, B03 | B08, B09, B17 |
+| 2. Data & values | B03 | B08, B17, B21 |
 | 3. State & ordering | B16 | B10, B15 |
-| 4. Error handling & cleanup | B14 | B19 |
+| 4. Error handling & cleanup | B14, B20 | B19 |
 
-That's 4/5/3/2 across the buckets, close to the real-world ordering above, and 7 incorrect / 7 missing. Three of the omissions drop a **whole statement or block** (B15, B18, B19), the case where nothing visible on the page is wrong. Details of each bug: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
+That's 4/4/3/3 across the buckets, close to the real-world ordering above, and 7 incorrect / 7 missing. Four of the omissions drop a **whole statement or block** (B15, B18, B19, B21), the case where nothing visible on the page is wrong. Details of each bug: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
 
 **Alternative considered:** omission as its own bucket (1. Logic & data, 2. State & ordering, 3. Error handling, 4. Omission). It fits the 4-bucket limit, but "missing" would no longer be comparable across bug kinds.
 
@@ -146,13 +146,13 @@ That's 4/5/3/2 across the buckets, close to the real-world ordering above, and 7
 
 ## Difficulty
 
-**Status: Implemented.** Every bug is labelled with the rubric below (`difficulty` in `bug_suite.json`): 3 easy, 7 medium, 4 hard.
+**Status: Implemented.** Every bug is labelled with the rubric below (`difficulty` in `bug_suite.json`): 4 easy, 5 medium, 5 hard.
 
 Difficulty is assigned from observable properties of the bug, not from intuition, so it can be reported and challenged:
 
-- **Easy**: the evidence is within a few lines, the code looks wrong on its own, and it breaks on ordinary inputs. Bugs: B06, B08, B14 (its own docstring and error message, two lines away, name the right exception).
-- **Medium**: you have to reason across functions in the same file (a docstring, an invariant, another method), or it only breaks on an edge case (zero, empty, last attempt, reuse). Bugs: B09, B10, B13, B15, B17, B18, B19.
-- **Hard**: the code looks idiomatic and correct on its own. Seeing the bug needs a contract stated in another file, or reasoning about time, ordering or concurrency. Bugs: B01–B03 (the cross-file bugs) and B16 (the statement-order swap).
+- **Easy**: the evidence is within a few lines, the code looks wrong on its own, and it breaks on ordinary inputs. Bugs: B06, B08, B14 (its own docstring and error message, two lines away, name the right exception), B17 (a character count compared directly with a token budget).
+- **Medium**: you have to reason across functions in the same file (a docstring, an invariant, another method), or it only breaks on an edge case (zero, empty, last attempt, reuse). Bugs: B10, B13, B15, B18, B20.
+- **Hard**: the code looks idiomatic and correct on its own. Seeing the bug needs a contract stated in another file, or reasoning about time, ordering or concurrency. Bugs: B01, B03 and B21 (the cross-file bugs), B16 (the statement-order swap) and B19 (a record file can vanish between being listed and being opened).
 
 **Why "delocalized" counts as harder.** Baum et al. (2019) seeded defects into code changes reviewed by 50 people. Reviewers' working-memory capacity was associated with finding *delocalized* defects (ones that need information from several places) but hardly at all with other defect types. That makes "where the evidence lives" a sensible difficulty dimension.
 
@@ -187,7 +187,7 @@ Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first
 **Status: Implemented.**
 
 - **Range scoring.** `score.py` counts a finding as a hit if it names the bug's file and a line inside its `line_range`: the exact line for single-line and token-level bugs, and any changed line for multi-line edits (B16 spans lines 78–79).
-- **Omission bugs are scored at the gap.** There is no wrong line to point at, so a statement-level omission counts as found within **±3 lines** of the gap (B15, B18), or for a missing `try`/`except` around a block, within 3 lines of that block (B19). Token-level omissions (B08, B09, B10, B17) still need the exact line.
+- **Omission bugs are scored at the gap.** There is no wrong line to point at, so a statement-level omission counts as found within **±3 lines** of the gap (B15, B18, B21), or for a missing `try`/`except` around a block, within 3 lines of that block (B19). Token-level omissions (B08, B10, B17) still need the exact line.
 - **Two automatic tiers, plus manual.** Tier 1 is the range rule above. Tier 2 also accepts the enclosing function's signature and docstring (`signature_range`), because a reviewer who describes the right bug often points at the function. Each tier has its own false-positive count, so a finding credited at tier 2 isn't also a tier-2 false positive. Neither tier can credit a correct finding placed elsewhere (a fix at another line of the function, or in a caller), so every finding is also exported to `findings.csv` for manual judgment against the bugs' `root_cause`. Tier 1 is the strict lower bound; the gap between tier 1, tier 2 and manual shows how much the result depends on location scoring.
 - **The per-bug "line shown" flag checks every line a bug needs.** Each bug lists `shown_lines`: its buggy line(s), or for a statement-level omission the lines either side of the gap. `bug_lines_shown` (see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap)) is true only if all of them were shown. Tested against real OpenCode 1.19.4 output: a read that stops one line short does not count.
 - **No leftover tells.** Deleting code often leaves traces: an unused import, a variable that's assigned but never read, a now-pointless `if`. Some trip `ruff` (F401, F841). All 14 bugs pass `ruff`, and a hand check found no other traces. B13's near-pointless `if` was checked and is evidence (the bug's real consequence), not a tell; see "Evidence vs tells" in the bug-suite README.
@@ -289,9 +289,9 @@ Without shuffling, the reviewer's `git diff --cached` lists files **alphabetical
 
 | N | Bug file positions in the diff |
 |---|---|
-| 14 | B13 1st, B19 2nd, B02 3rd … B03 13th, B15 14th (last) |
-| 22 | B13 3rd, B19 6th, B02 8th … B03 21st, B15 22nd (last) |
-| 34 | B13 4th, B19 10th, B02 15th … B03 33rd, B15 34th (last) |
+| 14 | B13 1st, B19 2nd, B20 3rd … B03 13th, B15 14th (last) |
+| 22 | B13 3rd, B19 6th, B20 8th … B03 21st, B15 22nd (last) |
+| 34 | B13 4th, B19 10th, B20 15th … B03 33rd, B15 34th (last) |
 
 That causes three confounds:
 
@@ -299,7 +299,7 @@ That causes three confounds:
 2. **Position grows with N.** Distractors fall in between alphabetically, so most bug files drift later as N grows. Part of a "detection drops with N" result could just be a position effect, which is the alternative explanation a reviewer of the paper would raise first.
 3. **Repeats of a workspace see the same order**, so repeats can't average position out.
 
-**Truncation makes it worse.** OpenCode shows the model the end of what it captured of a long `git diff`. When the whole diff is captured, that's the end of the diff, and with alphabetical order it's always the same files: the visible part of the full N=14 diff holds the headers of B06, B09, B17, B18, B16, B10, B03 and B15, and never B13, B19, B02, B01, B08 or B14. (When OpenCode loses the end of the output, the visible part is a window further up; see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap).) Which bugs the agent gets "for free" would be decided by file path.
+**Truncation makes it worse.** OpenCode shows the model the end of what it captured of a long `git diff`. When the whole diff is captured, that's the end of the diff, and with alphabetical order it's always the same files: the visible part of the full N=14 diff holds the headers of B06, B21, B17, B18, B16, B10, B03 and B15, and never B13, B19, B20, B01, B08 or B14. (When OpenCode loses the end of the output, the visible part is a window further up; see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap).) Which bugs the agent gets "for free" would be decided by file path.
 
 ### Why position matters
 
@@ -342,10 +342,10 @@ It is enforced three ways: `./exp.sh check` fails on any other version, `run_rev
 
 - **Injected, not real bugs.** Mitigated by covering the fault types that mutation operators miss (Just et al. 2014), and possibly by reverting real upstream fixes.
 - **LLM-written bugs.** The bugs were written by an LLM (Claude) and are reviewed by an LLM. Disclose it.
-- **Self-written repro tests.** Five bugs (B02, B06, B09, B10, B17) are caught only by repro tests written by the same author as the bugs, so their "it's a real bug" check is not independent. Mitigation: each repro test checks a contract stated in the code itself (a docstring, comment or setting name, recorded in the bug's `contract` field), not one invented for the test. The other nine are caught by llm-gauze's own tests.
+- **Self-written repro tests.** Four bugs (B06, B10, B17, B20) are caught only by repro tests written by the same author as the bugs, so their "it's a real bug" check is not independent. Mitigation: each repro test checks a contract stated in the code itself (a docstring, comment or setting name), or for B20 the library's documented contract, which the streaming path in the same codebase follows; each is recorded in the bug's `contract` field, not invented for the test. The other ten are caught by llm-gauze's own tests.
 - **Scoring by location.** Tier 1 counts a finding only at the bug's line(s), or within 3 lines of a gap; tier 2 adds the function's signature and docstring. Both still miss a correct finding at another line, and a finding that names the right line for the wrong reason still counts. The manual audit against `root_cause` covers both, at the cost of being one person's judgment. A whole-function lenient score was considered and dropped; it double-counted findings and has no meaning for module-level code (B03).
 - **Difficulty labels are judgment.** They follow a stated rubric but are not measured; the empirical check (one model, each bug alone) is still open.
-- **Bug position within files.** No bug sits in the first 38% of its file. Report `line_pos_pct` as a covariate; results may not generalize to bugs near the top of a file.
+- **Bug position within files.** No bug sits in the first 42% of its file. Report `line_pos_pct` as a covariate; results may not generalize to bugs near the top of a file.
 - **Frequency vs. difficulty.** The bucket mix favours testing difficulty over matching real-world frequencies (see [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes)). Say so explicitly.
 - **The evidence base.** The bug-frequency studies count bugs that were found and fixed, not bugs a reviewer missed. Most are on Java and C. Python evidence (Richter & Wehrheim 2022) covers only single-statement bugs.
 - **Scope: functional defects only.** Most issues human reviewers raise are about maintainability, not functionality: about 75% in both industrial and student reviews (Mäntylä & Lassenius 2009), with a similar split in open source (Beller et al. 2014). At Microsoft, review turned out to be less about finding defects than developers expected (Bacchelli & Bird 2013). This study tests only functional defects, the minority category that automated reviewers such as Bugbot claim to target.
