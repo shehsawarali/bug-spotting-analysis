@@ -24,10 +24,10 @@ Every bug has five labels: a **bucket** (what kind of thing is wrong), a **mode*
 | B17 | `remediation/runaway.py:73` | Data & values | missing | easy | `missing_unit_conversion` | dropped `* CHARS_PER_TOKEN` (unit conversion) | Runaway detector trips at a quarter of its token budget |
 | B18 | `remediation/stall.py:167` | Logic & control flow | missing | medium | `missing_guard` | dropped "speed floor disabled" guard (2 lines) | The speed floor is enforced even when disabled in config |
 | B19 | `analysis/reader.py:106` | Error handling & cleanup | missing | hard | `missing_except` | dropped `try`/`except OSError` around a block | A record file that vanishes mid-read aborts the whole analysis read |
-| B20 | `proxy.py:700-704` | Error handling & cleanup | incorrect | medium | `leak_on_error` | streamed response closed only after a successful read (`try`/`finally` removed) | A failed body read skips `aclose()`, so the upstream connection leaks from the pool |
-| B21 | `remediation/overflow.py:101` | Data & values | missing | hard | `missing_length_cap` | dropped the threshold cap on the truncated first line (3 lines), cross-file | A single-line oversized tool result (e.g. minified JSON) is forwarded whole, so the guard does nothing for it |
+| B20 | `proxy.py:700-704` | Error handling & cleanup | incorrect | medium | `leak_on_error` | streamed response closed only after a successful read (`try`/`finally` removed) | A failed body read skips `aclose()`; with the default transport, an error such as a decode error then leaves the connection out of the pool |
+| B21 | `remediation/overflow.py:101` | Data & values | missing | medium | `missing_length_cap` | dropped the threshold cap on the truncated first line (3 lines) | A single-line oversized tool result (e.g. minified JSON) is forwarded whole, so the guard does nothing for it |
 
-Paths are relative to `source/app/`. Mix: 4 Logic, 4 Data, 3 State, 3 Error handling; 7 incorrect, 7 missing; 4 easy, 5 medium, 5 hard. Difficulty follows the rubric in the rationale and is a label, not a measurement; a solo run per bug can check it.
+Paths are relative to `source/app/`. Mix: 4 Logic, 4 Data, 3 State, 3 Error handling; 7 incorrect, 7 missing; 4 easy, 6 medium, 4 hard. Difficulty follows the rubric in the rationale and is a label, not a measurement; a solo run per bug can check it.
 
 `bug_suite.json` has the full ground truth for each bug: the original and buggy code, the exact edit, a root-cause write-up for root-cause scoring, the context files, the failing tests, the labels (`bucket`, `mode`, `difficulty`, `scope`, and `subtype`, a short tag for the specific bug), and the line fields described under [Scoring](#scoring).
 
@@ -56,7 +56,7 @@ Each bug was applied alone to a clean copy and had to pass all of these checks:
 The clean repo passes all 561 tests (557 upstream plus 4 repro tests).
 
 - **Caught by the upstream suite:** B01, B03, B08, B13, B14, B15, B16, B18, B19, B21.
-- **Caught only by the repro tests** in `test_zz_repro.py`: B06, B10, B17, B20. The upstream suite misses these, but each is a real behaviour change, and its repro test passes on clean code and fails with the bug. The repro tests were written by the same author as the bugs, so each one checks a contract **stated in the code itself**, recorded in the bug's `contract` field (e.g. B17: the budget is in tokens, by its setting name and verdict text, and `CHARS_PER_TOKEN` converts the character count to tokens elsewhere in the class). B20's contract comes from httpx, not the code: a response opened with `stream=True` must be closed even when reading it fails, which the streaming path in `pipeline.py` does in a `finally`.
+- **Caught only by the repro tests** in `test_zz_repro.py`: B06, B10, B17, B20. The upstream suite misses these, but each is a real behaviour change, and its repro test passes on clean code and fails with the bug. The repro tests were written by the same author as the bugs, so each one checks a contract **stated in the code itself**, recorded in the bug's `contract` field (e.g. B17: the budget is in tokens, by its setting name and verdict text, and `CHARS_PER_TOKEN` converts the character count to tokens elsewhere in the class). B20's contract comes from httpx, not the code: a response opened with `stream=True` must be closed even when reading it fails, which the streaming path in `pipeline.py` does in a `finally`. B20's repro test uses a custom response body that skips httpcore's own cleanup, so it checks that httpx rule, not a leak through llm-gauze's default transport.
 - **All 14 bugs applied together** fail exactly the union of their individual failing tests (25), and no test is failed by more than one bug, so no bug masks or interacts with another.
 
 ## Usage
@@ -75,7 +75,7 @@ To confirm the injections, copy `test_zz_repro.py` into that copy's `tests/` and
 
 ## Notes for the study
 
-- **Cross-file bugs:** B01, B03 and B21. Each is wrong only given a contract stated in another file. `context_files` lists files that help understand a bug; listing a file doesn't make a bug cross-file.
+- **Cross-file bugs:** B01 and B03. Each is wrong only given a contract stated in another file. `context_files` lists files that help understand a bug; listing a file doesn't make a bug cross-file.
 - **Position in file:** the bugs span 42% to 100% of their files, none in the first third. That's a limitation of the suite (the first third of these files is mostly imports, docstrings and constants, but not only). Use `line_pos_pct` (from `position_pct`) as a covariate, and report it as a threat to validity.
 - **Provenance:** these bugs were written by an LLM (Claude), and the reviewer is an LLM. Disclose it in your threats to validity.
 

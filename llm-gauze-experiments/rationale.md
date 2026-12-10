@@ -146,13 +146,13 @@ That's 4/4/3/3 across the buckets, close to the real-world ordering above, and 7
 
 ## Difficulty
 
-**Status: Implemented.** Every bug is labelled with the rubric below (`difficulty` in `bug_suite.json`): 4 easy, 5 medium, 5 hard.
+**Status: Implemented.** Every bug is labelled with the rubric below (`difficulty` in `bug_suite.json`): 4 easy, 6 medium, 4 hard.
 
 Difficulty is assigned from observable properties of the bug, not from intuition, so it can be reported and challenged:
 
 - **Easy**: the evidence is within a few lines, the code looks wrong on its own, and it breaks on ordinary inputs. Bugs: B06, B08, B14 (its own docstring and error message, two lines away, name the right exception), B17 (a character count compared directly with a token budget).
-- **Medium**: you have to reason across functions in the same file (a docstring, an invariant, another method), or it only breaks on an edge case (zero, empty, last attempt, reuse). Bugs: B10, B13, B15, B18, B20.
-- **Hard**: the code looks idiomatic and correct on its own. Seeing the bug needs a contract stated in another file, or reasoning about time, ordering or concurrency. Bugs: B01, B03 and B21 (the cross-file bugs), B16 (the statement-order swap) and B19 (a record file can vanish between being listed and being opened).
+- **Medium**: you have to reason across functions in the same file (a docstring, an invariant, another method), or it only breaks on an edge case (zero, empty, last attempt, reuse). Bugs: B10, B13, B15, B18, B20, B21 (`overflow.py` states the cap itself, in the method name and two docstrings).
+- **Hard**: the code looks idiomatic and correct on its own. Seeing the bug needs a contract stated in another file, or reasoning about time, ordering or concurrency. Bugs: B01 and B03 (the cross-file bugs), B16 (the statement-order swap) and B19 (a record file can vanish between being listed and being opened).
 
 **Why "delocalized" counts as harder.** Baum et al. (2019) seeded defects into code changes reviewed by 50 people. Reviewers' working-memory capacity was associated with finding *delocalized* defects (ones that need information from several places) but hardly at all with other defect types. That makes "where the evidence lives" a sensible difficulty dimension.
 
@@ -345,6 +345,7 @@ It is enforced three ways: `./exp.sh check` fails on any other version, `run_rev
 - **Self-written repro tests.** Four bugs (B06, B10, B17, B20) are caught only by repro tests written by the same author as the bugs, so their "it's a real bug" check is not independent. Mitigation: each repro test checks a contract stated in the code itself (a docstring, comment or setting name), or for B20 the library's documented contract, which the streaming path in the same codebase follows; each is recorded in the bug's `contract` field, not invented for the test. The other ten are caught by llm-gauze's own tests.
 - **Scoring by location.** Tier 1 counts a finding only at the bug's line(s), or within 3 lines of a gap; tier 2 adds the function's signature and docstring. Both still miss a correct finding at another line, and a finding that names the right line for the wrong reason still counts. The manual audit against `root_cause` covers both, at the cost of being one person's judgment. A whole-function lenient score was considered and dropped; it double-counted findings and has no meaning for module-level code (B03).
 - **Difficulty labels are judgment.** They follow a stated rubric but are not measured; the empirical check (one model, each bug alone) is still open.
+- **Gaps in bug kinds.** No wrong-argument or inverted-condition (boolean logic) bug is in the suite, although the proposal lists both among the categories it covers. Filling them is open.
 - **Bug position within files.** No bug sits in the first 42% of its file. Report `line_pos_pct` as a covariate; results may not generalize to bugs near the top of a file.
 - **Frequency vs. difficulty.** The bucket mix favours testing difficulty over matching real-world frequencies (see [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes)). Say so explicitly.
 - **The evidence base.** The bug-frequency studies count bugs that were found and fixed, not bugs a reviewer missed. Most are on Java and C. Python evidence (Richter & Wehrheim 2022) covers only single-statement bugs.

@@ -514,7 +514,7 @@
       ],
       "original": "                    try:\n                        status = upstream.status_code\n                        resp_headers = dict(upstream.headers)\n                        resp_body = await upstream.aread()\n                        return status, resp_headers, resp_body\n                    finally:\n                        await upstream.aclose()",
       "buggy": "                    status = upstream.status_code\n                    resp_headers = dict(upstream.headers)\n                    resp_body = await upstream.aread()\n                    await upstream.aclose()\n                    return status, resp_headers, resp_body",
-      "root_cause": "The buffered path opens the upstream response with client.send(..., stream=True) and must close it. The close now only runs after a successful aread(): if reading the body fails (a dropped connection, a decode error, or wait_for_total cancelling a slow read), the exception skips aclose() and the streamed response is never closed, so its connection is not returned to the pool. Under repeated failures the client's connection pool leaks. The original wrapped the read in try/finally, as the streaming path in pipeline.py still does.",
+      "root_cause": "The buffered path opens the upstream response with client.send(..., stream=True) and must close it. The close now runs only after a successful aread(), so on the failure path the response isn't closed. Whether its connection is freed then depends on the transport: httpcore (the default) closes its own stream when a network error or a cancellation interrupts the read, but an error raised above it, such as a decode error, leaves the response open and its connection out of the pool until garbage collection. The original wrapped the read in try/finally, as the streaming path in pipeline.py still does.",
       "failing_tests": [
         "tests/test_zz_repro.py::test_repro_B20_buffered_response_closed_when_read_fails"
       ],
@@ -551,8 +551,8 @@
       "position_pct": 100,
       "bucket": "data",
       "mode": "missing",
-      "difficulty": "hard",
-      "scope": "cross-file",
+      "difficulty": "medium",
+      "scope": "local",
       "subtype": "missing_length_cap",
       "context_files": [
         "source/app/config.py"

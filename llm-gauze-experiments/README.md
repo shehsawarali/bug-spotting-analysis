@@ -157,7 +157,7 @@ Next to them, `settings.txt`, `experiment.conf.snapshot` and `config_snapshot/` 
 
 It also writes `scores.csv` (one row per review), `bug_scores.csv` (one row per review and bug: detected at each tier, whether its line was shown, and its file's position in the diff the reviewer was given, `presented_pos`) and `findings.csv` (every finding, for manual scoring). Use `bug_scores.csv` for per-bug and position analyses. In `scores.csv`, each missed bug is labelled **never shown** (its line was not in anything the reviewer was shown) or **shown** (the reviewer had the line and still missed the bug). That's the difference between a review that didn't cover the whole pull request and one that read the code without noticing the bug.
 
-A finding that isn't an injected bug is a **false positive**, unless it's listed in `opencode-review/known_issues.json`. Its line numbers are for the clean files; `score.py` shifts an entry when an injected bug above it adds or removes lines. That file holds:
+A finding that isn't an injected bug is a **false positive**, unless it's listed in `opencode-review/known_issues.json`. Its line numbers are for the clean files; `score.py` shifts an entry when an injected bug above it adds or removes lines. A `symptom` entry only counts when the bug it belongs to is injected. That file holds:
 - real bugs already present in llm-gauze, which the reviewer found (`preexisting`);
 - lines where an injected bug's effect shows up (`symptom`).
 

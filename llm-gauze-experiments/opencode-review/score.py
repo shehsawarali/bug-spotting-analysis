@@ -74,10 +74,13 @@ def known_for(known: list, bugs: dict, ids: list) -> dict:
 
     known_issues.json gives lines in the clean files. An injected bug that adds or
     removes lines above an entry, in the same file, shifts it by that many lines, so
-    clean controls, subsets of bugs and the full suite all match the right line.
+    clean controls, subsets of bugs and the full suite all match the right line. A
+    symptom entry only applies when the bug it belongs to is injected.
     """
     out = {}
     for k in known:
+        if k.get("kind") == "symptom" and k.get("of") not in ids:
+            continue  # a symptom of a bug that isn't injected in this run
         line = k["line"]
         for i in ids:
             b = bugs[i]
