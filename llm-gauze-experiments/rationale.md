@@ -80,9 +80,9 @@ Bugs in the values that get computed, read or passed. The path is right; the dat
 | Wrong identifier | Reads or writes the wrong variable, field or attribute | `name` instead of `stem`; a sibling field | | |
 | Constant | A hard-coded value is wrong | wrong label, status code, threshold | | B03 |
 | Arithmetic | A computed value uses the wrong formula | wrong operator or precedence | a missing conversion, e.g. ms → s, so units don't match | missing: B17 |
-| Api use | Calling a function the wrong way | wrong function; wrong argument value or order | a needed transform call dropped (`.lower()`); an argument left off | B02; missing: B08 |
+| API use | Calling a function the wrong way | wrong function; wrong argument value or order | a needed transform call dropped (`.lower()`); an argument left off | B02; missing: B08 |
 | Aliasing | Two references share one object | shallow copy, then nested data is mutated | no copy, so the caller's data is mutated | missing: B09 |
-| Type mismatch | A value has the wrong representation | wrong parse, truncation, encoding | a missing decode or parse | |
+| Type or format | A value has the wrong representation | wrong parse, truncation, encoding | a missing decode or parse | |
 
 #### Bucket 3: State & ordering
 
@@ -105,8 +105,8 @@ Bugs on the failure path. The normal path works, so ordinary testing rarely exer
 | Kind | What it is | Incorrect | Missing | Current |
 |---|---|---|---|---|
 | Catch scope | The handler catches the wrong set of errors | too broad (hides failures) or too narrow | | |
-| Swallowed error | A failure turned into normal output | `except: pass`; a fallback that hides a failure | | |
-| Wrong error | The failure reported in a way the caller misreads | wrong exception type, status code or label | | B14 |
+| Swallowed or masked error | A failure turned into normal output | `except: pass`; a fallback that hides a failure | | |
+| Wrong error signal | The failure reported in a way the caller misreads | wrong exception type, status code or label | | B14 |
 | Missing handling | An expected failure has no handler | | no try/except where a call can fail | missing: B19 |
 | Cleanup | Resources not released correctly | cleanup on the wrong path | no `finally`/close, so resources leak | |
 

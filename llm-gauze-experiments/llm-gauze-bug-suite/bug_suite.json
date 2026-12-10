@@ -13,8 +13,11 @@
       ],
       "file_lines": 228,
       "position_pct": 42,
-      "subtype": "off_by_one",
+      "bucket": "logic",
+      "mode": "incorrect",
+      "difficulty": "hard",
       "scope": "cross-file",
+      "subtype": "off_by_one",
       "context_files": [
         "source/app/proxy.py"
       ],
@@ -30,9 +33,6 @@
         "old": "        return diagnosis.retryable and attempt < self.max_attempts\n",
         "new": "        return diagnosis.retryable and attempt <= self.max_attempts\n"
       },
-      "bucket": "logic",
-      "mode": "incorrect",
-      "difficulty": "hard",
       "shown_lines": [
         {
           "line": 95,
@@ -54,8 +54,11 @@
       ],
       "file_lines": 1544,
       "position_pct": 38,
-      "subtype": "wrong_argument",
+      "bucket": "data",
+      "mode": "incorrect",
+      "difficulty": "hard",
       "scope": "cross-file",
+      "subtype": "wrong_argument",
       "context_files": [
         "source/app/remediation/base.py",
         "source/app/remediation/retry.py"
@@ -71,9 +74,6 @@
         "old": "            delay = policy.backoff.delay(attempt)\n",
         "new": "            delay = policy.backoff.delay(attempt - 1)\n"
       },
-      "bucket": "data",
-      "mode": "incorrect",
-      "difficulty": "hard",
       "shown_lines": [
         {
           "line": 590,
@@ -96,8 +96,11 @@
       ],
       "file_lines": 80,
       "position_pct": 71,
-      "subtype": "producer_consumer_mismatch",
+      "bucket": "data",
+      "mode": "incorrect",
+      "difficulty": "hard",
       "scope": "cross-file",
+      "subtype": "producer_consumer_mismatch",
       "context_files": [
         "source/app/analysis/classify.py",
         "source/app/proxy.py"
@@ -114,9 +117,6 @@
         "old": "        outcome=\"stalled\",\n",
         "new": "        outcome=\"stall_aborted\",\n"
       },
-      "bucket": "data",
-      "mode": "incorrect",
-      "difficulty": "hard",
       "shown_lines": [
         {
           "line": 57,
@@ -135,8 +135,11 @@
       ],
       "file_lines": 110,
       "position_pct": 82,
-      "subtype": "wrong_slice",
+      "bucket": "logic",
+      "mode": "incorrect",
+      "difficulty": "easy",
       "scope": "local",
+      "subtype": "wrong_slice",
       "context_files": [],
       "original": "window = self._buffer[-self.window_bytes :]",
       "buggy": "window = self._buffer[: self.window_bytes]",
@@ -149,9 +152,6 @@
         "old": "        window = self._buffer[-self.window_bytes :]\n",
         "new": "        window = self._buffer[: self.window_bytes]\n"
       },
-      "bucket": "logic",
-      "mode": "incorrect",
-      "difficulty": "easy",
       "shown_lines": [
         {
           "line": 90,
@@ -174,8 +174,11 @@
       ],
       "file_lines": 84,
       "position_pct": 76,
-      "subtype": "missing_normalization",
+      "bucket": "data",
+      "mode": "missing",
+      "difficulty": "easy",
       "scope": "local",
+      "subtype": "missing_normalization",
       "context_files": [],
       "original": "haystack = text.lower()",
       "buggy": "haystack = text",
@@ -188,9 +191,6 @@
         "old": "        haystack = text.lower()\n",
         "new": "        haystack = text\n"
       },
-      "bucket": "data",
-      "mode": "missing",
-      "difficulty": "easy",
       "shown_lines": [
         {
           "line": 64,
@@ -212,8 +212,11 @@
       ],
       "file_lines": 104,
       "position_pct": 71,
-      "subtype": "missing_copy",
+      "bucket": "data",
+      "mode": "missing",
+      "difficulty": "medium",
       "scope": "local",
+      "subtype": "missing_copy",
       "context_files": [],
       "original": "new_messages = list(messages)",
       "buggy": "new_messages = messages",
@@ -226,9 +229,6 @@
         "old": "                new_messages = list(messages)\n",
         "new": "                new_messages = messages\n"
       },
-      "bucket": "data",
-      "mode": "missing",
-      "difficulty": "medium",
       "shown_lines": [
         {
           "line": 74,
@@ -251,8 +251,11 @@
       ],
       "file_lines": 200,
       "position_pct": 48,
-      "subtype": "missing_reverse",
+      "bucket": "state",
+      "mode": "missing",
+      "difficulty": "medium",
       "scope": "local",
+      "subtype": "missing_reverse",
       "context_files": [],
       "original": "for opener in reversed(stack):",
       "buggy": "for opener in stack:",
@@ -265,9 +268,6 @@
         "old": "    for opener in reversed(stack):\n",
         "new": "    for opener in stack:\n"
       },
-      "bucket": "state",
-      "mode": "missing",
-      "difficulty": "medium",
       "shown_lines": [
         {
           "line": 97,
@@ -290,8 +290,11 @@
       ],
       "file_lines": 295,
       "position_pct": 52,
-      "subtype": "early_return",
+      "bucket": "logic",
+      "mode": "incorrect",
+      "difficulty": "medium",
       "scope": "local",
+      "subtype": "early_return",
       "context_files": [],
       "original": "decoded = None",
       "buggy": "return",
@@ -305,9 +308,6 @@
         "old": "    except (json.JSONDecodeError, ValueError):\n        decoded = None\n    if decoded is not None:\n",
         "new": "    except (json.JSONDecodeError, ValueError):\n        return\n    if decoded is not None:\n"
       },
-      "bucket": "logic",
-      "mode": "incorrect",
-      "difficulty": "medium",
       "shown_lines": [
         {
           "line": 153,
@@ -329,8 +329,11 @@
       ],
       "file_lines": 62,
       "position_pct": 100,
-      "subtype": "sibling_exception",
+      "bucket": "error",
+      "mode": "incorrect",
+      "difficulty": "easy",
       "scope": "local",
+      "subtype": "sibling_exception",
       "context_files": [],
       "original": "raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc",
       "buggy": "raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc",
@@ -344,9 +347,6 @@
         "old": "        raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n",
         "new": "        raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n"
       },
-      "bucket": "error",
-      "mode": "incorrect",
-      "difficulty": "easy",
       "shown_lines": [
         {
           "line": 62,
@@ -368,8 +368,11 @@
       ],
       "file_lines": 178,
       "position_pct": 63,
-      "subtype": "missing_reset",
+      "bucket": "state",
+      "mode": "missing",
+      "difficulty": "medium",
       "scope": "local",
+      "subtype": "missing_reset",
       "context_files": [
         "source/app/main.py"
       ],
@@ -384,9 +387,6 @@
         "old": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            elif not down:\n                self._upstream_down_since = None\n            self._upstream_down = down\n",
         "new": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            self._upstream_down = down\n"
       },
-      "bucket": "state",
-      "mode": "missing",
-      "difficulty": "medium",
       "shown_lines": [
         {
           "line": 112,
@@ -412,8 +412,11 @@
       ],
       "file_lines": 167,
       "position_pct": 47,
-      "subtype": "swapped_statements",
+      "bucket": "state",
+      "mode": "incorrect",
+      "difficulty": "hard",
       "scope": "local",
+      "subtype": "swapped_statements",
       "context_files": [],
       "original": "        content, reasoning, changes = self.relocate(content, reasoning)\n        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        changes.extend(guard_changes)",
       "buggy": "content, guard_changes = self.guard_empty(content, reasoning, tool_calls)",
@@ -432,9 +435,6 @@
         "old": "        content, reasoning, changes = self.relocate(content, reasoning)\n        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        changes.extend(guard_changes)\n",
         "new": "        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        content, reasoning, changes = self.relocate(content, reasoning)\n        changes.extend(guard_changes)\n"
       },
-      "bucket": "state",
-      "mode": "incorrect",
-      "difficulty": "hard",
       "shown_lines": [
         {
           "line": 78,
@@ -460,8 +460,11 @@
       ],
       "file_lines": 135,
       "position_pct": 54,
-      "subtype": "unit_conversion",
+      "bucket": "data",
+      "mode": "missing",
+      "difficulty": "medium",
       "scope": "local",
+      "subtype": "missing_unit_conversion",
       "context_files": [],
       "original": "        if self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN:",
       "buggy": "if self._reasoning_chars >= self.token_threshold:",
@@ -474,9 +477,6 @@
         "old": "        if self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN:\n",
         "new": "        if self._reasoning_chars >= self.token_threshold:\n"
       },
-      "bucket": "data",
-      "mode": "missing",
-      "difficulty": "medium",
       "shown_lines": [
         {
           "line": 73,
@@ -499,8 +499,11 @@
       ],
       "file_lines": 229,
       "position_pct": 73,
-      "subtype": "missing_guard",
+      "bucket": "logic",
+      "mode": "missing",
+      "difficulty": "medium",
       "scope": "local",
+      "subtype": "missing_guard",
       "context_files": [
         "source/app/config.py"
       ],
@@ -515,9 +518,6 @@
         "old": "        gap_deadline = self._last_token + self.gap_seconds\n        if not self.speed_floor_enabled:\n            return gap_deadline\n        return min(gap_deadline, self._speed_floor_deadline())\n",
         "new": "        gap_deadline = self._last_token + self.gap_seconds\n        return min(gap_deadline, self._speed_floor_deadline())\n"
       },
-      "bucket": "logic",
-      "mode": "missing",
-      "difficulty": "medium",
       "shown_lines": [
         {
           "line": 166,
@@ -543,8 +543,11 @@
       ],
       "file_lines": 129,
       "position_pct": 82,
-      "subtype": "missing_except",
+      "bucket": "error",
+      "mode": "missing",
+      "difficulty": "medium",
       "scope": "local",
+      "subtype": "missing_except",
       "context_files": [],
       "original": "    try:\n        with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n            for line in handle:\n                record = _parse_line(line)\n                if record is not None:\n                    yield _timestamp(record), record\n    except OSError:\n        # A file can vanish between discovery and opening; analysis continues\n        # with whatever remains rather than failing wholesale.\n        return",
       "buggy": "with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:",
@@ -557,9 +560,6 @@
         "old": "    try:\n        with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n            for line in handle:\n                record = _parse_line(line)\n                if record is not None:\n                    yield _timestamp(record), record\n    except OSError:\n        # A file can vanish between discovery and opening; analysis continues\n        # with whatever remains rather than failing wholesale.\n        return\n",
         "new": "    with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n        for line in handle:\n            record = _parse_line(line)\n            if record is not None:\n                yield _timestamp(record), record\n"
       },
-      "bucket": "error",
-      "mode": "missing",
-      "difficulty": "medium",
       "shown_lines": [
         {
           "line": 105,
@@ -587,10 +587,19 @@
       "incorrect": "the code is there but wrong",
       "missing": "code that should be there is absent"
     },
+    "difficulties": {
+      "easy": "the evidence is within a few lines, the code looks wrong on its own, and it breaks on ordinary inputs",
+      "medium": "needs reasoning across functions in the same file, or it only breaks on an edge case",
+      "hard": "the code looks correct on its own; seeing the bug needs a contract stated in another file, or reasoning about time, ordering or concurrency"
+    },
+    "scopes": {
+      "local": "everything needed to see the bug is in its own file",
+      "cross-file": "seeing the bug needs a contract stated in another file (listed in context_files)"
+    },
     "scoring": "Tier 1: a finding counts if it names the bug's file and a line inside line_range: the exact line for single-line and token-level bugs, any changed line for multi-line edits, and for statement-level omissions within 3 lines of the gap (or of the block the missing code should surround, for B19). Tier 2: tier 1, or a line of the enclosing function's signature and docstring (signature_range; null for module-level code such as B03). Manual: findings judged by hand against root_cause, at any line.",
     "shown_lines": "Lines that must all have been shown to the reviewer for bug_lines_shown to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap.",
     "rationale": "See ../rationale.md (Bug suite).",
-    "subtype": "A short free-text tag for the specific bug, within its bucket; not a fixed list.",
+    "subtype": "A short free-text tag naming the specific bug; not a fixed list.",
     "contract": "For bugs caught only by a repro test: the contract stated in the code itself that the bug breaks and the repro test checks."
   }
 }
