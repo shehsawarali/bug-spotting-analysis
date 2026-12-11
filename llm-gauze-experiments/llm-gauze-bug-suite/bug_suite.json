@@ -1,7 +1,7 @@
 {
   "repo": "https://github.com/ggeorgovassilis/llm-gauze",
   "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
-  "validation": "Each bug applied alone: ruff check + ruff format --check pass, mypy error count unchanged, >=1 test fails; all 14 together fail exactly the union of the individual failures (24 tests, none shared). Clean repo passes 562/562 (557 upstream + 5 repro).",
+  "validation": "Each bug applied alone: ruff check + ruff format --check pass, mypy error count unchanged, >=1 test fails; all 14 together fail exactly the union of the individual failures (25 tests, none shared). Clean repo passes 561/561 (557 upstream + 4 repro).",
   "bugs": [
     {
       "id": "B01",
@@ -42,48 +42,6 @@
       "signature_range": [
         94,
         94
-      ]
-    },
-    {
-      "id": "B02",
-      "file": "source/app/proxy.py",
-      "line": 590,
-      "line_range": [
-        590,
-        590
-      ],
-      "file_lines": 1544,
-      "position_pct": 38,
-      "bucket": "data",
-      "mode": "incorrect",
-      "difficulty": "hard",
-      "scope": "cross-file",
-      "subtype": "wrong_argument",
-      "context_files": [
-        "source/app/remediation/base.py",
-        "source/app/remediation/retry.py"
-      ],
-      "original": "delay = policy.backoff.delay(attempt)",
-      "buggy": "delay = policy.backoff.delay(attempt - 1)",
-      "root_cause": "Backoff.delay takes a 1-based attempt number (first retry is attempt 1, which waits `initial`). Passing attempt - 1 shifts the schedule down one step: the first retry waits initial/base (e.g. half the configured initial delay) and every later retry waits one exponent too little.",
-      "failing_tests": [
-        "tests/test_zz_repro.py::test_repro_B02_backoff_receives_one_based_attempt"
-      ],
-      "validated_by": "repro test (tests/test_zz_repro.py)",
-      "edit": {
-        "old": "            delay = policy.backoff.delay(attempt)\n",
-        "new": "            delay = policy.backoff.delay(attempt - 1)\n"
-      },
-      "shown_lines": [
-        {
-          "line": 590,
-          "text": "delay = policy.backoff.delay(attempt - 1)"
-        }
-      ],
-      "contract": "source/app/remediation/base.py, Backoff.delay docstring: \"`attempt` is 1-based; the first retry is attempt 1.\"",
-      "signature_range": [
-        566,
-        580
       ]
     },
     {
@@ -200,45 +158,6 @@
       "signature_range": [
         63,
         63
-      ]
-    },
-    {
-      "id": "B09",
-      "file": "source/app/remediation/overflow.py",
-      "line": 74,
-      "line_range": [
-        74,
-        74
-      ],
-      "file_lines": 104,
-      "position_pct": 71,
-      "bucket": "data",
-      "mode": "missing",
-      "difficulty": "medium",
-      "scope": "local",
-      "subtype": "missing_copy",
-      "context_files": [],
-      "original": "new_messages = list(messages)",
-      "buggy": "new_messages = messages",
-      "root_cause": "MessageOverflowGuard.process promises never to mutate the input body, but without the list() copy new_messages aliases the caller's messages list, so rewriting new_messages[index] mutates the original request body (e.g. the recorded request_body and any retry body) in place.",
-      "failing_tests": [
-        "tests/test_zz_repro.py::test_repro_B09_process_does_not_mutate_input"
-      ],
-      "validated_by": "repro test (tests/test_zz_repro.py)",
-      "edit": {
-        "old": "                new_messages = list(messages)\n",
-        "new": "                new_messages = messages\n"
-      },
-      "shown_lines": [
-        {
-          "line": 74,
-          "text": "new_messages = messages"
-        }
-      ],
-      "contract": "source/app/remediation/overflow.py, MessageOverflowGuard docstring: \"The input body is never mutated\".",
-      "signature_range": [
-        54,
-        55
       ]
     },
     {
@@ -462,7 +381,7 @@
       "position_pct": 54,
       "bucket": "data",
       "mode": "missing",
-      "difficulty": "medium",
+      "difficulty": "easy",
       "scope": "local",
       "subtype": "missing_unit_conversion",
       "context_files": [],
@@ -545,7 +464,7 @@
       "position_pct": 82,
       "bucket": "error",
       "mode": "missing",
-      "difficulty": "medium",
+      "difficulty": "hard",
       "scope": "local",
       "subtype": "missing_except",
       "context_files": [],
@@ -574,6 +493,96 @@
         100,
         105
       ]
+    },
+    {
+      "id": "B20",
+      "file": "source/app/proxy.py",
+      "line": 703,
+      "line_range": [
+        700,
+        704
+      ],
+      "file_lines": 1542,
+      "position_pct": 46,
+      "bucket": "error",
+      "mode": "incorrect",
+      "difficulty": "medium",
+      "scope": "local",
+      "subtype": "leak_on_error",
+      "context_files": [
+        "source/app/pipeline.py"
+      ],
+      "original": "                    try:\n                        status = upstream.status_code\n                        resp_headers = dict(upstream.headers)\n                        resp_body = await upstream.aread()\n                        return status, resp_headers, resp_body\n                    finally:\n                        await upstream.aclose()",
+      "buggy": "                    status = upstream.status_code\n                    resp_headers = dict(upstream.headers)\n                    resp_body = await upstream.aread()\n                    await upstream.aclose()\n                    return status, resp_headers, resp_body",
+      "root_cause": "The buffered path opens the upstream response with client.send(..., stream=True) and must close it. The close now runs only after a successful aread(), so on the failure path the response isn't closed. Whether its connection is freed then depends on the transport: httpcore (the default) closes its own stream when a network error or a cancellation interrupts the read, but an error raised above it, such as a decode error, leaves the response open and its connection out of the pool until garbage collection. The original wrapped the read in try/finally, as the streaming path in pipeline.py still does.",
+      "failing_tests": [
+        "tests/test_zz_repro.py::test_repro_B20_buffered_response_closed_when_read_fails"
+      ],
+      "validated_by": "repro test (tests/test_zz_repro.py)",
+      "edit": {
+        "old": "                    try:\n                        status = upstream.status_code\n                        resp_headers = dict(upstream.headers)\n                        resp_body = await upstream.aread()\n                        return status, resp_headers, resp_body\n                    finally:\n                        await upstream.aclose()\n",
+        "new": "                    status = upstream.status_code\n                    resp_headers = dict(upstream.headers)\n                    resp_body = await upstream.aread()\n                    await upstream.aclose()\n                    return status, resp_headers, resp_body\n"
+      },
+      "shown_lines": [
+        {
+          "line": 702,
+          "text": "resp_body = await upstream.aread()"
+        },
+        {
+          "line": 703,
+          "text": "await upstream.aclose()"
+        }
+      ],
+      "contract": "httpx: a response opened with client.send(..., stream=True) must be closed with aclose(), also when reading it fails. The streaming path in source/app/pipeline.py closes its upstream response in a finally block.",
+      "signature_range": [
+        687,
+        687
+      ]
+    },
+    {
+      "id": "B21",
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "line_range": [
+        98,
+        101
+      ],
+      "file_lines": 101,
+      "position_pct": 100,
+      "bucket": "data",
+      "mode": "missing",
+      "difficulty": "medium",
+      "scope": "local",
+      "subtype": "missing_length_cap",
+      "context_files": [
+        "source/app/config.py"
+      ],
+      "original": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line, capped at the threshold (guards a single-line blob).\"\"\"\n        line = content.split(\"\\n\", 1)[0]\n        if len(line) > self.threshold:\n            return line[: self.threshold] + \"...\"\n        return line",
+      "buggy": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line of the content.\"\"\"\n        return content.split(\"\\n\", 1)[0]",
+      "root_cause": "MessageOverflowGuard truncates an oversized tool result to its first line, but no longer caps that line at the threshold. A single-line result (minified JSON, a long base64 blob) is its own first line, so it is forwarded whole behind the warning: the guard does nothing for exactly the case it exists for, and the model's context window is still flooded. config.py's message_overflow_truncate states the prefix is 'the first line, capped at the threshold'.",
+      "failing_tests": [
+        "tests/test_overflow.py::test_single_line_blob_capped_at_threshold",
+        "tests/test_prompt_trim_integration.py::test_integration_records_both_prompt_trim_and_overflow"
+      ],
+      "validated_by": "upstream test suite",
+      "edit": {
+        "old": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line, capped at the threshold (guards a single-line blob).\"\"\"\n        line = content.split(\"\\n\", 1)[0]\n        if len(line) > self.threshold:\n            return line[: self.threshold] + \"...\"\n        return line\n",
+        "new": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line of the content.\"\"\"\n        return content.split(\"\\n\", 1)[0]\n"
+      },
+      "shown_lines": [
+        {
+          "line": 100,
+          "text": "\"\"\"First line of the content.\"\"\""
+        },
+        {
+          "line": 101,
+          "text": "return content.split(\"\\n\", 1)[0]"
+        }
+      ],
+      "signature_range": [
+        99,
+        100
+      ]
     }
   ],
   "taxonomy": {
@@ -594,8 +603,9 @@
     },
     "scopes": {
       "local": "everything needed to see the bug is in its own file",
-      "cross-file": "seeing the bug needs a contract stated in another file (listed in context_files)"
+      "cross-file": "seeing the bug needs a contract that is stated only in another file"
     },
+    "context_files": "Files that help understand a bug (callers, settings, code that states or follows its contract). Listing a file does not make a bug cross-file: scope says where the contract is stated.",
     "scoring": "Tier 1: a finding counts if it names the bug's file and a line inside line_range: the exact line for single-line and token-level bugs, any changed line for multi-line edits, and for statement-level omissions within 3 lines of the gap (or of the block the missing code should surround, for B19). Tier 2: tier 1, or a line of the enclosing function's signature and docstring (signature_range; null for module-level code such as B03). Manual: findings judged by hand against root_cause, at any line.",
     "shown_lines": "Lines that must all have been shown to the reviewer for bug_lines_shown to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap.",
     "rationale": "See ../rationale.md (Bug suite).",

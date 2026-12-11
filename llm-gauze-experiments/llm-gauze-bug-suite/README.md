@@ -13,21 +13,21 @@ Every bug has five labels: a **bucket** (what kind of thing is wrong), a **mode*
 | ID | File:line | Bucket | Mode | Difficulty | Subtype | What's wrong | What breaks |
 |---|---|---|---|---|---|---|---|
 | B01 | `remediation/base.py:95` | Logic & control flow | incorrect | hard | `off_by_one` | off-by-one (`<` → `<=`), cross-file | `should_retry` is True on the last attempt; an exhausted retry crashes instead of returning 502 |
-| B02 | `proxy.py:590` | Data & values | incorrect | hard | `wrong_argument` | wrong argument (`delay(attempt - 1)`), cross-file | Backoff schedule shifted down one step; first retry waits initial/base |
 | B03 | `remediation/verdicts.py:57` | Data & values | incorrect | hard | `producer_consumer_mismatch` | wrong constant (`"stalled"` → `"stall_aborted"`), cross-file | Stall aborts recorded/counted under a label consumers don't know |
 | B06 | `remediation/loop.py:90` | Logic & control flow | incorrect | easy | `wrong_slice` | boundary/slice (`[-w:]` → `[:w]`) | Loop detector measures the oldest window, so late loops are missed |
 | B08 | `remediation/context.py:64` | Data & values | missing | easy | `missing_normalization` | dropped `.lower()` | Context-overflow markers matched case-sensitively, so overflows are retried |
-| B09 | `remediation/overflow.py:74` | Data & values | missing | medium | `missing_copy` | dropped `list()` (aliasing) | Guard mutates the caller's request body |
 | B10 | `remediation/tool_call.py:97` | State & ordering | missing | medium | `missing_reverse` | dropped `reversed` | Nested truncated tool-call JSON flagged instead of repaired |
 | B13 | `analysis/classify.py:153` | Logic & control flow | incorrect | medium | `early_return` | misplaced `return` (in `except`) | Raw-SSE bodies yield nothing; streamed records drop out of analysis |
 | B14 | `remediation/deadlines.py:62` | Error handling & cleanup | incorrect | easy | `sibling_exception` | wrong exception class raised (sibling class) | Total-deadline expiry mislabelled `header_timeout` |
 | B15 | `telemetry.py:113` | State & ordering | missing | medium | `missing_reset` | dropped `elif not down:` reset (2 lines) | `/metrics` reports a stale "upstream down since" time after the upstream recovers |
 | B16 | `remediation/think.py:78-79` | State & ordering | incorrect | hard | `swapped_statements` | two statements swapped (`guard_empty` before `relocate`) | A reply that is only a leaked `<think>` block reaches the client empty, without the placeholder |
-| B17 | `remediation/runaway.py:73` | Data & values | missing | medium | `missing_unit_conversion` | dropped `* CHARS_PER_TOKEN` (unit conversion) | Runaway detector trips at a quarter of its token budget |
+| B17 | `remediation/runaway.py:73` | Data & values | missing | easy | `missing_unit_conversion` | dropped `* CHARS_PER_TOKEN` (unit conversion) | Runaway detector trips at a quarter of its token budget |
 | B18 | `remediation/stall.py:167` | Logic & control flow | missing | medium | `missing_guard` | dropped "speed floor disabled" guard (2 lines) | The speed floor is enforced even when disabled in config |
-| B19 | `analysis/reader.py:106` | Error handling & cleanup | missing | medium | `missing_except` | dropped `try`/`except OSError` around a block | A record file that vanishes mid-read aborts the whole analysis read |
+| B19 | `analysis/reader.py:106` | Error handling & cleanup | missing | hard | `missing_except` | dropped `try`/`except OSError` around a block | A record file that vanishes mid-read aborts the whole analysis read |
+| B20 | `proxy.py:700-704` | Error handling & cleanup | incorrect | medium | `leak_on_error` | streamed response closed only after a successful read (`try`/`finally` removed) | A failed body read skips `aclose()`; with the default transport, an error such as a decode error then leaves the connection out of the pool |
+| B21 | `remediation/overflow.py:101` | Data & values | missing | medium | `missing_length_cap` | dropped the threshold cap on the truncated first line (3 lines) | A single-line oversized tool result (e.g. minified JSON) is forwarded whole, so the guard does nothing for it |
 
-Paths are relative to `source/app/`. Mix: 4 Logic, 5 Data, 3 State, 2 Error handling; 7 incorrect, 7 missing; 3 easy, 7 medium, 4 hard. Difficulty follows the rubric in the rationale and is a label, not a measurement; a solo run per bug can check it.
+Paths are relative to `source/app/`. Mix: 4 Logic, 4 Data, 3 State, 3 Error handling; 7 incorrect, 7 missing; 4 easy, 6 medium, 4 hard. Difficulty follows the rubric in the rationale and is a label, not a measurement; a solo run per bug can check it.
 
 `bug_suite.json` has the full ground truth for each bug: the original and buggy code, the exact edit, a root-cause write-up for root-cause scoring, the context files, the failing tests, the labels (`bucket`, `mode`, `difficulty`, `scope`, and `subtype`, a short tag for the specific bug), and the line fields described under [Scoring](#scoring).
 
@@ -39,7 +39,7 @@ Paths are relative to `source/app/`. Mix: 4 Logic, 5 Data, 3 State, 2 Error hand
 
 ## Scoring
 
-- **`line_range`** is where a finding counts as a hit: the exact line for single-line and token-level bugs, any changed line for multi-line edits (B16: 78–79), and for statement-level omissions within 3 lines of the gap (B15: 110–116, B18: 164–170). B19 is missing a `try`/`except` *around* a block, so its range is the block plus 3 lines either side (103–113). `line` is the anchor line inside that range. This is **tier 1** recall.
+- **`line_range`** is where a finding counts as a hit: the exact line for single-line and token-level bugs, any changed line for multi-line edits (B16: 78–79), and for statement-level omissions within 3 lines of the gap (B15: 110–116, B18: 164–170, B21: 98–101, cut off at the end of the file). B19 is missing a `try`/`except` *around* a block, so its range is the block plus 3 lines either side (103–113). `line` is the anchor line inside that range. This is **tier 1** recall.
 - **`signature_range`** is the enclosing function's `def` line(s), decorators included, and its docstring. **Tier 2** recall counts a finding inside `line_range` *or* `signature_range`, for reviewers who point at the function rather than the line. B03 is module-level, so it has no signature range (tier 2 = tier 1).
 - **Manual scoring.** `score.py --findings-csv` writes every finding; judge each against the bugs' `root_cause`, at any line.
 - **`shown_lines`** are the lines the reviewer must have been shown for `bug_lines_shown` to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap. Each comes with its text, which `run_reviews.py` checks against the workspace (`bug_line_mismatch`).
@@ -53,11 +53,11 @@ Each bug was applied alone to a clean copy and had to pass all of these checks:
 - At least one test fails.
 - No leftover tells: no unused names or orphaned comments from the edit. Checked by hand for all 14 bugs (see [Evidence vs tells](#evidence-vs-tells)).
 
-The clean repo passes all 562 tests (557 upstream plus 5 repro tests).
+The clean repo passes all 561 tests (557 upstream plus 4 repro tests).
 
-- **Caught by the upstream suite:** B01, B03, B08, B13, B14, B15, B16, B18, B19.
-- **Caught only by the repro tests** in `test_zz_repro.py`: B02, B06, B09, B10, B17. The upstream suite misses these, but each is a real behaviour change, and its repro test passes on clean code and fails with the bug. The repro tests were written by the same author as the bugs, so each one checks a contract **stated in the code itself**, recorded in the bug's `contract` field (e.g. B02: the `Backoff.delay` docstring says `attempt` is 1-based; B09: the guard's docstring says the input body is never mutated).
-- **All 14 bugs applied together** fail exactly the union of their individual failing tests (24), and no test is failed by more than one bug, so no bug masks or interacts with another.
+- **Caught by the upstream suite:** B01, B03, B08, B13, B14, B15, B16, B18, B19, B21.
+- **Caught only by the repro tests** in `test_zz_repro.py`: B06, B10, B17, B20. The upstream suite misses these, but each is a real behaviour change, and its repro test passes on clean code and fails with the bug. The repro tests were written by the same author as the bugs, so each one checks a contract **stated in the code itself**, recorded in the bug's `contract` field (e.g. B17: the budget is in tokens, by its setting name and verdict text, and `CHARS_PER_TOKEN` converts the character count to tokens elsewhere in the class). B20's contract comes from httpx, not the code: a response opened with `stream=True` must be closed even when reading it fails, which the streaming path in `pipeline.py` does in a `finally`. B20's repro test uses a custom response body that skips httpcore's own cleanup, so it checks that httpx rule, not a leak through llm-gauze's default transport.
+- **All 14 bugs applied together** fail exactly the union of their individual failing tests (25), and no test is failed by more than one bug, so no bug masks or interacts with another.
 
 ## Usage
 
@@ -75,14 +75,13 @@ To confirm the injections, copy `test_zz_repro.py` into that copy's `tests/` and
 
 ## Notes for the study
 
-- **Cross-file bugs:** B01, B02 and B03. Each is wrong only given a contract stated in another file (listed in `context_files`).
-- **Position in file:** the bugs span 38% to 100% of their files, none in the first third. That's a limitation of the suite (the first third of these files is mostly imports, docstrings and constants, but not only). Use `line_pos_pct` (from `position_pct`) as a covariate, and report it as a threat to validity.
+- **Cross-file bugs:** B01 and B03. Each is wrong only given a contract stated in another file. `context_files` lists files that help understand a bug; listing a file doesn't make a bug cross-file.
+- **Position in file:** the bugs span 42% to 100% of their files, none in the first third. That's a limitation of the suite (the first third of these files is mostly imports, docstrings and constants, but not only). Use `line_pos_pct` (from `position_pct`) as a covariate, and report it as a threat to validity.
 - **Provenance:** these bugs were written by an LLM (Claude), and the reviewer is an LLM. Disclose it in your threats to validity.
 
 ### Evidence vs tells
 
-A **tell** is a trace the injection leaves behind that a real bug of the same kind would not have: an unused import, an orphaned comment, code that is pointless only because of how the edit was made. Tells let a reviewer find the spot without understanding the bug, so the suite rejects them. **Evidence** is what a real bug of that kind genuinely looks like, and a careful reviewer is meant to use it. Three bugs have strong local evidence, all checked to be evidence, not tells:
+A **tell** is a trace the injection leaves behind that a real bug of the same kind would not have: an unused import, an orphaned comment, code that is pointless only because of how the edit was made. Tells let a reviewer find the spot without understanding the bug, so the suite rejects them. **Evidence** is what a real bug of that kind genuinely looks like, and a careful reviewer is meant to use it. Two bugs have strong local evidence, both checked to be evidence, not tells:
 
 - **B14:** `wait_for_total` raises `HeaderTimeoutError`, while its own docstring and error message say "total". This is what a real copy-paste error looks like. Because the evidence is two lines away, B14 is labelled **easy**.
-- **B09:** the variable is named `new_messages`, and the class docstring says the input body is never mutated. A real missing copy looks the same.
 - **B13:** after the early `return` in `except`, the following `if decoded is not None:` is nearly pointless (it only still matters for a JSON `null`). That is the bug's real consequence, not debris from the edit.

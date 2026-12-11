@@ -1,0 +1,15 @@
+diff --git a/source/app/remediation/overflow.py b/source/app/remediation/overflow.py
+index fa29d6d..4a0cf50 100644
+--- a/source/app/remediation/overflow.py
++++ b/source/app/remediation/overflow.py
+@@ -97,8 +97,5 @@ class MessageOverflowGuard(Transform):
+         return f"{self.warning}\n{content}"
+ 
+     def _bounded_prefix(self, content: str) -> str:
+-        """First line, capped at the threshold (guards a single-line blob)."""
+-        line = content.split("\n", 1)[0]
+-        if len(line) > self.threshold:
+-            return line[: self.threshold] + "..."
+-        return line
++        """First line of the content."""
++        return content.split("\n", 1)[0]

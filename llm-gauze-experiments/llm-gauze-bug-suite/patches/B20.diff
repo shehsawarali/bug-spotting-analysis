@@ -1,0 +1,23 @@
+diff --git a/source/app/proxy.py b/source/app/proxy.py
+index b59c0b6..d77e789 100644
+--- a/source/app/proxy.py
++++ b/source/app/proxy.py
+@@ -697,13 +697,11 @@ class Proxy:
+                         upstream = await wait_for_header(send, settings.header_timeout_seconds)
+                     else:
+                         upstream = await send
+-                    try:
+-                        status = upstream.status_code
+-                        resp_headers = dict(upstream.headers)
+-                        resp_body = await upstream.aread()
+-                        return status, resp_headers, resp_body
+-                    finally:
+-                        await upstream.aclose()
++                    status = upstream.status_code
++                    resp_headers = dict(upstream.headers)
++                    resp_body = await upstream.aread()
++                    await upstream.aclose()
++                    return status, resp_headers, resp_body
+ 
+                 if settings.total_deadline_enabled:
+                     upstream_status, resp_headers, resp_body = await wait_for_total(
