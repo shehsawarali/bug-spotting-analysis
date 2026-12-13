@@ -17,12 +17,19 @@ Recall has two automatic tiers (see bug_suite.json "taxonomy"):
   tier 2  tier 1, or a line of the enclosing function's signature or docstring
           (signature_range; null for module-level bugs such as B03).
 recall / false_positives are tier 1; recall_t2 / false_positives_t2 are tier 2.
-Findings that miss are classed with known_issues.json (lines in the clean files,
-shifted for injected bugs that add or remove lines above them):
+Findings that miss are classed with known_issues.json. Each entry gives a "line" or
+a "lines" range [first, last] (the whole statement) in the clean files; both ends
+are shifted for injected bugs that add or remove lines above them:
   "symptom"     -> downstream line of an injected bug (neither TP nor FP)
   "preexisting" -> real bug already in the upstream code (not an FP)
 Everything else is a false positive. Clean-control runs have no injected bugs,
 so their findings are all checked against known_issues.json.
+A symptom finding never credits its bug automatically. The "symptom_hits" column
+lists them (bug:file:line) so manual scoring can check whether the explanation
+names the bug's root cause.
+
+Findings are re-read from each run's saved final_text with run_reviews.parse_final,
+so older results are scored with the current parser (e.g. findings that span lines).
 Only runs with status "ok" are scored (older hand-made files without a status
 are accepted).
 """
@@ -34,6 +41,16 @@ import json
 import sys
 from collections import defaultdict
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from run_reviews import parse_final  # noqa: E402  (same parser the runner uses)
+
+
+def findings_of(run: dict) -> list[dict]:
+    """The run's findings, re-parsed from its final text when that was saved."""
+    if isinstance(run.get("final_text"), str):
+        return parse_final(run["final_text"])[0]
+    return run["findings"]
 
 
 def load_runs(paths: list[str]) -> list[tuple[Path, dict]]:
@@ -69,25 +86,33 @@ def bug_at(bugs: dict, ids: list, file: str, line: int, tier: int = 1) -> str | 
     return None
 
 
-def known_for(known: list, bugs: dict, ids: list) -> dict:
-    """Known issues keyed by (file, line) in one run's workspace.
+def known_for(known: list, bugs: dict, ids: list) -> list[tuple[str, int, int, dict]]:
+    """Known issues as (file, first line, last line, entry) in one run's workspace.
 
-    known_issues.json gives lines in the clean files. An injected bug that adds or
-    removes lines above an entry, in the same file, shifts it by that many lines, so
-    clean controls, subsets of bugs and the full suite all match the right line. A
-    symptom entry only applies when the bug it belongs to is injected.
+    known_issues.json gives a "line" or a "lines" range [first, last] in the clean
+    files. An injected bug that adds or removes lines above a line, in the same file,
+    shifts it by that many lines (each end of a range separately), so clean controls,
+    subsets of bugs and the full suite all match the right lines. A symptom entry only
+    applies when the bug it belongs to is injected.
     """
-    out = {}
+    def shifted(file: str, line: int) -> int:
+        for i in ids:
+            b = bugs[i]
+            if b["file"] == file and b["line"] < line:
+                line += b["edit"]["new"].count("\n") - b["edit"]["old"].count("\n")
+        return line
+
+    out = []
     for k in known:
         if k.get("kind") == "symptom" and k.get("of") not in ids:
             continue  # a symptom of a bug that isn't injected in this run
-        line = k["line"]
-        for i in ids:
-            b = bugs[i]
-            if b["file"] == k["file"] and b["line"] < k["line"]:
-                line += b["edit"]["new"].count("\n") - b["edit"]["old"].count("\n")
-        out[(k["file"], line)] = k
+        lo, hi = k.get("lines") or (k["line"], k["line"])
+        out.append((k["file"], shifted(k["file"], lo), shifted(k["file"], hi), k))
     return out
+
+
+def known_at(known: list, file: str, line: int) -> dict | None:
+    return next((k for f, lo, hi, k in known if f == file and lo <= line <= hi), None)
 
 
 def main() -> int:
@@ -113,15 +138,19 @@ def main() -> int:
         clean = bool(run.get("clean"))
         ids = [] if clean else (run.get("bug_ids") or [b for b in bugs])
         known = known_for(known_list, bugs, ids)
-        found, found2, fps, fps2, other = set(), set(), [], [], []
-        for k, f in enumerate(run["findings"]):
+        found, found2, fps, fps2, other, symptoms = set(), set(), [], [], [], []
+        for f in findings_of(run):
             key = (f["file"], int(f["line"]))
             hit, hit2 = bug_at(bugs, ids, *key), bug_at(bugs, ids, *key, tier=2)
-            kind = known[key]["kind"] if key in known else ""
+            entry = known_at(known, *key)
+            kind = entry["kind"] if entry else ""
+            known_of = (entry or {}).get("of", "")
             if hit is not None:
                 found.add(hit)
             elif kind:
                 other.append(f"{kind}:{key[0]}:{key[1]}")
+                if kind == "symptom":
+                    symptoms.append(f"{known_of}:{key[0]}:{key[1]}")
             else:
                 fps.append(f"{key[0]}:{key[1]}")
             if hit2 is not None:
@@ -133,6 +162,7 @@ def main() -> int:
                 "repeat": run.get("repeat", ""), "clean": clean, "file": key[0], "line": key[1],
                 "explanation": f.get("explanation", ""),
                 "tier1_bug": hit or "", "tier2_bug": hit2 or "", "known_kind": kind,
+                "known_of": known_of if hit is None else "",
             })
         missed = [i for i in ids if i not in found]
         # Per bug: was its line in anything the reviewer was shown? (recorded by run_reviews.py;
@@ -171,6 +201,12 @@ def main() -> int:
             "missed_never_shown": " ".join(i for i in missed if has_shown and not shown.get(i)),
             "missed_shown": " ".join(i for i in missed if has_shown and shown.get(i)),
             "fp_locations": " ".join(fps), "other_locations": " ".join(other),
+            # Symptom findings of bugs that were missed: check by hand whether the explanation
+            # names the root cause (if it does, manual scoring credits the bug).
+            "symptom_hits": " ".join(s for s in symptoms if s.split(":")[0] not in found),
+            # Cost and context, for the size analysis (blank for runs made before they were recorded).
+            "peak_context": (run.get("tokens") or {}).get("peak_context", ""),
+            "cost_usd": run.get("cost_usd", ""),
         })
 
     rows.sort(key=lambda r: (r["clean"], r["n"], str(r["repeat"])))
@@ -187,6 +223,11 @@ def main() -> int:
         print(f"{r['workspace'] or Path(r['run']).name:28} {r['n']:>3} {str(r['repeat']):>3} "
               f"{det:>6} {det2:>6} {seen:>6} {trunc:>5} {r['false_positives']:>3} "
               f"{r['false_positives_t2']:>3}  {miss}")
+    sym = [(r, s) for r in rows for s in r["symptom_hits"].split()]
+    if sym:
+        print("\nsymptom findings of missed bugs (check by hand whether they name the root cause):")
+        for r, s in sym:
+            print(f"  {r['workspace'] or Path(r['run']).name} r{r['repeat']}: {s}")
 
     by_n = defaultdict(list)
     for r in rows:

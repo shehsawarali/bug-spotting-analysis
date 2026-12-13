@@ -55,7 +55,7 @@ This starts in the background and takes hours (with the defaults: 8 workspaces Ã
 - `STOP: agent reached outside ...` means a run read something outside its workspace. That run is marked `leaked` and never scored. Report it with the `leak_evidence` from its result file, and don't resume until the user says so.
 - `STOP: the reviewer was not running inside ...` means OpenCode worked in the wrong folder. Report it; don't resume.
 - `STOP: agent modified ...` means a workspace changed. Report it; don't rebuild without the user.
-- Several `api_error` or `timeout` runs in a row usually mean the free model is rate-limited or unavailable. Run `./exp.sh stop`, report it, and wait. Never switch models.
+- Several `api_error` or `timeout` runs in a row usually mean the model is rate-limited or unavailable, or the user's Zen balance has run out. Run `./exp.sh stop`, report it, and wait. Never switch models.
 
 ## 5. Score
 
@@ -65,6 +65,6 @@ Only after `./exp.sh status` says no batch is running:
 ./exp.sh score
 ```
 
-This prints a table per review, mean recall by N (tier 1 and tier 2) and a per-bug detection grid, and writes `scores.csv`, `bug_scores.csv` and `findings.csv` (every finding, for manual scoring) to `results/<RUN_NAME>/`. Each missed bug is labelled **never shown** (its line was not in anything the agent was shown) or **shown** (it had the line and still missed the bug). To combine experiments, pass their folders, for example `./exp.sh score results/alice-deepseek-all14 results/bob-deepseek-all14`. Only combine folders whose `settings.txt` files match.
+This prints a table per review, mean recall by N (tier 1 and tier 2) and a per-bug detection grid, and writes `scores.csv`, `bug_scores.csv` and `findings.csv` (every finding, for manual scoring) to `results/<RUN_NAME>/`. Each missed bug is labelled **never shown** (its line was not in anything the agent was shown) or **shown** (it had the line and still missed the bug). To combine experiments, pass their folders, for example `./exp.sh score results/alice-qwen3.8-flash-s630 results/bob-qwen3.8-flash-s630`. Only combine folders whose `settings.txt` files match.
 
 Findings that aren't injected bugs count as false positives unless they're listed in `opencode-review/known_issues.json`. Report new candidates to the user instead of adding them yourself; each one has to be checked against the clean code first.

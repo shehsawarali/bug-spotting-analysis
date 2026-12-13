@@ -30,7 +30,7 @@ PROMPT="$SCRIPTS/review_prompt.txt"
 CONF="$EXP/experiment.conf"
 
 # --- settings: experiment.conf, with environment variables taking precedence ---
-KEYS="MODEL RUN_NAME BUG_SET N_MIN N_MAX N_STEP CLEAN_NS SEED ORDER ORDER_KEY REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT"
+KEYS="MODEL RUN_NAME BUG_SET N_MIN N_MAX N_STEP CLEAN_NS SEED ORDER ORDER_KEY OUTPUT_TOKEN_MAX REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT"
 for k in $KEYS; do eval "if [ -n \"\${$k+x}\" ]; then __env_$k=\"\${$k}\"; fi"; done
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF"
@@ -43,6 +43,7 @@ fi
 [ -n "$MODEL" ] || { echo "error: no MODEL set in experiment.conf and none in env-setup/opencode.json" >&2; exit 1; }
 BUG_SET="${BUG_SET:-all}"; N_MIN="${N_MIN:-14}"; N_MAX="${N_MAX:-34}"; N_STEP="${N_STEP:-4}"
 CLEAN_NS="${CLEAN_NS-14 34}"; SEED="${SEED:-630}"; ORDER="${ORDER:-shuffle}"; ORDER_KEY="${ORDER_KEY:-${USER:-me}-s${SEED}}"
+OUTPUT_TOKEN_MAX="${OUTPUT_TOKEN_MAX:-128000}"
 REPEATS="${REPEATS:-1}"; TIMEOUT="${TIMEOUT:-3600}"; RETRIES="${RETRIES:-2}"; PAUSE="${PAUSE:-5}"
 
 case "$RUN_NAME" in *[!A-Za-z0-9._-]*|"") echo "error: RUN_NAME may only use letters, digits, . _ -" >&2; exit 1 ;; esac
@@ -81,6 +82,7 @@ settings() {
   design
   printf 'MODEL=%s\nOPENCODE_VERSION=%s\nOPENCODE_JSON=%s\nREVIEW_PROMPT=%s\n' "$MODEL" "$OPENCODE_VERSION" "$(sha "$CONFIG")" "$(sha "$PROMPT")"
   [ "$ORDER" = alpha ] || printf 'ORDER=%s\nORDER_KEY=%s\n' "$ORDER" "$ORDER_KEY"
+  printf 'OUTPUT_TOKEN_MAX=%s\n' "$OUTPUT_TOKEN_MAX"
 }
 
 logged_in() {
@@ -98,6 +100,7 @@ runner_args() {
     --config "$CONFIG" --data-dir "$DATA" --prompt "$PROMPT" --model "$MODEL" --suite "$SUITE" \
     --opencode-version "$OPENCODE_VERSION" \
     --order "$ORDER" --order-seed "$SEED" --order-key "$ORDER_KEY" \
+    --output-token-max "$OUTPUT_TOKEN_MAX" \
     --timeout "$TIMEOUT" --retries "$RETRIES" --pause "$PAUSE"
 }
 
@@ -112,6 +115,7 @@ cmd_settings() {
   say "  Results (fixed at the first review)"
   say "    ORDER       $ORDER  (file order in git diff: shuffle = new random order per review)"
   [ "$ORDER" = alpha ] || say "    ORDER_KEY   $ORDER_KEY  (same key = same orders, e.g. across models)"
+  say "    OUTPUT_TOKEN_MAX  $OUTPUT_TOKEN_MAX  (most output tokens, reasoning included, per step)"
   say "  Running"
   say "    REPEATS     $REPEATS"
   say "    TIMEOUT     $TIMEOUT s"
@@ -147,7 +151,7 @@ cmd_setup() {
     say ""
     say "OpenCode needs your credentials. You need an OpenCode Zen API key:"
     say "  sign in at https://opencode.ai, open the console, and create an API key"
-    say "  (Zen may ask for billing details even for free models)."
+    say "  and add a balance: the model is paid per token."
     say "Choose 'OpenCode' (Zen) when asked for a provider, then paste the key."
     say ""
     if [ -t 0 ]; then

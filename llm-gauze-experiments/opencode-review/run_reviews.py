@@ -80,7 +80,12 @@ def parse_events(path: Path) -> dict:
     steps: list[list[str]] = [[]]
     tools: list[dict] = []
     errors: list = []
-    tokens = {"input": 0, "output": 0, "reasoning": 0}
+    # Summed over steps, except peak_context: the largest context (tokens.total) of any
+    # one step, a covariate for the size analysis. Almost all input arrives as cache
+    # reads and writes, so those are kept apart from uncached input.
+    tokens = {"input": 0, "output": 0, "reasoning": 0, "cache_read": 0, "cache_write": 0,
+              "peak_context": 0}
+    cost = 0.0
     finish_reason = None
     for raw in path.read_text(errors="replace").splitlines():
         raw = raw.strip()
@@ -102,37 +107,67 @@ def parse_events(path: Path) -> dict:
                           "output": str(state.get("output") or state.get("error") or "")})
         elif kind == "step_finish":
             finish_reason = part.get("reason")
-            for key in tokens:
-                tokens[key] += int((part.get("tokens") or {}).get(key) or 0)
+            t = part.get("tokens") or {}
+            cache = t.get("cache") or {}
+            for key in ("input", "output", "reasoning"):
+                tokens[key] += int(t.get(key) or 0)
+            tokens["cache_read"] += int(cache.get("read") or 0)
+            tokens["cache_write"] += int(cache.get("write") or 0)
+            tokens["peak_context"] = max(tokens["peak_context"], int(t.get("total") or 0))
+            cost += float(part.get("cost") or 0)
         elif kind == "error":
             errors.append(ev.get("error"))
     final = next(("".join(s) for s in reversed(steps) if "".join(s).strip()), "")
     return {"final_text": final, "tools": tools, "errors": errors,
-            "tokens": tokens, "finish_reason": finish_reason}
+            "tokens": tokens, "cost_usd": round(cost, 6), "finish_reason": finish_reason}
 
 
-def parse_final(text: str) -> tuple[list[dict], bool, int]:
-    """Return (findings, saw_DONE, count of non-conforming lines)."""
-    findings, done, junk = [], False, 0
-    for line in text.splitlines():
+# Where a finding object starts: "{" followed by one of the finding's keys.
+FINDING_START = re.compile(r'\{\s*"(?:file|line|explanation)"')
+# strict=False accepts literal newlines and tabs inside strings, which reviewers write
+# into explanations (e.g. a quoted '<think>...\n</think>').
+LENIENT_JSON = json.JSONDecoder(strict=False)
+
+
+def parse_final(text: str) -> tuple[list[dict], bool, int, list[str]]:
+    """Return (findings, saw_DONE, count of non-conforming lines, malformed findings).
+
+    Findings are JSON objects anywhere in the text, so one that spans several lines
+    still parses. Text that starts like a finding but can't be read as one is returned
+    in malformed (first 300 characters each), apart from ordinary prose, so a lost
+    finding is visible instead of only adding to the non-conforming count.
+    """
+    findings, malformed, spans = [], [], []
+    pos = 0
+    while (m := FINDING_START.search(text, pos)):
+        try:
+            obj, end = LENIENT_JSON.raw_decode(text, m.start())
+        except json.JSONDecodeError:
+            malformed.append(text[m.start():m.start() + 300])
+            pos = m.end()
+            continue
+        pos = end
+        try:
+            if not (isinstance(obj, dict) and {"file", "line"} <= obj.keys()):
+                raise ValueError("missing file or line")
+            findings.append({"file": re.sub(r"^\./", "", str(obj["file"])), "line": int(obj["line"]),
+                             "explanation": obj.get("explanation", "")})
+            spans.append((m.start(), end))
+        except (ValueError, TypeError):
+            malformed.append(text[m.start():min(end, m.start() + 300)])
+    # The rest of the text, with the parsed findings cut out, is DONE plus anything else.
+    rest = "".join(text[a:b] for a, b in zip([0] + [e for _, e in spans],
+                                             [s for s, _ in spans] + [len(text)]))
+    done, junk = False, 0
+    for line in rest.splitlines():
         line = line.strip().strip("`").strip()
         if not line or line.lower() in ("json", "jsonl"):
             continue
         if line == "DONE":
             done = True
             continue
-        if line.startswith("{"):
-            try:
-                obj = json.loads(line)
-                if {"file", "line"} <= obj.keys():
-                    obj["line"] = int(obj["line"])
-                    findings.append({"file": re.sub(r"^\./", "", str(obj["file"])), "line": obj["line"],
-                                     "explanation": obj.get("explanation", "")})
-                    continue
-            except (json.JSONDecodeError, ValueError, TypeError):
-                pass
         junk += 1
-    return findings, done, junk
+    return findings, done, junk, malformed
 
 
 def files_read(tools: list[dict], ws: Path) -> list[str]:
@@ -469,11 +504,21 @@ def save_session(args, ws: Path, env: dict, data_tmp: Path, events_path: Path) -
         m = re.search(r'"sessionID"\s*:\s*"(ses_[^"]+)"', events_path.read_text(errors="replace"))
         if not m:
             raise RuntimeError("no session id in the events log")
-        out = subprocess.run([args.opencode_bin, "export", m.group(1)], cwd=ws, env=env,
-                             capture_output=True, text=True, timeout=120)
+        # Write straight to a file, not through a pipe: OpenCode 1.19.4 exits before
+        # flushing a piped stdout, so a piped export is cut off at 163,840 bytes (with
+        # exit code 0). Checked: the same session exported to a file is complete.
+        dest = events_path.parent / f"session.{tag}.json"
+        partial = dest.with_suffix(".json.partial")
+        with partial.open("w") as fh:
+            out = subprocess.run([args.opencode_bin, "export", m.group(1)], cwd=ws, env=env,
+                                 stdout=fh, stderr=subprocess.PIPE, text=True, timeout=120)
         if out.returncode != 0:
             raise RuntimeError(f"opencode export failed: {out.stderr.strip()[-300:]}")
-        (events_path.parent / f"session.{tag}.json").write_text(out.stdout)
+        try:
+            json.loads(partial.read_text())
+        except ValueError as exc:
+            raise RuntimeError(f"export is not valid JSON (truncated?): {exc}; kept as {partial.name}")
+        partial.replace(dest)
     except Exception as exc:  # saving is a convenience; a review must never fail over it
         errors.append(f"session: {exc}")
     try:
@@ -523,7 +568,7 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
     duration = round(time.time() - started, 1)
 
     parsed = parse_events(events_path)
-    findings, done, junk = parse_final(parsed["final_text"])
+    findings, done, junk, malformed = parse_final(parsed["final_text"])
     read = files_read(parsed["tools"], ws)
     staged = meta["staged"]
     # Per bug: was its line in anything the reviewer was shown? Clean controls have no bugs.
@@ -562,6 +607,7 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
         "wrong_workspace_evidence": wrong_ws, "session_save_error": save_error,
         "status": status, "returncode": proc.returncode, "duration_s": duration,
         "findings": findings, "done": done, "nonconforming_lines": junk,
+        "malformed_findings": malformed,
         "files_read": read,
         "diff_output_truncated": diff_output_truncated(parsed["tools"]),
         "diff_order_calls": diff_order_calls(parsed["tools"], staged),
@@ -572,7 +618,8 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
                             for t in parsed["tools"]),
         "tool_calls": len(parsed["tools"]),
         "denied_tool_calls": sum(1 for t in parsed["tools"] if t["status"] == "error"),
-        "tokens": parsed["tokens"], "finish_reason": parsed["finish_reason"],
+        "tokens": parsed["tokens"], "cost_usd": parsed["cost_usd"],
+        "finish_reason": parsed["finish_reason"],
         "errors": parsed["errors"], "workspace_unchanged": unchanged,
         "final_text": parsed["final_text"],
     }
@@ -609,6 +656,9 @@ def main() -> int:
                     help="base seed for --order shuffle; combined with --order-key, workspace and repeat")
     ap.add_argument("--order-key", default="",
                     help="extra seed input (exp.sh passes ORDER_KEY: <you>-s<seed>, no model)")
+    ap.add_argument("--output-token-max", type=int,
+                    help="most output tokens (reasoning included) per step; passed to OpenCode as "
+                         "OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX (OpenCode's default is 32000)")
     ap.add_argument("--suite", type=Path,
                     help="bug_suite.json; needed to record, per bug, whether its line was shown")
     args = ap.parse_args()
@@ -635,6 +685,11 @@ def main() -> int:
            "OPENCODE_DISABLE_CLAUDE_CODE": "1", "OPENCODE_DISABLE_CLAUDE_CODE_PROMPT": "1",
            "OPENCODE_DISABLE_CLAUDE_CODE_SKILLS": "1", "OPENCODE_DISABLE_EXTERNAL_SKILLS": "1",
            "OPENCODE_DISABLE_PROJECT_CONFIG": "1"}
+    if args.output_token_max:
+        # OpenCode caps output per step at min(model limit, this); unset, it uses 32000.
+        env["OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX"] = str(args.output_token_max)
+    else:
+        env.pop("OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX", None)
     if args.config:
         # Isolated mode: only the study config is loaded.
         config_dir = None
@@ -710,6 +765,7 @@ def main() -> int:
                 res = run_once(args, ws, meta, prompt, events_path, run_env)
                 record = {
                     "model": model, "variant": args.variant, "opencode_version": version,
+                    "output_token_max": args.output_token_max,
                     "workspace": name, "n": meta["N"], "K": meta["K"],
                     "distractor_count": meta["distractor_count"], "clean": meta["clean"],
                     "bug_ids": [] if meta["clean"] else meta["bug_ids"],
@@ -734,6 +790,9 @@ def main() -> int:
                 if res["blocked_outside_attempts"]:
                     print(f"    note: {len(res['blocked_outside_attempts'])} attempt(s) to reach outside "
                           "the workspace were blocked by OpenCode")
+                if res["malformed_findings"]:
+                    print(f"    note: {len(res['malformed_findings'])} finding(s) could not be parsed "
+                          f"(see malformed_findings in {result_path})")
                 if res["status"] == "ok":
                     break
                 time.sleep(args.pause * 4)

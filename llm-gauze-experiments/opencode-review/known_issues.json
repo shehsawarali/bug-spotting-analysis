@@ -3,8 +3,12 @@
    "note": "UnboundLocalError site in the buffered retry loop; caused by B01, not a separate bug."},
   {"file": "source/app/proxy.py", "line": 860, "kind": "preexisting",
    "note": "Unguarded json.loads(current_body) in _forward_streaming; empty body raises JSONDecodeError. Confirmed on clean f4ec37a."},
-  {"file": "source/app/proxy.py", "line": 169, "kind": "preexisting",
-   "note": "_streaming_feature_enabled omits empty_stop_detection_enabled, though empty-stop only runs on the streaming path. Confirmed by code reading."},
-  {"file": "source/app/proxy.py", "line": 1118, "kind": "preexisting",
-   "note": "Verdict-branch _StreamResult omits status/attempt/max_attempts/duration that later pass records read. Confirmed by code reading."}
+  {"file": "source/app/proxy.py", "lines": [169, 179], "kind": "preexisting",
+   "note": "_streaming_feature_enabled omits empty_stop_detection_enabled, though empty-stop only runs on the streaming path. Range is the whole return any(...) statement. Confirmed by code reading."},
+  {"file": "source/app/proxy.py", "lines": [1118, 1123], "kind": "preexisting",
+   "note": "Verdict-branch _StreamResult omits status/attempt/max_attempts/duration that later pass records read. Range is the whole return statement. Confirmed by code reading."},
+  {"file": "source/app/proxy.py", "line": 1106, "kind": "preexisting",
+   "note": "_stream_once increments requests_total for every loop/runaway/stall verdict, before the ladder decides to remediate; a remediated request that then succeeds is counted again as success (line 1519), though telemetry.py documents the counter as 'by final outcome'. Confirmed by code reading on clean f4ec37a."},
+  {"file": "source/app/remediation/loop_retry.py", "line": 82, "kind": "preexisting",
+   "note": "_nudge does round(body[key] + self.increment, 4) for any client-submitted value; a null or string temperature/penalty raises TypeError, and step.apply (proxy.py:895) isn't wrapped. Confirmed by code reading on clean f4ec37a."}
 ]

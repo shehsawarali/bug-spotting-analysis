@@ -35,9 +35,9 @@ Run `./exp.sh` on its own to list the commands. You can also ask Claude Code to 
 
 ## Credentials
 
-The reviewer runs on OpenCode's hosted model **DeepSeek V4.1 Flash Free** (`opencode/deepseek-v4.1-flash-free`). Using it requires **your own OpenCode Zen API key**:
+The reviewer runs on OpenCode's hosted model **Qwen3.8 Flash** (`opencode/qwen3.8-flash`). Using it requires **your own OpenCode Zen API key** with a balance on it:
 
-1. Sign in at [opencode.ai](https://opencode.ai), open the console and create an API key. Zen may ask for billing details even for free models.
+1. Sign in at [opencode.ai](https://opencode.ai), open the console, create an API key and add a balance. The model is paid per token (pay-as-you-go).
 2. Run `./exp.sh setup`. When OpenCode asks for a provider, choose **OpenCode** (Zen), then paste your key.
 
 Your key is saved in **`env-setup/opencode-data/`**, the study's own OpenCode data folder. It also holds your review sessions. This folder:
@@ -51,7 +51,9 @@ To log in again or switch keys, run this from `llm-gauze-experiments/`:
 XDG_DATA_HOME="$PWD/env-setup/opencode-data" opencode auth login
 ```
 
-The model is free only for a limited time. If it disappears mid-study, stop and agree on a replacement as a team. A new model means a new `RUN_NAME`; never mix models within one set of results.
+**Why not DeepSeek V4.1 Flash.** The first pilot used it (free, then paid). None of its 6 reviews produced a clean answer: three were cut off mid-reasoning at OpenCode's default 32,000-token output cap (now raised with `OUTPUT_TOKEN_MAX`), one typed its tool calls out as text, one ended its turn with an empty reply, and one wrote 6 findings four times with `"..."` explanations before repeating itself until cut off.
+
+If the model disappears or its terms change mid-study, stop and agree on a replacement as a team. A new model means a new `RUN_NAME`; never mix models within one set of results.
 
 ## How an experiment works
 
@@ -91,6 +93,7 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 | `SEED` | `630` | Order in which distractor files are added, and the base seed for `ORDER=shuffle`. |
 | `ORDER` | `shuffle` | File order in the reviewer's `git diff --cached`. `shuffle`: a new random order per review, seeded by `SEED`, `ORDER_KEY`, workspace and repeat; retries see the same order. |
 | `ORDER_KEY` | `<you>-s<SEED>` | Extra seed input for `shuffle`. Runs with the same key get the same orders: by default your runs of different models are paired, and teammates' runs differ. `alpha`: git's alphabetical order, which ties each bug file to a fixed position. |
+| `OUTPUT_TOKEN_MAX` | `128000` | Most output tokens, reasoning included, the model may produce in one step. OpenCode's own default is 32,000, which cut reviews off mid-reasoning in the pilot. Fixed at the first review. |
 | `REPEATS` | `1` | Reviews per workspace. |
 | `TIMEOUT` | `3600` | Seconds before one review is killed (1 hour). |
 | `RETRIES` | `2` | Extra attempts for a review that fails. |
@@ -122,11 +125,11 @@ If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue
   - saw its files in the order that was set (`order=ok`), checked within each `git diff` output the agent got. `order=not checked` means no output showed two or more files.
 
   These test reviews count as repeat 1 and aren't redone by `run`. Note how long the largest review took: if it's more than about an hour, raise `TIMEOUT`.
-- **`./exp.sh run` starts the batch in the background** and returns immediately. With the defaults that's 8 workspaces (6 sizes plus 2 clean controls) × 1 review = 8 reviews per seed. On the free tier a review can take from a few minutes to an hour, so expect the batch to run for hours, often overnight.
+- **`./exp.sh run` starts the batch in the background** and returns immediately. With the defaults that's 8 workspaces (6 sizes plus 2 clean controls) × 1 review = 8 reviews per seed. A review can take from a few minutes to an hour, so expect the batch to run for hours, often overnight.
 - **Keep the computer awake and online.** On macOS, `exp.sh` prevents idle sleep while the batch runs, but closing a laptop lid still suspends it. Plug it in and keep it open.
 - **It's resumable.** If the batch stops for any reason, `./exp.sh run` continues where it left off and skips finished reviews.
 - **It stops itself** if a review reached outside its workspace (`STOP: agent reached outside ...`), wasn't running in its workspace at all (`STOP: the reviewer was not running inside ...`), or changed its workspace (`STOP: agent modified ...`). Look at that review's result file before resuming.
-- **Several `api_error` or `timeout` results in a row** usually mean the free model is rate-limited or unavailable. Run `./exp.sh stop`, wait, and try again later.
+- **Several `api_error` or `timeout` results in a row** usually mean the model is rate-limited or unavailable, or your Zen balance has run out. Run `./exp.sh stop`, check your balance in the console, wait, and try again later.
 
 ## Results and scoring
 
@@ -157,15 +160,23 @@ Next to them, `settings.txt`, `experiment.conf.snapshot` and `config_snapshot/` 
 
 It also writes `scores.csv` (one row per review), `bug_scores.csv` (one row per review and bug: detected at each tier, whether its line was shown, and its file's position in the diff the reviewer was given, `presented_pos`) and `findings.csv` (every finding, for manual scoring). Use `bug_scores.csv` for per-bug and position analyses. In `scores.csv`, each missed bug is labelled **never shown** (its line was not in anything the reviewer was shown) or **shown** (the reviewer had the line and still missed the bug). That's the difference between a review that didn't cover the whole pull request and one that read the code without noticing the bug.
 
-A finding that isn't an injected bug is a **false positive**, unless it's listed in `opencode-review/known_issues.json`. Its line numbers are for the clean files; `score.py` shifts an entry when an injected bug above it adds or removes lines. A `symptom` entry only counts when the bug it belongs to is injected. That file holds:
+A finding that isn't an injected bug is a **false positive**, unless it's listed in `opencode-review/known_issues.json`. Each entry gives a `line`, or a `lines` range `[first, last]` covering the whole statement when it spans several lines, so a finding anywhere in that statement matches. Line numbers are for the clean files; `score.py` shifts an entry when an injected bug above it adds or removes lines. A `symptom` entry only counts when the bug it belongs to is injected. That file holds:
 - real bugs already present in llm-gauze, which the reviewer found (`preexisting`);
 - lines where an injected bug's effect shows up (`symptom`).
 
 Add an entry only after checking it against the clean code in `llm-gauze-clean/`.
 
+A symptom finding never credits its bug automatically. `score` lists the symptom findings of missed bugs (the `symptom_hits` column in `scores.csv`); check each one by hand, and credit the bug if the explanation names its root cause.
+
+`score.py` re-reads each review's findings from its saved final message, so findings that span several lines are scored even in results made before the parser handled them. A finding that still can't be parsed is listed in the result file's `malformed_findings` and noted in the batch log. Result files also record cache reads and writes, the peak context of any step (`tokens.peak_context`) and the cost (`cost_usd`); `scores.csv` carries `peak_context` and `cost_usd` for the size analysis.
+
 ### Manual scoring
 
 `findings.csv` lists every finding (`file`, `line`, `explanation`) with its review and the automatic result. Judge each one against the bugs' `root_cause` in `llm-gauze-bug-suite/bug_suite.json`: it counts if the explanation names the root cause, at any line; the right line for the wrong reason, or only a symptom, doesn't.
+
+### Review behaviour
+
+Recall counts only what the reviewer reported. How it got there (bugs it noticed but didn't report, test awareness, reading strategy) is analysed afterwards from the raw results, not by `score.py`. [analysis.md](analysis.md) lists the recorded metrics and what to read from the sessions.
 
 ### Sharing results
 
@@ -183,7 +194,7 @@ The workspaces stay in `WORKSPACES_ROOT`, outside the repo, one folder per `RUN_
 To score several experiments together, for example teammates' repeats of the same settings, pass their folders:
 
 ```bash
-./exp.sh score results/alice-deepseek-v4.1-flash-free-s630 results/bob-deepseek-v4.1-flash-free-s630
+./exp.sh score results/alice-qwen3.8-flash-s630 results/bob-qwen3.8-flash-s630
 ```
 
 Only combine folders whose `settings.txt` files match.
@@ -194,6 +205,7 @@ Only combine folders whose `settings.txt` files match.
 |---|---|---|
 | `exp.sh` | The one script you run. Each step is a separate command. | yes |
 | `rationale.md` | Why the experiment is designed this way: bug taxonomy, difficulty, settings, file order, with paper references. | yes |
+| `analysis.md` | How to analyse the reviewer's behaviour from the raw results: what is recorded and what to look for. | yes |
 | `experiment.conf` | The control variables. | yes |
 | `llm-gauze-bug-suite/` | The bugs and **the answer key** (details below). | yes |
 | `env-setup/` | The reviewer's configuration, and your OpenCode login (details below). | `opencode.json` only |
