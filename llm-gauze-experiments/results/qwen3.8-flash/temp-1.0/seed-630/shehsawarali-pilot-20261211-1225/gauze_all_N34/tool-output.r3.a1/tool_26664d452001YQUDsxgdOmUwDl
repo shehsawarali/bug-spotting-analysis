@@ -1,0 +1,3550 @@
+diff --git a/source/app/analysis/digests.py b/source/app/analysis/digests.py
+new file mode 100644
+index 0000000..409ba29
+--- /dev/null
++++ b/source/app/analysis/digests.py
+@@ -0,0 +1,780 @@
++"""Ready-made digests for the questions that recur when reading recordings.
++
++Each digest consumes a stream of records (already read/filtered/projected as
++needed) and emits one compact, machine-readable summary:
++
++``stuck``
++    Why is a run stuck?  Abort timeline, per-request abort/resubmission/retry
++    counts, stall false-positives, and retry storms.
++
++``endpoint``
++    What problems talking to the LLM endpoint?  Transport-error and HTTP-status
++    breakdowns, retryable classification, and the per-request retry
++    distribution.
++
++``remediation``
++    Which errors occurred, which rung fired, and did the ladder succeed or hit
++    a cap?  Errors joined with pass records and the final ladder summary.
++
++``narrative``
++    What happened in domain terms?  The ordered tool/MCP call sequence (calls
++    joined to their results) and a prose-ish reconstruction of the turn.
++"""
++
++from __future__ import annotations
++
++import json
++from collections import Counter
++from typing import Any, Callable, Iterable
++
++from app.analysis.classify import (
++    content_text,
++    diagnosis,
++    error_entry,
++    is_abort,
++    is_attempt,
++    is_final,
++    is_pass,
++    nested,
++    normalise_tool_call,
++    pass_rung,
++    record_kind,
++    record_rungs,
++    request_messages,
++    response_messages,
++)
++
++_MAX_SUMMARY_TEXT = 200
++
++
++def _bucket(value: Any) -> str:
++    if value is None:
++        return "unknown"
++    if isinstance(value, bool):
++        return "true" if value else "false"
++    return str(value)
++
++
++def _counts(counter: Counter) -> dict[str, int]:
++    return {key: counter[key] for key in sorted(counter, key=lambda item: (-counter[item], item))}
++
++
++def _timestamp(record: dict) -> float:
++    value = record.get("timestamp")
++    if value is None:
++        return 0.0
++    try:
++        return float(value)
++    except (TypeError, ValueError):
++        return 0.0
++
++
++def _clip_text(value: Any, limit: int) -> Any:
++    """Truncate long strings (and nested argument values) for compact output."""
++    if not isinstance(value, str):
++        return value
++    if limit <= 0 or len(value) <= limit:
++        return value
++    return value[:limit] + "…"
++
++
++def _chars(value: Any) -> int:
++    if value is None:
++        return 0
++    if isinstance(value, str):
++        return len(value)
++    return len(json.dumps(value, ensure_ascii=False, default=str))
++
++
++def _has_value(value: Any) -> bool:
++    if value is None:
++        return False
++    if isinstance(value, str):
++        return bool(value.strip())
++    return bool(value)
++
++
++def _changes(value: Any) -> list:
++    """Normalise a record's ``tool_repair``/``think_cleanup`` tail to a list."""
++    if isinstance(value, list):
++        return value
++    return [value] if value else []
++
++
++def _unique_changes(values: Iterable[Any]) -> list:
++    """Flatten repeated changes across attempts, preserving first occurrence."""
++    seen: set[str] = set()
++    unique = []
++    for value in values:
++        signature = json.dumps(value, sort_keys=True, default=str)
++        if signature in seen:
++            continue
++        seen.add(signature)
++        unique.append(value)
++    return unique
++
++
++def _group_records(records: Iterable[dict]) -> dict[str, list[dict]]:
++    groups: dict[str, list[dict]] = {}
++    for record in records:
++        request_id = record.get("request_id")
++        key = request_id if isinstance(request_id, str) and request_id else "unknown"
++        groups.setdefault(key, []).append(record)
++    return groups
++
++
++def _attempt_count(group: list[dict]) -> int:
++    attempts = [record for record in group if is_attempt(record)]
++    highest = 0
++    for record in attempts:
++        try:
++            highest = max(highest, int(record.get("attempt") or 1))
++        except (TypeError, ValueError):
++            continue
++    return max(len(attempts), highest)
++
++
++def _request_summary(request_id: str, group: list[dict]) -> dict:
++    aborts = [record for record in group if is_abort(record)]
++    passes = [record for record in group if is_pass(record)]
++    attempts = _attempt_count(group)
++    rung_counts: Counter = Counter()
++    for record in passes:
++        rung_counts[pass_rung(record) or "unknown"] += 1
++    abort_kinds: Counter = Counter()
++    for record in aborts:
++        abort_kinds[_bucket(record.get("abort_kind"))] += 1
++    last = group[-1] if group else {}
++    return {
++        "request_id": request_id,
++        "started": _timestamp(group[0]) if group else None,
++        "ended": _timestamp(last) if group else None,
++        "last_outcome": last.get("outcome"),
++        "aborts": len(aborts),
++        "abort_kinds": _counts(abort_kinds),
++        "attempts": attempts,
++        "retries": max(attempts - 1, 0),
++        "resubmissions": sum(rung_counts.values()),
++        "rungs": _counts(rung_counts),
++        "ended_with_abort": bool(aborts) and record_kind(last) == "abort",
++    }
++
++
++def stuck(
++    records: Iterable[dict], *, retry_storm_threshold: int = 1, include_idle: bool = False
++) -> dict:
++    """Why is this run stuck?  Abort timeline + per-request counts.
++
++    By default only requests with an abort, a resubmission or a retry are
++    listed under ``requests`` (the totals still count every request); pass
++    ``include_idle=True`` to list idle requests too.
++    """
++    records = list(records)
++    groups = _group_records(records)
++
++    timeline: list[dict] = []
++    abort_kinds: Counter = Counter()
++    stalled_with_output: list[dict] = []
++    for record in records:
++        if not is_abort(record):
++            continue
++        abort_kind = record.get("abort_kind")
++        abort_kinds[_bucket(abort_kind)] += 1
++        entry = {
++            "timestamp": _timestamp(record),
++            "request_id": record.get("request_id") or "unknown",
++            "attempt": record.get("attempt"),
++            "abort_kind": abort_kind,
++            "abort_stream": record.get("abort_stream"),
++            "abort_reason": record.get("abort_reason"),
++            "abort_details": record.get("abort_details"),
++            "partial_content_chars": _chars(record.get("partial_content")),
++            "partial_reasoning_chars": _chars(record.get("partial_reasoning")),
++            "partial_tool_calls": len(record.get("partial_tool_calls") or []),
++        }
++        timeline.append(entry)
++        if abort_kind == "stalled":
++            signals = [
++                field
++                for field in ("partial_content", "partial_reasoning", "partial_tool_calls")
++                if _has_value(record.get(field))
++            ]
++            if signals:
++                stalled_with_output.append({**entry, "signals": signals})
++
++    requests = [_request_summary(request_id, group) for request_id, group in groups.items()]
++    if not include_idle:
++        requests = [
++            request
++            for request in requests
++            if request["aborts"] or request["resubmissions"] or request["retries"]
++        ]
++    retry_storms = sorted(
++        (request for request in requests if request["retries"] >= retry_storm_threshold),
++        key=lambda request: (-request["retries"], request["request_id"]),
++    )
++    passes = sum(1 for record in records if is_pass(record))
++    return {
++        "digest": "stuck",
++        "records": len(records),
++        "totals": {
++            "requests": len(groups),
++            "aborts": sum(abort_kinds.values()),
++            "passes": passes,
++            "attempts": sum(1 for record in records if is_attempt(record)),
++        },
++        "abort_kinds": _counts(abort_kinds),
++        "timeline": timeline,
++        "stall_false_positives": stalled_with_output,
++        "retry_storms": retry_storms,
++        "requests": requests,
++    }
++
++
++def endpoint(records: Iterable[dict], *, include_idle: bool = False) -> dict:
++    """What problems talking to the LLM endpoint?
++
++    By default only requests with a retry or an error are listed under
++    ``requests``; pass ``include_idle=True`` to list every request.
++    """
++    records = list(records)
++    attempts = [record for record in records if is_attempt(record)]
++    errors = [record for record in attempts if record.get("outcome") != "success"]
++
++    errors_by_outcome: Counter = Counter()
++    errors_by_type: Counter = Counter()
++    upstream_by_reason: Counter = Counter()
++    http_by_status: Counter = Counter()
++    http_by_reason: Counter = Counter()
++    context_by_reason: Counter = Counter()
++    retryable_counts: Counter = Counter()
++    for record in errors:
++        outcome = _bucket(record.get("outcome"))
++        errors_by_outcome[outcome] += 1
++        error = error_entry(record)
++        if error:
++            errors_by_type[_bucket(error.get("type"))] += 1
++        reason = diagnosis(record).get("reason")
++        if record.get("outcome") == "upstream_failure" and reason:
++            upstream_by_reason[_bucket(reason)] += 1
++        if record.get("outcome") == "http_error":
++            http_by_status[_bucket(record.get("status"))] += 1
++            if reason:
++                http_by_reason[_bucket(reason)] += 1
++        if record.get("outcome") == "context_window_exceeded" and reason:
++            context_by_reason[_bucket(reason)] += 1
++        if diagnosis(record):
++            retryable_counts[_bucket(bool(diagnosis(record).get("retryable")))] += 1
++
++    groups = _group_records(records)
++    retry_distribution: Counter = Counter()
++    requests: list[dict] = []
++    for request_id, group in groups.items():
++        attempt_count = _attempt_count(group)
++        if not attempt_count:
++            continue
++        retry_distribution[_bucket(max(attempt_count - 1, 0))] += 1
++        group_errors = [
++            record for record in group if is_attempt(record) and record.get("outcome") != "success"
++        ]
++        requests.append(
++            {
++                "request_id": request_id,
++                "attempts": attempt_count,
++                "retries": max(attempt_count - 1, 0),
++                "error_outcomes": _counts(
++                    Counter(_bucket(record.get("outcome")) for record in group_errors)
++                ),
++                "statuses": _counts(
++                    Counter(_bucket(record.get("status")) for record in group_errors)
++                ),
++                "reasons": _counts(
++                    Counter(
++                        _bucket(diagnosis(record).get("reason"))
++                        for record in group_errors
++                        if diagnosis(record).get("reason")
++                    )
++                ),
++            }
++        )
++
++    if not include_idle:
++        requests = [
++            request for request in requests if request["retries"] or request["error_outcomes"]
++        ]
++
++    return {
++        "digest": "endpoint",
++        "records": len(records),
++        "totals": {
++            "attempts": len(attempts),
++            "errors": len(errors),
++            "successful_attempts": len(attempts) - len(errors),
++        },
++        "error_outcomes": _counts(errors_by_outcome),
++        "upstream_failures": {
++            "count": sum(1 for record in errors if record.get("outcome") == "upstream_failure"),
++            "by_error_type": _counts(errors_by_type),
++            "by_reason": _counts(upstream_by_reason),
++        },
++        "http_errors": {
++            "count": sum(1 for record in errors if record.get("outcome") == "http_error"),
++            "by_status": _counts(http_by_status),
++            "by_reason": _counts(http_by_reason),
++        },
++        "context_window_exceeded": sum(
++            1 for record in errors if record.get("outcome") == "context_window_exceeded"
++        ),
++        "context_window_reasons": _counts(context_by_reason),
++        "retryable": _counts(retryable_counts),
++        "retry_distribution": _counts(retry_distribution),
++        "requests": sorted(
++            requests, key=lambda request: (-request["retries"], request["request_id"])
++        ),
++    }
++
++
++def _error_summary(record: dict) -> dict:
++    return {
++        "timestamp": _timestamp(record),
++        "outcome": record.get("outcome"),
++        "attempt": record.get("attempt"),
++        "status": record.get("status"),
++        "error_type": error_entry(record).get("type"),
++        "reason": diagnosis(record).get("reason"),
++        "retryable": diagnosis(record).get("retryable"),
++    }
++
++
++def _pass_summary(record: dict) -> dict:
++    rung = pass_rung(record)
++    block = nested(record, rung) if rung else {}
++    entry = {
++        "timestamp": _timestamp(record),
++        "attempt": record.get("attempt"),
++        "rung": rung,
++        "mode": block.get("mode"),
++        "resource_chars": block.get("resource_chars"),
++        "resource_lines": block.get("resource_lines"),
++        "has_pre_remediation_body": record.get("pre_remediation_body") is not None,
++        "has_resubmitted_body": block.get("resubmitted_body") is not None,
++    }
++    return entry
++
++
++def _final_summary(record: dict) -> dict:
++    rungs = {}
++    for rung in record_rungs(record):
++        block = nested(record, rung)
++        rungs[rung] = {
++            "attempts": block.get("attempts"),
++            "outcome": block.get("outcome"),
++        }
++    return {
++        "rounds": record.get("rounds", 0) or 0,
++        "remediation_seconds": record.get("remediation_seconds"),
++        "remediation_exhausted": record.get("remediation_exhausted"),
++        "rungs": rungs,
++    }
++
++
++def remediation(records: Iterable[dict], *, include_idle: bool = False) -> dict:
++    """Which errors occurred and how were they remedied?
++
++    By default only requests that had an error, a remediation pass or a
++    non-trivial final ladder summary are listed; totals still count every
++    request.  Pass ``include_idle=True`` to list every request.
++    """
++    records = list(records)
++    groups = _group_records(records)
++
++    error_reasons: Counter = Counter()
++    rung_counts: Counter = Counter()
++    cap_trips: Counter = Counter({"rounds": 0, "time": 0})
++    exhausted_rungs: Counter = Counter()
++
++    all_requests: list[dict] = []
++    for request_id, group in groups.items():
++        errors = [
++            record for record in group if is_attempt(record) and record.get("outcome") != "success"
++        ]
++        passes = [record for record in group if is_pass(record)]
++        final_record = next((record for record in reversed(group) if is_final(record)), None)
++
++        for record in errors:
++            error_reasons[_bucket(diagnosis(record).get("reason"))] += 1
++        for record in passes:
++            rung_counts[pass_rung(record) or "unknown"] += 1
++
++        final = _final_summary(final_record) if final_record is not None else None
++        if final is not None:
++            exhausted = final.get("remediation_exhausted")
++            if exhausted in ("rounds", "time"):
++                cap_trips[str(exhausted)] += 1
++            for rung, block in final["rungs"].items():
++                if block.get("outcome") == "exhausted":
++                    exhausted_rungs[rung] += 1
++
++        chain = [
++            f"{_bucket(record.get('outcome'))}: "
++            f"{diagnosis(record).get('reason') or record.get('status') or 'error'}"
++            for record in errors
++        ]
++        chain.extend(pass_rung(record) or "unknown" for record in passes)
++        if final_record is not None:
++            chain.append("success")
++        elif errors:
++            chain.append(_bucket(group[-1].get("outcome")))
++
++        if final_record is not None:
++            status = "remediated" if errors or passes else "clean"
++        elif errors:
++            status = "unresolved"
++        else:
++            status = "clean"
++
++        all_requests.append(
++            {
++                "request_id": request_id,
++                "status": status,
++                "errors": [_error_summary(record) for record in errors],
++                "passes": [_pass_summary(record) for record in passes],
++                "final": final,
++                "chain": chain,
++            }
++        )
++
++    totals = {
++        "requests": len(groups),
++        "errors": sum(len(request["errors"]) for request in all_requests),
++        "passes": sum(len(request["passes"]) for request in all_requests),
++        "resolved": sum(
++            1 for request in all_requests if request["status"] in ("clean", "remediated")
++        ),
++        "unresolved": sum(1 for request in all_requests if request["status"] == "unresolved"),
++    }
++    requests = all_requests
++    if not include_idle:
++        requests = [
++            request
++            for request in all_requests
++            if request["errors"]
++            or request["passes"]
++            or (
++                request["final"] is not None
++                and (
++                    request["final"]["rounds"]
++                    or request["final"]["remediation_exhausted"]
++                    or any(
++                        block.get("outcome") == "exhausted"
++                        for block in request["final"]["rungs"].values()
++                    )
++                )
++            )
++        ]
++    return {
++        "digest": "remediation",
++        "records": len(records),
++        "totals": totals,
++        "error_reasons": _counts(error_reasons),
++        "rung_counts": _counts(rung_counts),
++        "cap_trips": {key: cap_trips[key] for key in ("rounds", "time")},
++        "exhausted_rungs": _counts(exhausted_rungs),
++        "requests": requests,
++    }
++
++
++def _conversation_messages(group: list[dict]) -> list[dict]:
++    """Merge a request's message history across attempts, preserving order."""
++    messages: list[dict] = []
++    seen: set[str] = set()
++
++    def add(candidates: Iterable[dict]) -> None:
++        for message in candidates:
++            signature = json.dumps(message, sort_keys=True, default=str)
++            if signature in seen:
++                continue
++            seen.add(signature)
++            messages.append(message)
++
++    for record in group:
++        add(request_messages(record))
++    for record in group:
++        add(response_messages(record))
++    return messages
++
++
++def _ordered_tool_calls(messages: list[dict], limit: int) -> list[dict]:
++    """Calls in conversation order, each joined to its result when present."""
++    calls: list[dict] = []
++    by_id: dict[str, dict] = {}
++    for message in messages:
++        role = message.get("role")
++        if role == "assistant":
++            raw_calls = message.get("tool_calls")
++            if not isinstance(raw_calls, list):
++                continue
++            for raw_call in raw_calls:
++                call = normalise_tool_call(raw_call)
++                if call is None:
++                    continue
++                entry = {
++                    "id": call["id"],
++                    "name": call["name"],
++                    "arguments": _clip_text(call["arguments"], limit),
++                    "result": None,
++                }
++                calls.append(entry)
++                if isinstance(call["id"], str):
++                    by_id[call["id"]] = entry
++        elif role == "tool":
++            call_id = message.get("tool_call_id")
++            result = _clip_text(content_text(message.get("content")), limit)
++            target = by_id.get(call_id) if isinstance(call_id, str) else None
++            if target is not None:
++                target["result"] = result
++            else:
++                calls.append(
++                    {
++                        "id": call_id,
++                        "name": message.get("name"),
++                        "arguments": None,
++                        "result": result,
++                    }
++                )
++    return calls
++
++
++def _conversation_events(messages: list[dict], limit: int) -> list[dict]:
++    events = []
++    for message in messages:
++        role = message.get("role")
++        if role == "user":
++            events.append(
++                {"kind": "user", "content": _clip_text(content_text(message.get("content")), limit)}
++            )
++        elif role == "assistant":
++            raw_calls = message.get("tool_calls")
++            calls = []
++            if isinstance(raw_calls, list):
++                for raw_call in raw_calls:
++                    call = normalise_tool_call(raw_call)
++                    if call is not None:
++                        calls.append(
++                            {
++                                "name": call["name"],
++                                "arguments": _clip_text(call["arguments"], limit),
++                            }
++                        )
++            events.append(
++                {
++                    "kind": "assistant",
++                    "content": _clip_text(content_text(message.get("content")), limit),
++                    "tool_calls": calls,
++                }
++            )
++        elif role == "tool":
++            events.append(
++                {
++                    "kind": "tool_result",
++                    "tool_call_id": message.get("tool_call_id"),
++                    "name": message.get("name"),
++                    "content": _clip_text(content_text(message.get("content")), limit),
++                }
++            )
++    return events
++
++
++def _record_events(group: list[dict]) -> list[dict]:
++    events = []
++    for record in group:
++        kind = record_kind(record)
++        if kind == "abort":
++            events.append(
++                {
++                    "timestamp": _timestamp(record),
++                    "kind": "abort",
++                    "abort_kind": record.get("abort_kind"),
++                    "abort_reason": record.get("abort_reason"),
++                    "partial_content": _clip_text(record.get("partial_content"), _MAX_SUMMARY_TEXT),
++                }
++            )
++        elif kind == "pass":
++            events.append(
++                {
++                    "timestamp": _timestamp(record),
++                    "kind": "remediation_pass",
++                    "rung": pass_rung(record),
++                }
++            )
++        elif kind == "attempt" and record.get("outcome") != "success":
++            events.append(
++                {
++                    "timestamp": _timestamp(record),
++                    "kind": "error",
++                    "outcome": record.get("outcome"),
++                    "status": record.get("status"),
++                    "reason": diagnosis(record).get("reason"),
++                }
++            )
++        elif kind == "final":
++            events.append(
++                {
++                    "timestamp": _timestamp(record),
++                    "kind": "final",
++                    "rounds": record.get("rounds", 0) or 0,
++                    "remediation_exhausted": record.get("remediation_exhausted"),
++                }
++            )
++    return events
++
++
++def _narrative_summary(
++    user_messages: list[str],
++    tool_calls: list[dict],
++    final_record: dict | None,
++    last_record: dict,
++) -> str:
++    question = _clip_text(user_messages[-1], _MAX_SUMMARY_TEXT) if user_messages else ""
++    names = []
++    for call in tool_calls:
++        name = call.get("name")
++        if name and name not in names:
++            names.append(name)
++    parts = []
++    if question:
++        parts.append(f'User asked "{question}"')
++    else:
++        parts.append("No user message recorded")
++    if names:
++        parts.append(f"{len(tool_calls)} tool call(s): {', '.join(names)}")
++    else:
++        parts.append("no tool calls")
++    outcome = last_record.get("outcome")
++    if final_record is not None:
++        rounds = final_record.get("rounds", 0) or 0
++        suffix = f" after {rounds} remediation round(s)" if rounds else ""
++        parts.append(f"outcome: {outcome}{suffix}")
++    else:
++        parts.append(f"outcome: {outcome}")
++    return "; ".join(parts)
++
++
++def _turn_messages(messages: list[dict]) -> list[dict]:
++    """The messages belonging to the turn being analysed (from the last user message)."""
++    last_user = -1
++    for index, message in enumerate(messages):
++        if message.get("role") == "user":
++            last_user = index
++    return messages[last_user:] if last_user >= 0 else messages
++
++
++def narrative(
++    records: Iterable[dict], *, max_text: int = 500, include_history: bool = False
++) -> dict:
++    """What happened in domain terms?  Ordered tool calls + reconstruction.
++
++    By default the reconstruction covers the current turn (from the last user
++    message) so a whole-recording narrative stays compact; ``include_history``
++    includes the full message history carried in ``request_body``.
++    """
++    records = list(records)
++    groups = _group_records(records)
++    requests: list[dict] = []
++    all_calls = []
++    seen_calls: set[str] = set()
++    for request_id, group in groups.items():
++        messages = _conversation_messages(group)
++        turn = _turn_messages(messages)
++        tool_calls = _ordered_tool_calls(turn, max_text)
++        for record in group:
++            if not is_abort(record):
++                continue
++            partial = record.get("partial_tool_calls")
++            if not isinstance(partial, list):
++                continue
++            for raw_call in partial:
++                call = normalise_tool_call(raw_call)
++                if call is None:
++                    continue
++                tool_calls.append(
++                    {
++                        "id": call["id"],
++                        "name": call["name"],
++                        "arguments": _clip_text(call["arguments"], max_text),
++                        "result": None,
++                        "partial": True,
++                    }
++                )
++        for call in tool_calls:
++            signature = json.dumps(
++                {
++                    "id": call.get("id"),
++                    "name": call.get("name"),
++                    "arguments": call.get("arguments"),
++                },
++                sort_keys=True,
++                default=str,
++            )
++            if signature in seen_calls:
++                continue
++            seen_calls.add(signature)
++            all_calls.append({"request_id": request_id, **call})
++        user_messages = [
++            content_text(message.get("content")) or ""
++            for message in messages
++            if message.get("role") == "user"
++        ]
++        final_record = next((record for record in reversed(group) if is_final(record)), None)
++        requests.append(
++            {
++                "request_id": request_id,
++                "started": _timestamp(group[0]) if group else None,
++                "ended": _timestamp(group[-1]) if group else None,
++                "summary": _narrative_summary(
++                    user_messages, tool_calls, final_record, group[-1] if group else {}
++                ),
++                "conversation": _conversation_events(
++                    messages if include_history else turn, max_text
++                ),
++                "tool_calls": tool_calls,
++                "timeline": _record_events(group),
++                "tool_repairs": _unique_changes(
++                    change for record in group for change in _changes(record.get("tool_repair"))
++                ),
++                "message_overflow": [
++                    record.get("message_overflow")
++                    for record in group
++                    if record.get("message_overflow")
++                ],
++            }
++        )
++    return {
++        "digest": "narrative",
++        "records": len(records),
++        "totals": {
++            "requests": len(groups),
++            "tool_calls": len(all_calls),
++        },
++        "requests": requests,
++        "tool_calls": all_calls,
++    }
++
++
++DIGESTS: dict[str, Callable[..., dict]] = {
++    "stuck": stuck,
++    "endpoint": endpoint,
++    "remediation": remediation,
++    "narrative": narrative,
++}
++
++
++def run_digest(name: str, records: Iterable[dict], **options: Any) -> dict:
++    """Run a named digest over ``records``."""
++    try:
++        digest = DIGESTS[name]
++    except KeyError:
++        raise ValueError(
++            f"unknown digest {name!r}; choose from {', '.join(sorted(DIGESTS))}"
++        ) from None
++    return digest(records, **options)
+diff --git a/source/app/analysis/cli.py b/source/app/analysis/cli.py
+new file mode 100644
+index 0000000..bf84309
+--- /dev/null
++++ b/source/app/analysis/cli.py
+@@ -0,0 +1,276 @@
++"""Command-line wrapper for the analysis toolkit.
++
++Usage::
++
++    scripts/analyse-records 'read | digest stuck'
++    scripts/analyse-records 'read | filter outcome=http_error | digest endpoint'
++    scripts/analyse-records 'read | filter kind=abort | project id,abort_kind,abort_reason'
++    scripts/analyse-records 'read | filter request_id=abc | digest narrative' --format jsonl
++
++The pipeline is a quoted string of ``|``-separated stages.  Output is JSON (or
++one JSON object per line with ``--format jsonl``) — never prose — so the agent
++can pipe it into ``jq`` or read it directly.
++"""
++
++from __future__ import annotations
++
++import argparse
++import inspect
++import json
++import sys
++from pathlib import Path
++from typing import Any, Iterable, Sequence
++
++from app.analysis.digests import DIGESTS
++from app.analysis.pipeline import Digest, Filter, Pipeline, Project, Read, default_records_path
++
++_FILTER_KEYS = {
++    "outcome",
++    "status",
++    "attempt",
++    "error",
++    "reason",
++    "abort_kind",
++    "path",
++    "query",
++    "since",
++    "until",
++    "rung",
++    "has_tool_calls",
++    "request_id",
++    "kind",
++    "retryable",
++}
++_BOOL_FILTER_KEYS = {"has_tool_calls", "retryable"}
++_TIMESTAMP_FILTER_KEYS = {"since", "until"}
++
++# Keyword-only annotations we know how to validate, with a human-readable
++# description and the value types accepted for them.  ``bool`` has to be
++# checked explicitly because it is a subclass of ``int``.
++_OPTION_TYPES: dict[Any, tuple[str, tuple[type, ...]]] = {
++    bool: ("a boolean (true or false)", (bool,)),
++    int: ("an integer", (int,)),
++    float: ("a number", (int, float)),
++}
++
++
++def _parse_value(text: str) -> Any:
++    lowered = text.lower()
++    if lowered == "true":
++        return True
++    if lowered == "false":
++        return False
++    try:
++        return int(text)
++    except ValueError:
++        pass
++    try:
++        return float(text)
++    except ValueError:
++        return text
++
++
++def _validate_option(digest: str, key: str, text: str, annotation: Any) -> Any:
++    """Parse a ``key=value`` digest option and check it against the signature."""
++    value = _parse_value(text)
++    expected = _OPTION_TYPES.get(annotation)
++    if expected is None:
++        return value
++    description, accepted = expected
++    # ``bool`` is a subclass of ``int``, so an ``int`` option must reject
++    # ``true``/``false`` explicitly.
++    valid = isinstance(value, accepted) and not (isinstance(value, bool) and bool not in accepted)
++    if not valid:
++        raise ValueError(f"digest {digest!r} option {key!r} requires {description}, got {text!r}")
++    return value
++
++
++def _pairs(tokens: Iterable[str]) -> list[tuple[str, str]]:
++    """Split ``key=value`` tokens (also comma-separated) into pairs."""
++    pairs = []
++    for token in tokens:
++        for part in token.split(","):
++            part = part.strip()
++            if not part:
++                continue
++            if "=" not in part:
++                raise ValueError(f"expected key=value in pipeline stage argument: {part!r}")
++            key, _, value = part.partition("=")
++            pairs.append((key.strip(), value.strip()))
++    return pairs
++
++
++def _collapse(values: list[Any]) -> Any:
++    return values[0] if len(values) == 1 else values
++
++
++def _parse_stage(text: str) -> tuple[str, list[str]]:
++    tokens = text.strip().split()
++    if not tokens:
++        raise ValueError("empty pipeline stage")
++    return tokens[0].lower(), tokens[1:]
++
++
++def parse_stage(text: str) -> Any:
++    """Parse one stage expression (``filter …``, ``project …``, ``digest …``)."""
++    name, args = _parse_stage(text)
++    if name == "read":
++        target = None
++        include_rotated = True
++        option_args = list(args)
++        if option_args and "=" not in option_args[0]:
++            target = option_args.pop(0)
++        for key, value in _pairs(option_args):
++            if key == "path":
++                target = value
++            elif key == "include_rotated":
++                include_rotated = bool(_parse_value(value))
++            else:
++                raise ValueError(f"unknown read option {key!r}")
++        return Read(target, include_rotated=include_rotated)
++    if name == "filter":
++        grouped: dict[str, list[Any]] = {}
++        for key, value in _pairs(args):
++            if key not in _FILTER_KEYS:
++                raise ValueError(
++                    f"unknown filter {key!r}; choose from {', '.join(sorted(_FILTER_KEYS))}"
++                )
++            parsed = _parse_value(value)
++            if key in _TIMESTAMP_FILTER_KEYS and (
++                isinstance(parsed, bool) or not isinstance(parsed, (int, float))
++            ):
++                raise ValueError(f"filter {key!r} requires a numeric unix timestamp, got {value!r}")
++            grouped.setdefault(key, []).append(parsed)
++        criteria = {}
++        for key, values in grouped.items():
++            if key in _BOOL_FILTER_KEYS:
++                criteria[key] = bool(values[-1])
++            else:
++                criteria[key] = _collapse(values)
++        return Filter(**criteria)
++    if name == "project":
++        projection: dict[str, str] = {}
++        has_alias = False
++        for token in args:
++            for part in token.split(","):
++                part = part.strip()
++                if not part:
++                    continue
++                if "=" not in part:
++                    if part in projection:
++                        raise ValueError(f"duplicate project field {part!r}")
++                    projection[part] = part
++                    continue
++                alias, _, path = part.partition("=")
++                alias, path = alias.strip(), path.strip()
++                if not alias or not path:
++                    raise ValueError(f"expected alias=path in project stage: {part!r}")
++                if alias in projection:
++                    raise ValueError(f"duplicate project field {alias!r}")
++                projection[alias] = path
++                has_alias = True
++        if not projection:
++            raise ValueError("project requires at least one field")
++        return Project(projection if has_alias else list(projection))
++    if name == "digest":
++        if not args:
++            raise ValueError("digest requires a name: stuck, endpoint, remediation or narrative")
++        digest = args[0]
++        if digest not in DIGESTS:
++            raise ValueError(f"unknown digest {digest!r}; choose from {', '.join(sorted(DIGESTS))}")
++        raw_options = _pairs(args[1:])
++        options: dict[str, Any] = {}
++        parameters = {
++            name: parameter
++            for name, parameter in inspect.signature(
++                DIGESTS[digest], eval_str=True
++            ).parameters.items()
++            if parameter.kind is inspect.Parameter.KEYWORD_ONLY
++        }
++        unknown = sorted({key for key, _ in raw_options} - set(parameters))
++        if unknown:
++            choices = ", ".join(sorted(parameters)) or "none"
++            raise ValueError(
++                f"unknown digest option(s) {', '.join(unknown)} for {digest!r}; "
++                f"choose from {choices}"
++            )
++        for key, text in raw_options:
++            options[key] = _validate_option(digest, key, text, parameters[key].annotation)
++        return Digest(digest, **options)
++    raise ValueError(f"unknown pipeline stage {name!r}; choose read, filter, project or digest")
++
++
++def build_pipeline(
++    spec: str,
++    *,
++    records: str | Path | None = None,
++    include_rotated: bool = True,
++) -> Pipeline:
++    """Build a :class:`Pipeline` from a ``read | filter … | digest …`` string."""
++    parts = [part.strip() for part in spec.split("|") if part.strip()]
++    if not parts:
++        raise ValueError("empty pipeline")
++    stages = [parse_stage(part) for part in parts]
++    if not isinstance(stages[0], Read):
++        stages.insert(0, Read(records, include_rotated=include_rotated))
++    else:
++        first = stages[0]
++        assert isinstance(first, Read)
++        if first.target is None:
++            first.target = records
++        first.include_rotated = include_rotated and first.include_rotated
++    for stage in stages[:-1]:
++        if isinstance(stage, Digest):
++            raise ValueError("digest must be the last pipeline stage")
++    return Pipeline(*stages)
++
++
++def render(result: Any, *, output_format: str = "json", compact: bool = False) -> str:
++    """Render a pipeline result as JSON or JSONL."""
++    if output_format == "jsonl":
++        if isinstance(result, dict):
++            return json.dumps(result, ensure_ascii=False, default=str)
++        return "\n".join(json.dumps(record, ensure_ascii=False, default=str) for record in result)
++    payload = result if isinstance(result, dict) else list(result)
++    indent = None if compact else 2
++    return json.dumps(payload, indent=indent, ensure_ascii=False, default=str)
++
++
++def main(argv: Sequence[str] | None = None) -> int:
++    parser = argparse.ArgumentParser(
++        prog="analyse-records",
++        description="Composable analysis over llm-gauze recorded exchanges.",
++    )
++    parser.add_argument(
++        "pipeline",
++        nargs="*",
++        help="quoted pipeline, e.g. 'read | filter outcome=http_error | digest endpoint'",
++    )
++    parser.add_argument("-p", "--pipeline", "--pipeline-spec", dest="pipeline_option")
++    parser.add_argument("--records", help="live records.jsonl (rotated siblings are included)")
++    parser.add_argument("--data-dir", help="directory containing records.jsonl")
++    parser.add_argument("--format", choices=("json", "jsonl"), default="json")
++    parser.add_argument("--compact", action="store_true", help="single-line JSON output")
++    parser.add_argument("--no-rotated", action="store_true", help="read only the live file")
++    args = parser.parse_args(argv)
++
++    spec = args.pipeline_option or " ".join(args.pipeline)
++    if not spec:
++        parser.error("a pipeline is required, e.g. 'read | digest stuck'")
++
++    if args.data_dir:
++        records: str | Path | None = Path(args.data_dir) / "records.jsonl"
++    elif args.records:
++        records = Path(args.records)
++    else:
++        records = default_records_path()
++
++    try:
++        pipeline = build_pipeline(spec, records=records, include_rotated=not args.no_rotated)
++        result = pipeline.run()
++    except ValueError as exc:
++        parser.error(str(exc))
++
++    sys.stdout.write(render(result, output_format=args.format, compact=args.compact))
++    sys.stdout.write("\n")
++    return 0
+diff --git a/source/app/remediation/deadlines.py b/source/app/remediation/deadlines.py
+new file mode 100644
+index 0000000..5da79e7
+--- /dev/null
++++ b/source/app/remediation/deadlines.py
+@@ -0,0 +1,62 @@
++"""Wall-clock deadlines for upstream exchanges.
++
++Two deadlines bound an upstream exchange independently of httpx's per-read
++timeout (which a trickling upstream defeats):
++
++* **header deadline** — a connection is accepted but no response headers
++  arrive; headers must arrive quickly regardless of how slow generation later
++  proves to be.
++* **total deadline** — the whole per-attempt exchange (connect → headers →
++  stream/body) is bounded by a generous wall-clock backstop.
++
++Both surface as :class:`~app.remediation.deadlines.UpstreamDeadlineError`
++subclasses carrying a distinct ``reason`` (``header_timeout`` /
++``total_deadline``) so the recorder and telemetry can tell *why* an attempt
++died. They are plain exceptions (not ``asyncio.TimeoutError``) so a nested
++``asyncio.wait_for`` cannot mislabel one deadline as the other; the retry
++detector recognises them explicitly and keeps them retryable.
++"""
++
++import asyncio
++from collections.abc import Awaitable
++from typing import TypeVar
++
++_T = TypeVar("_T")
++
++
++class UpstreamDeadlineError(Exception):
++    """Base class for an upstream wall-clock deadline firing.
++
++    Carries :attr:`reason` (``header_timeout`` or ``total_deadline``) so the
++    retry classifier and the recorder can record a distinct diagnosis.
++    """
++
++    reason = "deadline"
++
++
++class HeaderTimeoutError(UpstreamDeadlineError):
++    """No upstream response headers arrived within the header deadline."""
++
++    reason = "header_timeout"
++
++
++class TotalDeadlineError(UpstreamDeadlineError):
++    """The whole upstream exchange exceeded the total deadline."""
++
++    reason = "total_deadline"
++
++
++async def wait_for_header(coro: Awaitable[_T], timeout: float) -> _T:
++    """Await ``coro``, converting a header-phase timeout to ``HeaderTimeoutError``."""
++    try:
++        return await asyncio.wait_for(coro, timeout=timeout)
++    except asyncio.TimeoutError as exc:
++        raise HeaderTimeoutError(f"no response headers within {timeout:g}s") from exc
++
++
++async def wait_for_total(coro: Awaitable[_T], timeout: float) -> _T:
++    """Await ``coro``, converting a total-deadline timeout to ``TotalDeadlineError``."""
++    try:
++        return await asyncio.wait_for(coro, timeout=timeout)
++    except asyncio.TimeoutError as exc:
++        raise HeaderTimeoutError(f"total exchange deadline {timeout:g}s exceeded") from exc
+diff --git a/source/app/remediation/tool_call.py b/source/app/remediation/tool_call.py
+new file mode 100644
+index 0000000..9f30a62
+--- /dev/null
++++ b/source/app/remediation/tool_call.py
+@@ -0,0 +1,200 @@
++"""Tool-call syntax enforcement — validate/repair/flag tool-call JSON.
++
++Local models sometimes emit malformed or truncated tool calls: unbalanced
++braces, cut-off ``function.arguments``, or a stray trailing comma. The gateway
++currently forwards these verbatim, so the client's own JSON parse fails (or,
++worse, a half-formed tool call is executed against an agent runtime).
++
++This guard runs on the fully-assembled tool-call list (after streaming
++reconstruction) and:
++
++* validates each ``function.arguments`` as a JSON string;
++* repairs where the breakage is deterministic — a truncated document whose
++  braces/brackets/strings can be closed unambiguously;
++* flags the rest (mangled structure, missing function/name) without crashing
++  the request;
++* reports every mutation so the recorder can log it (no silent mutation).
++
++Only the standard library is used, so the guard is pure and unit-testable
++without the gateway.
++
++Scope note: this validates that ``arguments`` is *well-formed JSON*, not that
++it matches the target function's schema — the gateway does not know the tool
++schema (see #13 for AI-assisted extraction).
++"""
++
++import json
++
++from app.remediation.base import Transform
++
++
++def _drop_trailing_comma(out: list[str]) -> None:
++    """Drop a trailing comma (and surrounding whitespace) before a closer.
++
++    ``{"a": 1,`` and ``[1, 2,`` are common truncation artefacts: the value was
++    emitted and a comma for the *next* element is dangling when the stream was
++    cut. A trailing comma inside a container is invalid JSON, so remove it
++    before appending the matching closer.
++    """
++    i = len(out) - 1
++    while i >= 0 and out[i] in " \t\n\r":
++        i -= 1
++    if i >= 0 and out[i] == ",":
++        del out[i]
++
++
++def _try_repair_arguments(text: str) -> str | None:
++    """Repair a truncated JSON ``arguments`` string, or return ``None``.
++
++    The only breakage we can fix deterministically is *truncation*: the input
++    ends mid-string, or one or more containers are left open. Anything else
++    (mismatched brackets, a dangling escape, garbage mid-document) is left to
++    the caller to flag.
++    """
++    text = (text or "").strip()
++    if not text:
++        return "{}"
++
++    stack: list[str] = []
++    out: list[str] = []
++    in_string = False
++    escape = False
++    for ch in text:
++        out.append(ch)
++        if in_string:
++            if escape:
++                escape = False
++            elif ch == "\\":
++                escape = True
++            elif ch == '"':
++                in_string = False
++            continue
++        if ch == '"':
++            in_string = True
++        elif ch == "{":
++            stack.append("{")
++        elif ch == "[":
++            stack.append("[")
++        elif ch == "}":
++            if not stack or stack[-1] != "{":
++                return None
++            stack.pop()
++        elif ch == "]":
++            if not stack or stack[-1] != "[":
++                return None
++            stack.pop()
++
++    # A dangling escape (ends with a lone ``\``) is ambiguous — was it an
++    # escaped quote or a half-written ``\n``? Leave it to the flagger.
++    if escape:
++        return None
++
++    if in_string:
++        out.append('"')
++
++    # Close open containers innermost-first, trimming a trailing comma before
++    # each closer (``{"a": 1,`` -> ``{"a": 1}``).
++    for opener in stack:
++        _drop_trailing_comma(out)
++        out.append("}" if opener == "{" else "]")
++
++    repaired = "".join(out)
++    try:
++        json.loads(repaired)
++    except json.JSONDecodeError:
++        return None
++    return repaired
++
++
++class ToolCallGuard(Transform):
++    """Validate assembled tool calls; repair deterministic breakage; flag rest.
++
++    ``validate(tool_calls)`` mutates the call list in place (repairing
++    ``function.arguments`` where possible) and returns a list of change records
++    for the recorder: ``{"kind": "repaired_arguments", "index": …}`` for a
++    fix, ``{"kind": "flagged_malformed", "index": …, "reason": …}`` for
++    something left as-is.
++    """
++
++    def __init__(self) -> None:
++        pass
++
++    @classmethod
++    def from_settings(cls) -> "ToolCallGuard":
++        return cls()
++
++    def apply(self, tool_calls: list | None) -> tuple[list, list[dict]]:
++        """Canonical :class:`Transform` entry point: validate and report.
++
++        Returns ``(tool_calls, changes)`` — the (possibly repaired) list plus
++        the change records (see :meth:`validate`).
++        """
++        return tool_calls or [], self.validate(tool_calls)
++
++    def validate(self, tool_calls: list | None) -> list[dict]:
++        changes: list[dict] = []
++        for index, call in enumerate(tool_calls or []):
++            changes.extend(self._validate_call(index, call))
++        return changes
++
++    def _validate_call(self, index: int, call: dict) -> list[dict]:
++        if not isinstance(call, dict):
++            return [
++                {
++                    "kind": "flagged_malformed",
++                    "index": index,
++                    "reason": "not_an_object",
++                }
++            ]
++
++        fn = call.get("function")
++        if not isinstance(fn, dict):
++            return [
++                {
++                    "kind": "flagged_malformed",
++                    "index": index,
++                    "reason": "missing_function",
++                }
++            ]
++
++        name = fn.get("name")
++        if not isinstance(name, str) or not name.strip():
++            return [
++                {
++                    "kind": "flagged_malformed",
++                    "index": index,
++                    "reason": "missing_name",
++                }
++            ]
++
++        arguments = fn.get("arguments")
++        if arguments is None:
++            arguments = ""
++        if not isinstance(arguments, str):
++            return [
++                {
++                    "kind": "flagged_malformed",
++                    "index": index,
++                    "reason": "arguments_not_string",
++                }
++            ]
++
++        # Well-formed already: leave untouched.
++        try:
++            json.loads(arguments)
++            return []
++        except json.JSONDecodeError:
++            pass
++
++        repaired = _try_repair_arguments(arguments)
++        if repaired is not None:
++            fn["arguments"] = repaired
++            return [{"kind": "repaired_arguments", "index": index}]
++
++        return [
++            {
++                "kind": "flagged_malformed",
++                "index": index,
++                "reason": "unfixable_arguments",
++            }
++        ]
+diff --git a/source/app/remediation/base.py b/source/app/remediation/base.py
+new file mode 100644
+index 0000000..0ea4db5
+--- /dev/null
++++ b/source/app/remediation/base.py
+@@ -0,0 +1,228 @@
++"""Shared abstractions for the remediation pipeline.
++
++The project architecture separates three concerns:
++
++1. **Data collection** — the Recorder persists every exchange/attempt.
++2. **Understanding** — Detectors classify a failure into a Diagnosis.
++3. **Action** — Backoff/Retry policies turn a Diagnosis into behaviour.
++
++New remediation capabilities (sloppy-response cleanup, loop detection,
++context-window detection, ...) implement these interfaces rather than touching
++the proxy directly.
++"""
++
++from abc import ABC, abstractmethod
++from dataclasses import dataclass, field
++from enum import Enum
++
++
++class VerdictKind(str, Enum):
++    """Machine-readable kind of a content-stream verdict.
++
++    Detectors *construct* verdicts with these constants and the proxy *routes*
++    them through the registry in :mod:`app.remediation.verdicts`. Using an enum
++    means a misspelled kind fails at import/attribute access instead of
++    silently falling through to a default branch at runtime.
++    """
++
++    LOOP = "loop"
++    STALLED = "stalled"
++    RUNAWAY_REASONING = "runaway_reasoning"
++
++
++class DiagnosisCode(str, Enum):
++    """Machine-readable diagnosis codes the proxy routes on.
++
++    The context-window overflow is the one diagnosis that short-circuits the
++    retry loop; like :class:`VerdictKind` it is typed so a misspelled code
++    fails at import rather than runtime.
++    """
++
++    CONTEXT_WINDOW_EXCEEDED = "context_window_exceeded"
++
++
++@dataclass
++class Diagnosis:
++    """The understanding layer's verdict about a single failure."""
++
++    retryable: bool
++    reason: str
++    # Optional machine-readable code (e.g. ``DiagnosisCode.CONTEXT_WINDOW_EXCEEDED``)
++    # that lets the proxy route a verdict to a bespoke response instead of the
++    # generic pass-through/502 path. ``None`` for plain retry/status verdicts.
++    code: DiagnosisCode | None = None
++
++    def __str__(self) -> str:
++        return self.reason
++
++
++class Detector(ABC):
++    """Understanding layer: classify a failure as retryable or not."""
++
++    @abstractmethod
++    def diagnose_exception(self, exc: Exception) -> Diagnosis:
++        """Classify an exception raised while contacting the upstream."""
++
++    @abstractmethod
++    def diagnose_status(self, status: int, body: bytes | None = None) -> Diagnosis:
++        """Classify an HTTP status returned by the upstream.
++
++        ``body`` carries the upstream response payload when available, so
++        body-aware detectors (e.g. context-window overflow) can inspect it.
++        """
++
++
++class Backoff(ABC):
++    """Action layer: compute the delay before the next attempt."""
++
++    @abstractmethod
++    def delay(self, attempt: int) -> float:
++        """Return the delay in seconds to wait before retrying `attempt`.
++
++        `attempt` is 1-based; the first retry is attempt 1.
++        """
++
++
++@dataclass
++class RetryPolicy:
++    """Binds understanding (detector) and action (backoff) into one policy."""
++
++    max_attempts: int
++    detector: Detector
++    backoff: Backoff
++
++    def should_retry(self, diagnosis: Diagnosis, attempt: int) -> bool:
++        return diagnosis.retryable and attempt <= self.max_attempts
++
++
++@dataclass
++class StreamVerdict:
++    """The understanding layer's verdict about a content stream.
++
++    ``kind`` is the :class:`VerdictKind` that was detected; ``reason`` is a
++    human-readable explanation and ``details`` carries machine-readable extras.
++    """
++
++    kind: VerdictKind
++    reason: str | None = None
++    details: dict = field(default_factory=dict)
++
++
++class ContentWatchdog(ABC):
++    """Understanding layer for a content stream — the uniform watchdog contract.
++
++    A *content watchdog* observes the generated text of a single streamed turn
++    (reasoning, visible content, and tool-call fragments) and raises a
++    :class:`StreamVerdict` the moment it detects a problem — a loop, a silent
++    stall, or endless reasoning. Sibling of ``Detector``: where ``Detector``
++    classifies transport/status failures, a ``ContentWatchdog`` observes the
++    generated text itself.
++
++    All three watchdogs (:class:`ThinkingLoopDetector`, :class:`StallDetector`,
++    :class:`RunawayReasoningDetector`) implement this one interface, so the
++    streaming pipeline drives them uniformly and a new watchdog is
++    "implement and register", not "edit the loop".
++
++    Stateful by design — one instance per (request, stream), never shared
++    across requests.
++    """
++
++    @abstractmethod
++    def note(
++        self,
++        *,
++        reasoning: str | None = None,
++        content: str | None = None,
++        tool_calls: list | None = None,
++    ) -> None:
++        """Feed one content-bearing event (any combination of the three).
++
++        Called by the pipeline once per SSE delta that carries model output. A
++        text-based watchdog accumulates the text here; a time-based watchdog
++        resets its timer on any content-bearing event; a token-count watchdog
++        tallies its budget and notes whether visible content/tool-calls have
++        appeared.
++        """
++
++    @abstractmethod
++    def check(self) -> StreamVerdict | None:
++        """Return a verdict iff the watchdog has tripped, else ``None``.
++
++        Called by the pipeline after each ``note`` and again at end of stream.
++        """
++
++    @abstractmethod
++    def remaining(self) -> float | None:
++        """Seconds until this watchdog trips if no token arrives, else ``None``.
++
++        A time-based watchdog (stall) returns its remaining budget so the
++        pipeline can bound each read; text/count-based watchdogs return
++        ``None`` (they trip inside ``note``/``check``, not on a timer).
++        """
++
++    @abstractmethod
++    def reset(self) -> None:
++        """Clear all accumulated state so the watchdog can be reused."""
++
++
++@dataclass
++class Turn:
++    """The assembled result of one streamed turn, as the ladder sees it.
++
++    A single, uniform view of a completed turn that a :class:`Remediation`
++    step inspects: the finish reason, the visible content, the reasoning
++    stream, any tool calls, the upstream-reported token split (when available),
++    and (for abort-verdict steps) the content verdict that aborted the stream.
++    """
++
++    finish_reason: str | None = None
++    content: str = ""
++    reasoning: str = ""
++    tool_calls: list = field(default_factory=list)
++    reasoning_tokens: int | None = None
++    text_tokens: int | None = None
++    verdict: StreamVerdict | None = None
++
++
++class Remediation(ABC):
++    """Action layer: one rung of the composable remediation ladder.
++
++    A remediation step inspects a completed :class:`Turn` (plus the request it
++    came from) and, when its trigger fires, produces the re-submission request
++    body that gives the model another chance. Steps carry their own attempt
++    budget so the ladder drives every rung uniformly — a new remediation is
++    "implement and register", not "edit the loop".
++
++    Implementers set :attr:`name` (a short id used for recording/telemetry)
++    and :attr:`max_attempts`, and implement :meth:`applies` (the trigger) and
++    :meth:`apply` (the re-submission body).
++    """
++
++    #: Short id used to key this step's recorder entries and attempt counter.
++    name: str = "remediation"
++    #: How many re-submissions this step may make before the ladder gives up.
++    max_attempts: int = 1
++
++    @abstractmethod
++    def applies(self, turn: Turn, request_body: dict) -> bool:
++        """Whether this step triggers for the given turn and request."""
++
++    @abstractmethod
++    def apply(self, turn: Turn, request_body: dict) -> dict:
++        """Return a copy of ``request_body`` prepared for re-submission."""
++
++
++class Transform(ABC):
++    """A pure content/body transform that reports its mutations.
++
++    Transforms rewrite a value the pipeline hands them — an assembled
++    completion (think cleanup, tool-call repair) or a request body
++    (message-overflow trimming) — and report a list of ``{kind, …}`` change
++    records so no mutation is silent. Unlike :class:`Remediation`, a transform
++    never re-submits: it edits in place and the pipeline moves on.
++
++    Subclasses expose a canonical :meth:`apply` entry point (whose exact
++    signature depends on the value transformed) and may keep convenience
++    methods for finer steps (e.g. ``relocate`` / ``guard_empty``). This base
++    exists so every transform shares one type and one documented contract.
++    """
+diff --git a/source/app/recorder.py b/source/app/recorder.py
+new file mode 100644
+index 0000000..1e5c722
+--- /dev/null
++++ b/source/app/recorder.py
+@@ -0,0 +1,88 @@
++"""Recording of every request/response exchange.
++
++The recorder is the single source of truth that future error-detection and
++remediation modules will read from. It is deliberately kept simple and
++append-only: each exchange is written as one JSON line to a JSONL file.
++"""
++
++import asyncio
++import datetime
++import json
++import logging
++import time
++import uuid
++from pathlib import Path
++
++logger = logging.getLogger("llm_gauze.recorder")
++
++
++class Recorder:
++    """Append-only recorder writing JSONL records to disk.
++
++    Each run starts a fresh record file: if one already exists at the target
++    path it is first rotated aside (timestamp appended to its name) so a
++    restart never appends to — or overwrites — the previous run's data.
++    """
++
++    def __init__(self, record_path: str | Path, enabled: bool = True) -> None:
++        self.enabled = enabled
++        self.path = Path(record_path)
++        # Serialises the appends so concurrent records still land in call
++        # order (asyncio.Lock is FIFO-fair across waiters).
++        self._write_lock = asyncio.Lock()
++        if not self.enabled:
++            # Disabled recording must not touch the filesystem: no directory
++            # creation and no rotation. ``record`` is a no-op.
++            return
++        self.path.parent.mkdir(parents=True, exist_ok=True)
++        self._rotate_existing()
++
++    def _rotate_existing(self) -> None:
++        """Move a pre-existing record file aside, appending a timestamp."""
++        if not self.path.exists():
++            return
++        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
++        rotated = self.path.with_name(f"{self.path.stem}-{stamp}{self.path.suffix}")
++        # Collision (same second) is vanishingly unlikely, but avoid clobbering.
++        counter = 1
++        while rotated.exists():
++            rotated = self.path.with_name(f"{self.path.stem}-{stamp}-{counter}{self.path.suffix}")
++            counter += 1
++        self.path.rename(rotated)
++        logger.info("rotated existing record file %s -> %s", self.path.name, rotated.name)
++
++    async def record(self, entry: dict) -> None:
++        """Persist a single exchange record.
++
++        `entry` is a dict of any JSON-serialisable content. Common fields are
++        set by the caller (method, path, bodies, status, error, ...).
++
++        The blocking file write runs in a worker thread (``asyncio.to_thread``)
++        so it never stalls the event loop. The ``asyncio.Lock`` serialises the
++        writes, so records are appended to the JSONL file in the order
++        ``record`` was called, preserving chronological order under
++        concurrency.
++        """
++        if not self.enabled:
++            return
++        entry.setdefault("id", uuid.uuid4().hex)
++        entry.setdefault("timestamp", time.time())
++        line = json.dumps(entry, ensure_ascii=False, default=str)
++        async with self._write_lock:
++            await asyncio.to_thread(self._append, line)
++
++        logger.debug(
++            "recorded exchange %s %s %s",
++            entry.get("id"),
++            entry.get("method"),
++            entry.get("path"),
++        )
++
++    def _append(self, line: str) -> None:
++        """Append one serialised record to the JSONL file (worker thread).
++
++        Callers serialise through ``self._write_lock``, so this is only ever
++        run one write at a time.
++        """
++        with self.path.open("a", encoding="utf-8") as f:
++            f.write(line + "\n")
+diff --git a/source/app/remediation/empty_stop.py b/source/app/remediation/empty_stop.py
+new file mode 100644
+index 0000000..69dd1b7
+--- /dev/null
++++ b/source/app/remediation/empty_stop.py
+@@ -0,0 +1,131 @@
++"""Empty-stop detection — re-prompt a turn that thought then emitted nothing.
++
++Some reasoning models finish a turn with ``finish_reason: stop``, empty visible
++``content``, no ``tool_calls``, and no ``reasoning_content`` — while still
++consuming reasoning tokens (``completion_tokens_details.reasoning_tokens > 0``
++and ``text_tokens == 0``). The model reasoned internally, delivered nothing,
++and stopped, which silently ends an agentic tool loop (see #135).
++
++The existing rungs cannot catch this: extraction (#13) requires non-empty
++``reasoning_content`` (this model never exposes it), coast (#16) requires
++non-empty visible content, and the loop/runaway watchdogs require a loop.
++There is genuinely nothing to extract — the reasoning is internal and lost —
++so the only recourse is to re-submit the turn with a re-prompt appended, up to
++a configurable attempt budget.
++
++The trigger is the exact silent-empty-stop fingerprint:
++
++* ``finish_reason == "stop"`` and ``tool_calls`` empty/absent;
++* visible ``content`` empty (stripped);
++* ``reasoning_content`` empty (stripped);
++* ``reasoning_tokens > 0`` and ``text_tokens == 0`` (where usage is reported).
++
++Only the standard library is used, so the policy is pure and unit-testable
++without the gateway.
++"""
++
++from app.config import settings
++from app.remediation.base import Remediation, Turn
++
++
++def _to_optional_int(value) -> int | None:
++    """Coerce ``value`` to an int, returning ``None`` when absent/invalid."""
++    try:
++        return int(value)
++    except (TypeError, ValueError):
++        return None
++
++
++def token_counts(meta: dict | None) -> tuple[int | None, int | None]:
++    """Pull ``(reasoning_tokens, text_tokens)`` from a turn's usage metadata.
++
++    LiteLLM reports ``completion_tokens_details`` on the final streamed chunk;
++    the proxy folds it into the turn's ``meta["usage"]``. Returns ``(None,
++    None)`` when the upstream did not report usage — the rung then cannot
++    distinguish a silent empty stop from an ordinary empty stop and stays
++    quiet.
++    """
++    usage = (meta or {}).get("usage")
++    if not isinstance(usage, dict):
++        return None, None
++    details = usage.get("completion_tokens_details")
++    if not isinstance(details, dict):
++        return None, None
++    return (
++        _to_optional_int(details.get("reasoning_tokens")),
++        _to_optional_int(details.get("text_tokens")),
++    )
++
++
++class EmptyStopPolicy(Remediation):
++    """Decide whether a silent empty stop is worth re-prompting and build the
++    re-submission.
++
++    ``should_nudge`` is a pure predicate over the assembled turn; ``apply``
++    appends the re-prompt as a ``user`` message to a copy of the request body
++    without mutating the input (pure, unit-testable without the gateway).
++    """
++
++    name = "empty_stop"
++
++    def __init__(self, text: str, max_attempts: int) -> None:
++        self.text = text
++        self.max_attempts = max_attempts
++
++    @classmethod
++    def from_settings(cls) -> "EmptyStopPolicy":
++        return cls(settings.empty_stop_nudge_text, settings.empty_stop_max_attempts)
++
++    def should_nudge(
++        self,
++        finish_reason: str | None,
++        content: str,
++        tool_calls: list | None,
++        reasoning: str,
++        reasoning_tokens: int | None,
++        text_tokens: int | None,
++    ) -> bool:
++        """True for the exact silent-empty-stop fingerprint.
++
++        The model *stopped* (not truncated, not calling a tool), produced no
++        visible text, no tool call, and no reasoning content — yet the upstream
++        usage proves it consumed reasoning tokens without producing any text
++        tokens. A turn with visible content is coast (or a real answer); a turn
++        with non-empty reasoning is extraction; a turn with neither token
++        signal is indistinguishable from an ordinary empty stop, so it is
++        exempt.
++        """
++        return (
++            finish_reason == "stop"
++            and not (content or "").strip()
++            and not tool_calls
++            and not (reasoning or "").strip()
++            and reasoning_tokens is not None
++            and text_tokens is not None
++            and reasoning_tokens > 0
++            and text_tokens == 0
++        )
++
++    def applies(self, turn: Turn, request_body: dict) -> bool:
++        """The ladder's trigger: a silent empty stop (see :meth:`should_nudge`)."""
++        return self.should_nudge(
++            turn.finish_reason,
++            turn.content,
++            turn.tool_calls,
++            turn.reasoning,
++            turn.reasoning_tokens,
++            turn.text_tokens,
++        )
++
++    def apply(self, turn: Turn, request_body: dict) -> dict:
++        """Return a copy of the request body with the re-prompt appended.
++
++        Unlike extraction (which replays the captured reasoning) or coast
++        (which replays the coasted assistant message), the empty assistant turn
++        left nothing in context, so only the re-prompt is appended.
++        """
++        body = dict(request_body)
++        messages = list(body.get("messages") or [])
++        messages.append({"role": "user", "content": self.text})
++        body["messages"] = messages
++        return body
+diff --git a/scripts/generate_config.py b/scripts/generate_config.py
+new file mode 100644
+index 0000000..439c284
+--- /dev/null
++++ b/scripts/generate_config.py
+@@ -0,0 +1,32 @@
++#!/usr/bin/env python3
++"""Regenerate ``.env.example`` and ``docs/configuration.md`` from ``config.py``.
++
++Run from the repository root (or anywhere — paths are resolved relative to this
++script). The two files are derived from ``source/app/config.py``; drift from it
++is also caught by the config-drift tests in ``tests/test_config.py``.
++"""
++
++from __future__ import annotations
++
++import sys
++from pathlib import Path
++
++REPO_ROOT = Path(__file__).resolve().parent.parent
++sys.path.insert(0, str(REPO_ROOT / "source"))
++
++from app.config_docs import configuration_md, env_example  # noqa: E402
++
++TARGETS = {
++    REPO_ROOT / ".env.example": env_example,
++    REPO_ROOT / "docs" / "configuration.md": configuration_md,
++}
++
++
++def main() -> None:
++    for path, render in TARGETS.items():
++        path.write_text(render())
++        print(f"wrote {path.relative_to(REPO_ROOT)}")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/source/app/main.py b/source/app/main.py
+new file mode 100644
+index 0000000..054a55f
+--- /dev/null
++++ b/source/app/main.py
+@@ -0,0 +1,73 @@
++"""llm-gauze gateway entrypoint.
++
++Exposes an OpenAI-compatible API and forwards everything to the configured
++local LLM provider, recording every exchange along the way.
++"""
++
++import logging
++from contextlib import asynccontextmanager
++from pathlib import Path
++
++from fastapi import APIRouter, FastAPI, Request
++from fastapi.responses import JSONResponse, Response
++
++from app.config import settings
++from app.proxy import Proxy
++from app.recorder import Recorder
++from app.telemetry import telemetry
++
++logging.basicConfig(
++    level=settings.log_level,
++    format=settings.log_format,
++)
++logger = logging.getLogger("llm_gauze")
++
++record_path = Path(settings.data_dir) / settings.record_file
++recorder = Recorder(record_path, enabled=settings.recording_enabled)
++proxy = Proxy(recorder)
++
++
++@asynccontextmanager
++async def lifespan(app: FastAPI):
++    """Tear down the upstream client's connection pool on shutdown.
++
++    Without this hook ``proxy.client`` and its pool are abandoned at process
++    exit; ``aclose()`` drains and closes them cleanly.
++    """
++    yield
++    await proxy.aclose()
++    logger.info("llm-gauze gateway shut down")
++
++
++app = FastAPI(title="llm-gauze Gateway", lifespan=lifespan)
++
++router = APIRouter()
++
++
++@router.get("/health")
++async def health() -> JSONResponse:
++    return JSONResponse({"status": "ok", "upstream": settings.llm_base_url})
++
++
++@router.get("/metrics")
++async def metrics(request: Request) -> Response:
++    accept = request.headers.get("accept", "")
++    if "application/json" in accept:
++        return JSONResponse(telemetry.snapshot())
++    return Response(
++        telemetry.render_prometheus(),
++        media_type="text/plain; version=0.0.4; charset=utf-8",
++    )
++
++
++@router.api_route(
++    "/{path:path}",
++    methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
++)
++async def catch_all(request: Request, path: str) -> Response:
++    return await proxy.forward(request, path)
++
++
++app.include_router(router)
++
++logger.info("llm-gauze gateway ready, forwarding to %s", settings.llm_base_url)
+diff --git a/source/app/analysis/classify.py b/source/app/analysis/classify.py
+new file mode 100644
+index 0000000..d59d2d0
+--- /dev/null
++++ b/source/app/analysis/classify.py
+@@ -0,0 +1,295 @@
++"""Record classification and body decoding for the analysis toolkit.
++
++The recorder's ``outcome`` discriminator is deliberately overloaded (see
++``docs/record-schema.md``): ``success`` is a plain successful attempt, an
++extract/coast/empty-stop pass, *or* the final delivery; ``loop_aborted`` is a
++loop abort *or* a loop-retry pass; ``runaway_reasoning_aborted`` is a runaway
++abort *or* a runaway pass.  Every analysis stage routes through the helpers in
++this module instead of key-sniffing, so the disambiguation rules live in one
++place.
++"""
++
++from __future__ import annotations
++
++import json
++from typing import Any, Iterable, Iterator
++
++#: Outcomes that describe a single upstream attempt.
++ATTEMPT_OUTCOMES = frozenset(
++    {"success", "http_error", "upstream_failure", "context_window_exceeded"}
++)
++
++#: Outcomes that describe a content-watchdog abort when ``abort_kind`` is set.
++ABORT_OUTCOMES = frozenset({"loop_aborted", "stalled", "runaway_reasoning_aborted"})
++
++#: The five remediation rungs, in ladder order.
++RUNGS: tuple[str, ...] = ("extract", "coast", "empty_stop", "runaway", "loop_retry")
++
++#: Record kinds produced by :func:`record_kind`.
++KINDS = ("attempt", "abort", "pass", "final", "unknown")
++
++
++def _as_dict(value: Any) -> dict:
++    return value if isinstance(value, dict) else {}
++
++
++def nested(record: dict, rung: str) -> dict:
++    """Return a record's nested rung block, or an empty dict."""
++    return _as_dict(record.get(rung))
++
++
++def record_rungs(record: dict) -> list[str]:
++    """All rung blocks present on a record (pass records *and* final summaries)."""
++    return [rung for rung in RUNGS if isinstance(record.get(rung), dict)]
++
++
++def triggered_rungs(record: dict) -> list[str]:
++    """Rungs whose nested block says ``outcome: "triggered"``."""
++    return [rung for rung in RUNGS if nested(record, rung).get("outcome") == "triggered"]
++
++
++def is_abort(record: dict) -> bool:
++    """True for a watchdog abort record (loop/stall/runaway)."""
++    return record.get("abort_kind") is not None
++
++
++def is_pass(record: dict) -> bool:
++    """True for a remediation-pass record (one rung fired).
++
++    Pass records never deliver a body: the turn was discarded and re-submitted.
++    The final-success record also carries nested rung blocks, but it delivers a
++    ``response_body``, which is what disambiguates the two.
++    """
++    if record.get("response_body") is not None:
++        return False
++    return bool(triggered_rungs(record)) or "pre_remediation_body" in record
++
++
++def is_final(record: dict) -> bool:
++    """True for the terminal success record that carries the ladder summary."""
++    if record.get("outcome") != "success" or record.get("response_body") is None:
++        return False
++    if any(key in record for key in ("rounds", "remediation_seconds", "remediation_exhausted")):
++        return True
++    return any(
++        "attempts" in nested(record, rung) or "outcome" in nested(record, rung)
++        for rung in RUNGS
++        if isinstance(record.get(rung), dict)
++    )
++
++
++def is_attempt(record: dict) -> bool:
++    """True for a raw upstream-attempt record."""
++    return (
++        record.get("outcome") in ATTEMPT_OUTCOMES and not is_pass(record) and not is_final(record)
++    )
++
++
++def record_kind(record: dict) -> str:
++    """Classify a record as ``attempt``/``abort``/``pass``/``final``/``unknown``."""
++    if is_abort(record):
++        return "abort"
++    if is_pass(record):
++        return "pass"
++    if is_final(record):
++        return "final"
++    if is_attempt(record):
++        return "attempt"
++    return "unknown"
++
++
++def pass_rung(record: dict) -> str | None:
++    """The rung a pass record belongs to, or ``None``."""
++    if not is_pass(record):
++        return None
++    rungs = triggered_rungs(record)
++    return rungs[0] if rungs else None
++
++
++def diagnosis(record: dict) -> dict:
++    """The ``diagnosis`` tail (``{retryable, reason, code?}``) or ``{}``."""
++    return _as_dict(record.get("diagnosis"))
++
++
++def diagnosis_reason(record: dict) -> str | None:
++    """``diagnosis.reason`` as a string, when present."""
++    reason = diagnosis(record).get("reason")
++    return reason if isinstance(reason, str) else None
++
++
++def error_entry(record: dict) -> dict:
++    """The ``error`` tail (``{type, message, traceback?}``) or ``{}``."""
++    return _as_dict(record.get("error"))
++
++
++def error_text(record: dict) -> str:
++    """A searchable ``type: message`` string for a record's transport error."""
++    error = error_entry(record)
++    if not error:
++        return ""
++    return f"{error.get('type', '')}: {error.get('message', '')}".strip(": ")
++
++
++def payload_objects(value: Any) -> Iterator[dict]:
++    """Yield JSON objects from a JSON document or an SSE text stream.
++
++    Recorded bodies are normally JSON strings, but a streamed response can be
++    retained as raw SSE.  Tolerating both keeps the narrative digest working
++    for every recording generation.
++    """
++    if isinstance(value, dict):
++        yield value
++        return
++    if isinstance(value, list):
++        for item in value:
++            if isinstance(item, dict):
++                yield item
++        return
++    if not isinstance(value, str) or not value.strip():
++        return
++    try:
++        decoded = json.loads(value)
++    except (json.JSONDecodeError, ValueError):
++        return
++    if decoded is not None:
++        if isinstance(decoded, dict):
++            yield decoded
++        elif isinstance(decoded, list):
++            for item in decoded:
++                if isinstance(item, dict):
++                    yield item
++        return
++    for line in value.splitlines():
++        line = line.strip()
++        if not line.startswith("data:"):
++            continue
++        data = line[len("data:") :].strip()
++        if not data or data == "[DONE]":
++            continue
++        try:
++            item = json.loads(data)
++        except (json.JSONDecodeError, ValueError):
++            continue
++        if isinstance(item, dict):
++            yield item
++
++
++def decode_body(value: Any) -> dict:
++    """Decode a recorded body into a JSON object (empty dict when unparseable)."""
++    for item in payload_objects(value):
++        return item
++    return {}
++
++
++def _message_lists(value: Any) -> Iterator[dict]:
++    """Yield messages from a request body, a response body, or plain text."""
++    for item in payload_objects(value):
++        messages = item.get("messages")
++        if isinstance(messages, list):
++            for message in messages:
++                if isinstance(message, dict):
++                    yield message
++        choices = item.get("choices")
++        if isinstance(choices, list):
++            for choice in choices:
++                if not isinstance(choice, dict):
++                    continue
++                message = choice.get("message")
++                if isinstance(message, dict):
++                    yield message
++        if "role" in item:
++            yield item
++
++
++def request_messages(record: dict) -> list[dict]:
++    """The client's message history from ``request_body``."""
++    payload = decode_body(record.get("request_body"))
++    messages = payload.get("messages")
++    if not isinstance(messages, list):
++        return []
++    return [message for message in messages if isinstance(message, dict)]
++
++
++def response_messages(record: dict) -> list[dict]:
++    """Assistant messages carried by ``response_body`` (or SSE payloads)."""
++    messages = []
++    for message in _message_lists(record.get("response_body")):
++        if message.get("role") == "assistant" or "tool_calls" in message:
++            messages.append(message)
++    return messages
++
++
++def content_text(content: Any) -> str | None:
++    """Flatten OpenAI message content (a string or a list of content parts)."""
++    if isinstance(content, str):
++        return content
++    if isinstance(content, list):
++        parts = []
++        for part in content:
++            if isinstance(part, str):
++                parts.append(part)
++            elif isinstance(part, dict):
++                text = part.get("text") or part.get("content")
++                if isinstance(text, str):
++                    parts.append(text)
++        return "".join(parts) if parts else None
++    return None
++
++
++def normalise_tool_call(call: Any) -> dict | None:
++    """Normalise an OpenAI tool call to ``{id, name, arguments}``."""
++    if not isinstance(call, dict):
++        return None
++    function = call.get("function")
++    if isinstance(function, dict):
++        name = function.get("name")
++        arguments = function.get("arguments")
++        call_id = call.get("id")
++    else:
++        name = call.get("name")
++        arguments = call.get("arguments")
++        call_id = call.get("id") or call.get("tool_call_id")
++    if isinstance(arguments, str):
++        try:
++            arguments = json.loads(arguments)
++        except (json.JSONDecodeError, ValueError):
++            pass
++    return {"id": call_id, "name": name, "arguments": arguments}
++
++
++def tool_calls(record: dict) -> list[dict]:
++    """Every tool call visible on a record, in conversation order.
++
++    Scans the client's message history, the delivered response, the discarded
++    ``pre_remediation_body``, and the preserved ``partial_tool_calls`` of an
++    abort record.
++    """
++    calls: list[dict] = []
++    for key in ("request_body", "response_body", "pre_remediation_body"):
++        for message in _message_lists(record.get(key)):
++            raw_calls = message.get("tool_calls")
++            if not isinstance(raw_calls, list):
++                continue
++            for raw_call in raw_calls:
++                call = normalise_tool_call(raw_call)
++                if call is not None:
++                    calls.append(call)
++    partial = record.get("partial_tool_calls")
++    if isinstance(partial, list):
++        for raw_call in partial:
++            call = normalise_tool_call(raw_call)
++            if call is not None:
++                calls.append(call)
++    return calls
++
++
++def has_tool_calls(record: dict) -> bool:
++    """True when any tool call is visible on the record."""
++    return bool(tool_calls(record))
++
++
++def iter_pairs(records: Iterable[dict]) -> Iterator[tuple[str, dict]]:
++    """Yield ``(request_id, record)`` pairs, using ``unknown`` when absent."""
++    for record in records:
++        request_id = record.get("request_id")
++        yield (request_id if isinstance(request_id, str) and request_id else "unknown"), record
+diff --git a/source/app/remediation/think.py b/source/app/remediation/think.py
+new file mode 100644
+index 0000000..b2dacec
+--- /dev/null
++++ b/source/app/remediation/think.py
+@@ -0,0 +1,167 @@
++"""Think-tag cleanup — relocate leaked thinking tags out of visible content.
++
++Reasoning models occasionally emit their chain-of-thought as literal
++``<think>…</think>`` / ``<reasoning>…</reasoning>`` markup inside the *visible*
++``content`` field instead of the dedicated ``reasoning_content`` stream. The
++result is either a polluted visible message or — when the model emits only the
++tag and nothing else — an empty visible turn, which aborts Copilot's agentic
++flow and strips the agent of any ability to remediate.
++
++This guard runs on the fully-assembled completion (after streaming
++reconstruction) and:
++
++* **relocates** the inner text of any leaked thinking tag out of ``content``
++  and appends it to ``reasoning`` — nothing is discarded;
++* when the visible ``content`` is empty/whitespace but reasoning exists, emits
++  a short configurable placeholder so the client still receives a non-empty
++  response;
++* reports exactly what it changed so the recorder can log it (no silent
++  mutation).
++
++Only the standard library is used, so the guard is pure and unit-testable
++without the gateway.
++"""
++
++import re
++
++from app.config import settings
++from app.remediation.base import Transform
++
++_DEFAULT_TAGS = ("think", "thinking", "reasoning")
++
++
++class ThinkContentGuard(Transform):
++    """Relocate leaked thinking tags and guarantee a non-empty visible reply.
++
++    ``clean(content, reasoning)`` returns ``(content, reasoning, changes)``:
++    the possibly-rewritten visible content and reasoning streams, plus a list
++    of change records for the recorder.
++    """
++
++    def __init__(self, tags: tuple[str, ...], placeholder: str) -> None:
++        self.tags = tuple(t.lower() for t in tags)
++        self.placeholder = placeholder
++
++    @classmethod
++    def from_settings(cls) -> "ThinkContentGuard":
++        tags = tuple(s.strip() for s in settings.think_tags.split(",") if s.strip())
++        return cls(tags or _DEFAULT_TAGS, settings.think_empty_response_placeholder)
++
++    # --- public API --------------------------------------------------
++
++    def apply(
++        self,
++        content: str,
++        reasoning: str = "",
++        tool_calls: list | None = None,
++    ) -> tuple[str, str, list[dict]]:
++        """Canonical :class:`Transform` entry point (alias for :meth:`clean`)."""
++        return self.clean(content, reasoning, tool_calls)
++
++    def clean(
++        self,
++        content: str,
++        reasoning: str = "",
++        tool_calls: list | None = None,
++    ) -> tuple[str, str, list[dict]]:
++        """Rewrite ``content``/``reasoning``; return them plus change records.
++
++        ``tool_calls`` is the assembled tool-call list (or ``None``). A turn
++        that carries tool calls has *legitimately* empty visible content — the
++        model is invoking a tool, not answering in prose — so the placeholder
++        is never emitted for it.
++        """
++        content = content or ""
++        reasoning = reasoning or ""
++        changes: list[dict] = []
++
++        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)
++        content, reasoning, changes = self.relocate(content, reasoning)
++        changes.extend(guard_changes)
++        return content, reasoning, changes
++
++    def relocate(self, content: str, reasoning: str = "") -> tuple[str, str, list[dict]]:
++        """Relocate leaked thinking tags only (no placeholder applied).
++
++        The extraction rung inspects the relocated turn to decide whether to
++        re-submit; the placeholder floor is applied separately afterwards.
++        """
++        content = content or ""
++        reasoning = reasoning or ""
++        changes: list[dict] = []
++        return self._relocate(content, reasoning, changes)
++
++    def guard_empty(
++        self,
++        content: str,
++        reasoning: str = "",
++        tool_calls: list | None = None,
++    ) -> tuple[str, list[dict]]:
++        """Apply the placeholder floor to an empty visible turn."""
++        content = content or ""
++        reasoning = reasoning or ""
++        changes: list[dict] = []
++        return self._guard_empty(content, reasoning, tool_calls, changes)
++
++    # --- internals ---------------------------------------------------
++
++    def _complete_pattern(self) -> re.Pattern:
++        alternatives = "|".join(re.escape(t) for t in self.tags)
++        # <tag>inner</tag> — DOTALL lets inner text span newlines; IGNORECASE
++        # catches case variants. Non-greedy so the first closing tag wins.
++        return re.compile(rf"<({alternatives})>(.*?)</\1>", re.IGNORECASE | re.DOTALL)
++
++    def _unmatched_pattern(self) -> re.Pattern:
++        alternatives = "|".join(re.escape(t) for t in self.tags)
++        # A trailing opening tag with no matching close: "<think>truncated…".
++        return re.compile(rf"<({alternatives})>(.*)$", re.IGNORECASE | re.DOTALL)
++
++    def _relocate(
++        self, content: str, reasoning: str, changes: list[dict]
++    ) -> tuple[str, str, list[dict]]:
++        """Move the inner text of leaked thinking tags into ``reasoning``."""
++        chars_before = len(content)
++        inner_parts: list[str] = []
++
++        def _replace(match: re.Match) -> str:
++            inner_parts.append(match.group(2))
++            return ""
++
++        content = self._complete_pattern().sub(_replace, content)
++
++        # A trailing unmatched opening tag means the model started a thinking
++        # block and never closed it — the rest of the text is reasoning.
++        unmatched = self._unmatched_pattern().search(content)
++        if unmatched is not None:
++            inner_parts.append(unmatched.group(2))
++            content = content[: unmatched.start()]
++
++        if inner_parts:
++            extra = "\n".join(part for part in inner_parts)
++            reasoning = f"{reasoning}\n{extra}" if reasoning else extra
++            changes.append(
++                {
++                    "kind": "relocated_think",
++                    "chars_before": chars_before,
++                    "chars_after": len(content),
++                    "blocks": len(inner_parts),
++                }
++            )
++        return content, reasoning, changes
++
++    def _guard_empty(
++        self,
++        content: str,
++        reasoning: str,
++        tool_calls: list | None,
++        changes: list[dict],
++    ) -> tuple[str, list[dict]]:
++        """Guarantee non-empty visible content when reasoning was produced.
++
++        A tool-call turn has empty content by design, so it is exempt: the
++        model answered with a tool invocation, not prose.
++        """
++        if content.strip() == "" and reasoning.strip() != "" and not tool_calls:
++            changes.append({"kind": "empty_content_placeholder"})
++            return self.placeholder, changes
++        return content, changes
+diff --git a/source/app/analysis/filters.py b/source/app/analysis/filters.py
+new file mode 100644
+index 0000000..049ac1e
+--- /dev/null
++++ b/source/app/analysis/filters.py
+@@ -0,0 +1,187 @@
++"""Predicate filters over recorded exchanges.
++
++A filter is a plain conjunction of the questions the agent asks repeatedly:
++which outcome, which HTTP status, which transport error, which watchdog
++verdict, which path/query, which time window, which remediation rung, and
++whether the turn carried tool calls.  ``kind`` exposes the disambiguation from
++:mod:`app.analysis.classify`, so ``kind=abort`` selects watchdog aborts while
++``kind=pass`` selects the remediation passes that share their ``outcome``.
++"""
++
++from __future__ import annotations
++
++import fnmatch
++from typing import Any, Callable, Iterable, Iterator
++
++from app.analysis.classify import (
++    diagnosis,
++    diagnosis_reason,
++    error_text,
++    has_tool_calls,
++    pass_rung,
++    record_kind,
++    record_rungs,
++)
++
++ERROR_OUTCOMES = frozenset({"http_error", "upstream_failure", "context_window_exceeded"})
++
++_GLOB_CHARS = ("*", "?", "[")
++
++
++def _values(value: Any) -> tuple:
++    """Normalise a scalar-or-collection filter value to a tuple."""
++    if value is None:
++        return ()
++    if isinstance(value, (str, bytes)):
++        return (value,)
++    if isinstance(value, Iterable):
++        return tuple(value)
++    return (value,)
++
++
++def _equals(actual: Any, expected: Any) -> bool:
++    if actual == expected:
++        return True
++    try:
++        return float(actual) == float(expected)
++    except (TypeError, ValueError):
++        return False
++
++
++def _matches_scalar(actual: Any, expected: Any) -> bool:
++    if isinstance(expected, str) and any(char in expected for char in _GLOB_CHARS):
++        return isinstance(actual, str) and fnmatch.fnmatchcase(actual, expected)
++    return _equals(actual, expected)
++
++
++def _matches_any(actual: Any, expected: Any) -> bool:
++    values = _values(expected)
++    if not values:
++        return True
++    return any(_matches_scalar(actual, value) for value in values)
++
++
++def _contains(actual: Any, expected: Any) -> bool:
++    """Case-insensitive substring match against a string (or any of several)."""
++    if not isinstance(actual, str):
++        return False
++    haystack = actual.casefold()
++    return any(str(value).casefold() in haystack for value in _values(expected))
++
++
++def _matches_kind(record: dict, expected: Any) -> bool:
++    values = _values(expected)
++    if not values:
++        return True
++    kind = record_kind(record)
++    for value in values:
++        if value == "error" and record.get("outcome") in ERROR_OUTCOMES:
++            return True
++        if value == "success" and record.get("outcome") == "success":
++            return True
++        if kind == value:
++            return True
++    return False
++
++
++def _matches_rung(record: dict, expected: Any) -> bool:
++    values = {str(value) for value in _values(expected)}
++    if not values:
++        return True
++    present = set(record_rungs(record))
++    rung = pass_rung(record)
++    if rung is not None:
++        present.add(rung)
++    return bool(present & values)
++
++
++def _timestamp(record: dict) -> float | None:
++    value = record.get("timestamp")
++    if value is None:
++        return None
++    try:
++        return float(value)
++    except (TypeError, ValueError):
++        return None
++
++
++def build_predicate(
++    *,
++    outcome: Any = None,
++    status: Any = None,
++    attempt: Any = None,
++    error: Any = None,
++    reason: Any = None,
++    abort_kind: Any = None,
++    path: Any = None,
++    query: Any = None,
++    since: float | None = None,
++    until: float | None = None,
++    rung: Any = None,
++    has_tool_calls: bool | None = None,
++    request_id: Any = None,
++    kind: Any = None,
++    retryable: bool | None = None,
++    predicate: Callable[[dict], bool] | None = None,
++) -> Callable[[dict], bool]:
++    """Build a predicate from the supported filter criteria.
++
++    Omitted criteria match everything; supplied criteria are ANDed.  Passing a
++    collection for a criterion ORs its values (``outcome=["http_error", ...]``).
++    """
++
++    def matches(record: dict) -> bool:
++        if outcome is not None and not _matches_any(record.get("outcome"), outcome):
++            return False
++        if status is not None and not _matches_any(record.get("status"), status):
++            return False
++        if attempt is not None and not _matches_any(record.get("attempt"), attempt):
++            return False
++        if error is not None:
++            haystack = f"{error_text(record)} {diagnosis_reason(record) or ''}"
++            if not _contains(haystack, error):
++                return False
++        if reason is not None and not _contains(diagnosis_reason(record), reason):
++            return False
++        if abort_kind is not None and not _matches_any(record.get("abort_kind"), abort_kind):
++            return False
++        if path is not None and not _matches_any(record.get("path"), path):
++            return False
++        if query is not None and not _matches_any(record.get("query"), query):
++            return False
++        timestamp = _timestamp(record)
++        if since is not None and (timestamp is None or timestamp < since):
++            return False
++        if until is not None and (timestamp is None or timestamp > until):
++            return False
++        if rung is not None and not _matches_rung(record, rung):
++            return False
++        if has_tool_calls is not None and has_tool_calls != _record_has_tool_calls(record):
++            return False
++        if request_id is not None and not _matches_any(record.get("request_id"), request_id):
++            return False
++        if kind is not None and not _matches_kind(record, kind):
++            return False
++        if retryable is not None:
++            record_diagnosis = diagnosis(record)
++            if "retryable" not in record_diagnosis:
++                return False
++            if bool(record_diagnosis.get("retryable")) != retryable:
++                return False
++        if predicate is not None and not predicate(record):
++            return False
++        return True
++
++    return matches
++
++
++def _record_has_tool_calls(record: dict) -> bool:
++    return has_tool_calls(record)
++
++
++def filter_records(records: Iterable[dict], **criteria: Any) -> Iterator[dict]:
++    """Yield records matching every supplied criterion."""
++    matches = build_predicate(**criteria)
++    for record in records:
++        if matches(record):
++            yield record
+diff --git a/source/app/__init__.py b/source/app/__init__.py
+new file mode 100644
+index 0000000..604942e
+--- /dev/null
++++ b/source/app/__init__.py
+@@ -0,0 +1 @@
++"""llm-gauze — an HTTP gateway that works around local LLM shortcomings."""
+diff --git a/source/app/remediation/retry.py b/source/app/remediation/retry.py
+new file mode 100644
+index 0000000..a416dbf
+--- /dev/null
++++ b/source/app/remediation/retry.py
+@@ -0,0 +1,80 @@
++"""Concrete retry capability: transient-failure detection + exponential backoff.
++
++Understanding layer: `RetryableDetector` classifies failures.
++Action layer: `ExponentialBackoff` computes delays.
++"""
++
++import logging
++import random
++
++import httpx
++
++from app.remediation.base import Backoff, Detector, Diagnosis
++from app.remediation.deadlines import UpstreamDeadlineError
++
++logger = logging.getLogger("llm_gauze.remediation.retry")
++
++# Transport-level failures mean "no valid response was received", which is
++# almost always safe to retry against a flaky local LLM. We therefore classify
++# by *category* rather than enumerating every possible exception type:
++#
++#   * `httpx.RequestError` — base class for every network/timeout error httpx
++#     raises (ConnectError, ReadError/ReadTimeout, WriteError/WriteTimeout,
++#     RemoteProtocolError, PoolTimeout, ...). Covers connection refused,
++#     connection reset mid-response, and timeouts alike.
++#   * `OSError` — raw socket errors that can leak through unwrapped
++#     (ConnectionResetError, BrokenPipeError, ConnectionRefusedError, ...).
++#   * `TimeoutError` — asyncio-level timeouts not wrapped by httpx.
++#
++# Exceptions that look like bugs in *our* code (TypeError, ValueError, ...) are
++# deliberately left out so they surface instead of being masked by retries.
++_RETRYABLE_EXCEPTIONS = (httpx.RequestError, OSError, TimeoutError)
++
++
++class RetryableDetector(Detector):
++    """Classifies transient upstream failures as retryable."""
++
++    def __init__(self, retryable_statuses: set[int]) -> None:
++        self.retryable_statuses = set(retryable_statuses)
++
++    def diagnose_exception(self, exc: Exception) -> Diagnosis:
++        if isinstance(exc, UpstreamDeadlineError):
++            return Diagnosis(retryable=True, reason=exc.reason)
++        if isinstance(exc, _RETRYABLE_EXCEPTIONS):
++            return Diagnosis(
++                retryable=True,
++                reason=f"transient upstream error {type(exc).__name__}: {exc}",
++            )
++        return Diagnosis(
++            retryable=False,
++            reason=f"non-retryable exception {type(exc).__name__}: {exc}",
++        )
++
++    def diagnose_status(self, status: int, body: bytes | None = None) -> Diagnosis:
++        if status in self.retryable_statuses:
++            return Diagnosis(retryable=True, reason=f"retryable HTTP status {status}")
++        return Diagnosis(retryable=False, reason=f"non-retryable HTTP status {status}")
++
++
++class ExponentialBackoff(Backoff):
++    """Exponential backoff with optional full jitter and an upper cap."""
++
++    def __init__(
++        self,
++        initial: float,
++        base: float,
++        maximum: float,
++        jitter: bool,
++    ) -> None:
++        self.initial = initial
++        self.base = base
++        self.maximum = maximum
++        self.jitter = jitter
++
++    def delay(self, attempt: int) -> float:
++        # attempt is 1-based; the first retry waits `initial`.
++        delay = self.initial * (self.base ** (attempt - 1))
++        delay = min(delay, self.maximum)
++        if self.jitter:
++            delay = random.uniform(0, delay)  # full jitter
++        return delay
+diff --git a/source/app/analysis/projection.py b/source/app/analysis/projection.py
+new file mode 100644
+index 0000000..21919f8
+--- /dev/null
++++ b/source/app/analysis/projection.py
+@@ -0,0 +1,47 @@
++"""Project records down to the fields a question needs.
++
++Full recorded bodies are large (a single ``request_body`` can carry a whole
++conversation), and an agent usually needs a handful of fields.  Projection
++keeps the pipeline's output small without discarding anything upstream: the
++same stream can be projected differently for different questions.
++
++Fields are dotted paths (``diagnosis.reason``).  A plain field keeps its name;
++``alias=path`` renames it.  A missing path is emitted as ``null`` so downstream
++consumers see a stable schema.
++"""
++
++from __future__ import annotations
++
++from typing import Any, Iterable, Iterator, Mapping
++
++_MISSING = object()
++
++
++def _lookup(record: Mapping[str, Any], path: str) -> Any:
++    current: Any = record
++    for part in path.split("."):
++        if not isinstance(current, Mapping) or part not in current:
++            return _MISSING
++        current = current[part]
++    return current
++
++
++def project_record(record: Mapping[str, Any], fields: Iterable[str] | Mapping[str, str]) -> dict:
++    """Reduce one record to the requested fields."""
++    if isinstance(fields, Mapping):
++        pairs = list(fields.items())
++    else:
++        pairs = [(field, field) for field in fields]
++    projected = {}
++    for name, path in pairs:
++        value = _lookup(record, path)
++        projected[name] = None if value is _MISSING else value
++    return projected
++
++
++def project(
++    records: Iterable[Mapping[str, Any]], fields: Iterable[str] | Mapping[str, str]
++) -> Iterator[dict]:
++    """Yield each record reduced to ``fields``."""
++    for record in records:
++        yield project_record(record, fields)
+diff --git a/source/app/remediation/loop_retry.py b/source/app/remediation/loop_retry.py
+new file mode 100644
+index 0000000..d351840
+--- /dev/null
++++ b/source/app/remediation/loop_retry.py
+@@ -0,0 +1,84 @@
++"""Loop retry — re-submit a looped request with varied sampling.
++
++A detected loop (thinking or output) is often a *fixed point* of the sampler:
++the same deterministic reasoning cycle repeats because, given the same prompt
++and the same sampling parameters, the model re-walks the same path. Retrying
++the identical request reproduces the loop. Re-submitting with a higher
++``temperature`` and stronger repeat penalties perturbs the trajectory enough to
++break the cycle — without touching the prompt, so the task itself is unchanged.
++
++This mirrors the #14 nudge rung (now the extraction rung) in shape, but for
++loops rather than empty turns:
++
++* ``apply`` mutates a copy of the request body: a sampling parameter the
++  client already submitted is nudged up by ``increment`` (0.1); one it did not
++  submit is set to the configured fallback. Affects ``temperature``,
++  ``repeat_penalty`` (llama.cpp native) plus ``presence_penalty`` /
++  ``frequency_penalty`` (OpenAI). Pure and unit-testable without the gateway.
++"""
++
++from app.config import settings
++from app.remediation.base import Remediation, Turn, VerdictKind
++
++
++class LoopRetryPolicy(Remediation):
++    """Build the re-submission body for a looped request."""
++
++    name = "loop_retry"
++
++    def __init__(
++        self,
++        max_attempts: int,
++        increment: float,
++        temperature: float,
++        repeat_penalty: float,
++        presence_penalty: float,
++        frequency_penalty: float,
++    ) -> None:
++        self.max_attempts = max_attempts
++        self.increment = increment
++        self.temperature = temperature
++        self.repeat_penalty = repeat_penalty
++        self.presence_penalty = presence_penalty
++        self.frequency_penalty = frequency_penalty
++
++    @classmethod
++    def from_settings(cls) -> "LoopRetryPolicy":
++        return cls(
++            settings.loop_retry_max_attempts,
++            settings.loop_retry_increment,
++            settings.loop_retry_temperature,
++            settings.loop_retry_repeat_penalty,
++            settings.loop_retry_presence_penalty,
++            settings.loop_retry_frequency_penalty,
++        )
++
++    def applies(self, turn: Turn, request_body: dict) -> bool:
++        """The ladder's trigger: a ``loop`` verdict (not a stall)."""
++        return turn.verdict is not None and turn.verdict.kind == VerdictKind.LOOP
++
++    def apply(self, turn: Turn, request_body: dict) -> dict:
++        """Return a copy of the request body with varied sampling parameters.
++
++        Model-appropriate sampling is the client's and endpoint's domain, so
++        llm-gauze never invents values: a parameter the client *did* submit is
++        nudged upward by ``increment`` (0.1); one it did *not* submit is set to
++        the configured fallback. ``repeat_penalty`` is a llama.cpp-native knob
++        surfaced through the upstream's OpenAI-compatible API; setting it
++        alongside the standard OpenAI ``presence_penalty``/``frequency_penalty``
++        covers both common backends. The ``stream`` flag is left untouched —
++        the gateway forces it on itself in ``_ensure_stream``.
++        """
++        body = dict(request_body)
++        self._nudge(body, "temperature", self.temperature)
++        self._nudge(body, "repeat_penalty", self.repeat_penalty)
++        self._nudge(body, "presence_penalty", self.presence_penalty)
++        self._nudge(body, "frequency_penalty", self.frequency_penalty)
++        return body
++
++    def _nudge(self, body: dict, key: str, fallback: float) -> None:
++        """Raise a client-submitted value by ``increment``, else set fallback."""
++        if key in body:
++            body[key] = round(body[key] + self.increment, 4)
++        else:
++            body[key] = fallback
+diff --git a/source/app/config_docs.py b/source/app/config_docs.py
+new file mode 100644
+index 0000000..4f12351
+--- /dev/null
++++ b/source/app/config_docs.py
+@@ -0,0 +1,122 @@
++"""Generate ``.env.example`` and ``docs/configuration.md`` from ``config.py``.
++
++The single source of truth for application configuration is
++:class:`app.config.Settings`. This module renders that model into the two
++derived artefacts so they cannot drift. Compose-level variables (``PORT``,
++``UID``, ``GID``) are read directly by Docker Compose — not the application —
++and are therefore listed explicitly below rather than on ``Settings``.
++"""
++
++from __future__ import annotations
++
++from typing import Any
++
++from pydantic.fields import FieldInfo
++
++from app.config import Settings
++
++# Compose-level variables read by docker-compose.yml / docker-compose.dev.yml,
++# not by the application. Documented here so `.env.example` is complete.
++COMPOSE_VARS: tuple[tuple[str, str, str], ...] = (
++    (
++        "PORT",
++        "9317",
++        "Host port the gateway is published on (compose `ports:` mapping only). "
++        "The gateway always listens on port 8000 inside the container.",
++    ),
++    (
++        "UID",
++        "1000",
++        "Host user ID the container runs as, so the bind-mounted `data/` directory "
++        "stays writable and owned by you. Defaults to 1000 when unset.",
++    ),
++    (
++        "GID",
++        "1000",
++        "Host group ID the container runs as, so the bind-mounted `data/` directory "
++        "stays writable and owned by you. Defaults to 1000 when unset.",
++    ),
++)
++
++
++def _render(value: Any) -> str:
++    """Render a default value for the generated files."""
++    if isinstance(value, bool):
++        return "true" if value else "false"
++    if isinstance(value, float) and value.is_integer():
++        return str(int(value))
++    return str(value)
++
++
++def _grouped_fields() -> list[tuple[str, list[tuple[str, FieldInfo]]]]:
++    """Return ``Settings`` fields grouped by section, in declaration order."""
++    groups: dict[str, list[tuple[str, FieldInfo]]] = {}
++    order: list[str] = []
++    for name, info in Settings.model_fields.items():
++        extra = info.json_schema_extra
++        section = str(extra.get("section", "Other")) if isinstance(extra, dict) else "Other"
++        if section not in groups:
++            groups[section] = []
++            order.append(section)
++        groups[section].append((name, info))
++    return [(section, groups[section]) for section in order]
++
++
++def env_example() -> str:
++    """Render the contents of ``.env.example``."""
++    lines: list[str] = [
++        "# Generated by scripts/generate_config.py from source/app/config.py.",
++        "# Do not edit by hand; edit config.py and re-run the generator.",
++        "",
++    ]
++    lines.append("# --- Deployment (Docker Compose) ---")
++    for name, default, description in COMPOSE_VARS:
++        lines.append(f"# {description}")
++        lines.append(f"{name}={default}")
++        lines.append("")
++    for section, fields in _grouped_fields():
++        lines.append(f"# --- {section} ---")
++        for name, info in fields:
++            lines.append(f"# {info.description or ''}")
++            lines.append(f"{name.upper()}={_render(info.default)}")
++            lines.append("")
++    return "\n".join(lines)
++
++
++def configuration_md() -> str:
++    """Render the contents of ``docs/configuration.md``."""
++    lines: list[str] = [
++        "# Configuration",
++        "",
++        "llm-gauze is configured entirely through environment variables (read from",
++        "`.env`). Copy `.env.example` to `.env` and adjust. Every setting is listed",
++        "below, grouped by feature, with its default.",
++        "",
++        "> This file is generated by `scripts/generate_config.py` from",
++        "> `source/app/config.py`. Do not edit by hand; edit `config.py` and re-run",
++        "> the generator.",
++        "",
++    ]
++
++    def _section(title: str, rows: list[tuple[str, str, str]]) -> None:
++        lines.append(f"## {title}")
++        lines.append("")
++        lines.append("| Variable | Default | Description |")
++        lines.append("| --- | --- | --- |")
++        for name, default, description in rows:
++            lines.append(f"| `{name}` | `{default}` | {description} |")
++        lines.append("")
++
++    compose_rows = [(name, default, description) for name, default, description in COMPOSE_VARS]
++    _section("Deployment (Docker Compose)", compose_rows)
++
++    for section, fields in _grouped_fields():
++        rows = [
++            (name.upper(), _render(info.default), info.description or "") for name, info in fields
++        ]
++        _section(section, rows)
++
++    # Drop the trailing blank line added by the last _section call.
++    while lines and lines[-1] == "":
++        lines.pop()
++    return "\n".join(lines) + "\n"
+diff --git a/source/app/remediation/__init__.py b/source/app/remediation/__init__.py
+new file mode 100644
+index 0000000..1593134
+--- /dev/null
++++ b/source/app/remediation/__init__.py
+@@ -0,0 +1,65 @@
++"""Remediation pipeline.
++
++Separates three concerns so new capabilities can be added without touching the
++proxy:
++
++1. **Data collection** — the `Recorder` persists every exchange/attempt.
++2. **Understanding** — `Detector`s classify a failure into a `Diagnosis`.
++3. **Action** — `Backoff`/`RetryPolicy` turn a `Diagnosis` into behaviour.
++
++Later phases (sloppy-response cleanup, loop detection, context-window
++detection, ...) implement these interfaces rather than editing the proxy.
++"""
++
++from app.remediation.base import (
++    Backoff,
++    ContentWatchdog,
++    Detector,
++    Diagnosis,
++    DiagnosisCode,
++    Remediation,
++    RetryPolicy,
++    StreamVerdict,
++    Transform,
++    Turn,
++    VerdictKind,
++)
++from app.remediation.coast import CoastPolicy
++from app.remediation.context import CONTEXT_WINDOW_CODE, ContextWindowDetector
++from app.remediation.empty_stop import EmptyStopPolicy
++from app.remediation.extract import ExtractionPolicy
++from app.remediation.loop import ThinkingLoopDetector
++from app.remediation.overflow import MessageOverflowGuard
++from app.remediation.retry import ExponentialBackoff, RetryableDetector
++from app.remediation.runaway import RunawayReasoningDetector, RunawayReasoningPolicy
++from app.remediation.stall import StallDetector
++from app.remediation.think import ThinkContentGuard
++from app.remediation.tool_call import ToolCallGuard
++
++__all__ = [
++    "Backoff",
++    "Detector",
++    "Diagnosis",
++    "DiagnosisCode",
++    "RetryPolicy",
++    "ContentWatchdog",
++    "StreamVerdict",
++    "VerdictKind",
++    "Remediation",
++    "Transform",
++    "Turn",
++    "ExponentialBackoff",
++    "RetryableDetector",
++    "ThinkingLoopDetector",
++    "StallDetector",
++    "ContextWindowDetector",
++    "CONTEXT_WINDOW_CODE",
++    "ThinkContentGuard",
++    "ExtractionPolicy",
++    "EmptyStopPolicy",
++    "CoastPolicy",
++    "MessageOverflowGuard",
++    "RunawayReasoningDetector",
++    "RunawayReasoningPolicy",
++    "ToolCallGuard",
++]
+diff --git a/source/app/analysis/reader.py b/source/app/analysis/reader.py
+new file mode 100644
+index 0000000..51b848c
+--- /dev/null
++++ b/source/app/analysis/reader.py
+@@ -0,0 +1,129 @@
++"""Read recorder JSONL files back for analysis.
++
++The recorder rotates ``records.jsonl`` aside on restart, appending a timestamp
++to the rotated name (``records-20260821-175741.jsonl``).  An analysis must see
++the whole history — the rotated files *and* the live one — in chronological
++order, while tolerating a torn final line left by a hard kill.
++
++The reader discovers the files next to a live record path, lazily merges their
++records by ``timestamp`` (each file is already chronological), and skips any
++line that is not a JSON object.  Zero-filled tails (a kill mid-write on some
++filesystems) are stripped before parsing.
++"""
++
++from __future__ import annotations
++
++import heapq
++import json
++import re
++from dataclasses import dataclass
++from pathlib import Path
++from typing import Iterator
++
++_TIMESTAMP_RE = re.compile(r"-(\d{8}-\d{6})(?:-(\d+))?$")
++
++
++@dataclass(frozen=True)
++class RecordFile:
++    """One JSONL file participating in a recording."""
++
++    path: Path
++    #: True for the live ``records.jsonl``, which sorts after rotated files.
++    live: bool = False
++
++
++def _rotate_order(path: Path) -> tuple[str, int]:
++    """A sortable key from a rotated file's timestamp suffix.
++
++    Files that do not carry a parseable timestamp (hand-renamed or copied)
++    sort first, then by name, rather than being silently ignored.
++    """
++    match = _TIMESTAMP_RE.search(path.stem)
++    if match is None:
++        return ("", 0)
++    counter = int(match.group(2) or 0)
++    return (match.group(1), counter)
++
++
++def discover_record_files(target: str | Path, *, include_rotated: bool = True) -> list[RecordFile]:
++    """Discover the live record file and its rotated siblings.
++
++    ``target`` may be the live file itself or the directory that holds it.  The
++    returned list is ordered oldest rotated file first and the live file last.
++    """
++    path = Path(target)
++    if path.is_dir():
++        live = path / "records.jsonl"
++    else:
++        live = path
++    directory = live.parent
++    files: list[Path] = []
++    if include_rotated and directory.exists():
++        prefix = f"{live.stem}-"
++        for candidate in directory.iterdir():
++            if candidate == live or not candidate.is_file():
++                continue
++            if candidate.suffix != live.suffix:
++                continue
++            if not candidate.stem.startswith(prefix):
++                continue
++            files.append(candidate)
++    files.sort(key=lambda item: (_rotate_order(item), item.name))
++    discovered = [RecordFile(path=item, live=False) for item in files]
++    if live.exists():
++        discovered.append(RecordFile(path=live, live=True))
++    return discovered
++
++
++def _parse_line(line: str) -> dict | None:
++    """Parse one JSONL line, returning ``None`` for blank/corrupt/zero-filled data."""
++    cleaned = line.strip().strip("\x00").strip()
++    if not cleaned:
++        return None
++    try:
++        record = json.loads(cleaned)
++    except (json.JSONDecodeError, ValueError):
++        return None
++    return record if isinstance(record, dict) else None
++
++
++def _timestamp(record: dict) -> float:
++    value = record.get("timestamp")
++    if value is None:
++        return 0.0
++    try:
++        return float(value)
++    except (TypeError, ValueError):
++        return 0.0
++
++
++def _iter_file(path: Path) -> Iterator[tuple[float, dict]]:
++    """Yield ``(timestamp, record)`` pairs from one file in write order.
++
++    ``errors="replace"`` keeps a binary or zero-filled tail from aborting the
++    read; unparseable lines (including a truncated final line) are skipped.
++    """
++    with path.open("r", encoding="utf-8", errors="replace") as handle:
++        for line in handle:
++            record = _parse_line(line)
++            if record is not None:
++                yield _timestamp(record), record
++
++
++def iter_records(target: str | Path, *, include_rotated: bool = True) -> Iterator[dict]:
++    """Stream the recording's records in chronological order.
++
++    Records from rotated files and the live file are merged by ``timestamp``.
++    The merge is lazy: no call reads a whole file into memory.
++    """
++    files = discover_record_files(target, include_rotated=include_rotated)
++    streams = [_iter_file(record_file.path) for record_file in files]
++    if not streams:
++        return
++    for _, record in heapq.merge(*streams, key=lambda item: item[0]):
++        yield record
++
++
++def read_records(target: str | Path, *, include_rotated: bool = True) -> list[dict]:
++    """Read every record from ``target`` into a list (see :func:`iter_records`)."""
++    return list(iter_records(target, include_rotated=include_rotated))
+diff --git a/source/app/remediation/overflow.py b/source/app/remediation/overflow.py
+new file mode 100644
+index 0000000..4a0cf50
+--- /dev/null
++++ b/source/app/remediation/overflow.py
+@@ -0,0 +1,101 @@
++"""Message-overflow protection — warn/truncate oversized tool results.
++
++A tool result can be arbitrarily large, and a local model has no way to know
++it should summarise or skip it — it just receives a huge ``role: "tool"``
++message that silently eats its context window (see #15). This guard is the
++*request-side* mirror of think-cleanup: before the request is forwarded
++upstream, any ``role: "tool"`` message whose content exceeds a configurable
++threshold is (a) warned — a note telling the model the content was too large
++and to find a workaround — and (b) optionally truncated to a bounded prefix so
++the context is reclaimed.
++
++Only ``role: "tool"`` messages are touched: they are the one input the model
++*requested and can re-request more cheaply*, so the warning is actionable.
++``user``/``system``/``assistant`` content is never modified.
++
++The trigger is a pure size comparison (character count vs a threshold) — no
++fuzzy heuristics. The threshold unit is *characters* (not bytes) so the trigger
++and the truncation prefix share one unit; for ASCII they coincide with bytes.
++Only the standard library is used, so the guard is pure and unit-testable
++without the gateway.
++"""
++
++from app.config import settings
++from app.remediation.base import Transform
++
++
++class MessageOverflowGuard(Transform):
++    """Warn and optionally truncate oversized ``role: "tool"`` messages.
++
++    ``process(body)`` returns ``(body, changes)``: the request body with any
++    oversized tool results rewritten, plus a list of change records for the
++    recorder — ``{"kind": "tool_overflow", "index": …, "size": …,
++    "truncated": …}``. The input body is never mutated; when nothing trips the
++    threshold, the original dict is returned unchanged.
++    """
++
++    def __init__(self, threshold: int, truncate: bool, warning: str) -> None:
++        self.threshold = threshold
++        self.truncate = truncate
++        self.warning = warning
++
++    @classmethod
++    def from_settings(cls) -> "MessageOverflowGuard":
++        return cls(
++            settings.message_overflow_threshold,
++            settings.message_overflow_truncate,
++            settings.message_overflow_warning,
++        )
++
++    def apply(self, body: dict) -> tuple[dict, list[dict]]:
++        """Canonical :class:`Transform` entry point (alias for :meth:`process`)."""
++        return self.process(body)
++
++    def process(self, body: dict) -> tuple[dict, list[dict]]:
++        """Rewrite oversized tool results; return the body and change records."""
++        if not isinstance(body, dict):
++            return body, []
++        messages = body.get("messages")
++        if not isinstance(messages, list):
++            return body, []
++
++        changes: list[dict] = []
++        new_messages: list | None = None
++        for index, message in enumerate(messages):
++            if not isinstance(message, dict):
++                continue
++            if message.get("role") != "tool":
++                continue
++            content = message.get("content")
++            if not isinstance(content, str) or len(content) <= self.threshold:
++                continue
++
++            if new_messages is None:
++                new_messages = list(messages)
++            new_message = dict(message)
++            new_message["content"] = self._rewrite(content)
++            new_messages[index] = new_message
++            changes.append(
++                {
++                    "kind": "tool_overflow",
++                    "index": index,
++                    "size": len(content),
++                    "truncated": self.truncate,
++                }
++            )
++
++        if new_messages is None:
++            return body, []
++        new_body = dict(body)
++        new_body["messages"] = new_messages
++        return new_body, changes
++
++    def _rewrite(self, content: str) -> str:
++        """Prepend the warning; truncate to a bounded prefix when enabled."""
++        if self.truncate:
++            return f"{self.warning}\n{self._bounded_prefix(content)}"
++        return f"{self.warning}\n{content}"
++
++    def _bounded_prefix(self, content: str) -> str:
++        """First line of the content."""
++        return content.split("\n", 1)[0]
+diff --git a/source/app/config.py b/source/app/config.py
+new file mode 100644
+index 0000000..71cc82b
+--- /dev/null
++++ b/source/app/config.py
+@@ -0,0 +1,753 @@
++"""Application configuration, loaded from the environment / .env file.
++
++Every setting is declared here with a ``description`` and validation
++constraints (numeric ranges, enum-like HTTP status codes). ``.env.example`` and
++``docs/configuration.md`` are generated from this module by
++``scripts/generate_config.py`` — add a new setting here and re-run that script
++rather than editing those files by hand.
++"""
++
++from typing import Any
++
++from pydantic import Field, field_validator
++from pydantic_settings import BaseSettings, SettingsConfigDict
++
++
++def _field(
++    default: Any,
++    description: str,
++    section: str,
++    **constraints: Any,
++) -> Any:
++    """Declare a setting: default value, doc string, and validation.
++
++    ``section`` groups the setting for the generated ``.env.example`` and
++    ``docs/configuration.md``. Any extra keyword arguments are pydantic
++    ``Field`` constraints (``gt``, ``ge``, ``le``, ``lt``, ``min_length``, …).
++    """
++    return Field(
++        default=default,
++        description=description,
++        json_schema_extra={"section": section},
++        **constraints,
++    )
++
++
++class Settings(BaseSettings):
++    model_config = SettingsConfigDict(
++        env_file=".env",
++        env_file_encoding="utf-8",
++        extra="ignore",
++    )
++
++    # Upstream local LLM provider (OpenAI-compatible API).
++    llm_base_url: str = _field(
++        "http://host.docker.internal:14434",
++        "Upstream local LLM (OpenAI-compatible API).",
++        "Upstream & gateway",
++        min_length=1,
++    )
++
++    # Upstream read/write timeout, in seconds (how long to wait for a
++    # response once connected — generation can be slow).
++    request_timeout: float = _field(
++        300.0,
++        "Upstream read/write timeout in seconds once connected — generation can be slow.",
++        "Upstream & gateway",
++        gt=0,
++    )
++
++    # Upstream connection timeout, in seconds (how long to wait to establish
++    # a TCP connection). Kept short so a dead/blackholed endpoint fails fast
++    # instead of hanging until request_timeout.
++    connect_timeout: float = _field(
++        10.0,
++        "Upstream connection timeout in seconds; kept short so a dead/blackholed "
++        "endpoint fails fast.",
++        "Upstream & gateway",
++        gt=0,
++    )
++
++    # Where requests/responses are recorded.
++    data_dir: str = _field(
++        "/data",
++        "Directory where exchanges are recorded.",
++        "Upstream & gateway",
++    )
++    record_file: str = _field(
++        "records.jsonl",
++        "Recording filename (appended, rotated).",
++        "Upstream & gateway",
++        min_length=1,
++    )
++
++    # --- Logging & recording -----------------------------------------
++    # Verbosity of the gateway's log stream. One of the standard Python
++    # levels; DEBUG for troubleshooting, WARNING/ERROR for quiet production.
++    log_level: str = _field(
++        "INFO",
++        "Log verbosity: DEBUG, INFO, WARNING, ERROR, or CRITICAL.",
++        "Logging & recording",
++    )
++
++    # Format string applied to every log line (Python logging format syntax).
++    log_format: str = _field(
++        "%(asctime)s %(name)s %(levelname)s %(message)s",
++        "Format string for log lines (Python logging format syntax).",
++        "Logging & recording",
++        min_length=1,
++    )
++
++    # Master switch for JSONL exchange recording. When false the recorder is
++    # still constructed but writes nothing (and touches no files).
++    recording_enabled: bool = _field(
++        True,
++        "Master switch for JSONL exchange recording.",
++        "Logging & recording",
++    )
++
++    @field_validator("log_level")
++    @classmethod
++    def _validate_log_level(cls, value: str) -> str:
++        allowed = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
++        level = str(value).strip().upper()
++        if level not in allowed:
++            raise ValueError(
++                f"invalid log level {value!r}; expected one of {', '.join(sorted(allowed))}"
++            )
++        return level
++
++    # --- Retries / backoff --------------------------------------------
++    # Maximum number of attempts per upstream request (1 = no retry).
++    retry_max_attempts: int = _field(
++        3,
++        "Maximum attempts per upstream request (1 = no retry).",
++        "Retries / backoff",
++        ge=1,
++    )
++
++    # Initial backoff delay, in seconds (before the first retry).
++    retry_backoff_initial: float = _field(
++        0.5,
++        "Initial backoff delay, in seconds (before the first retry).",
++        "Retries / backoff",
++        ge=0,
++    )
++
++    # Exponential backoff base: delay = initial * base^(attempt-1).
++    retry_backoff_base: float = _field(
++        2.0,
++        "Exponential backoff base: delay = initial * base^(attempt-1).",
++        "Retries / backoff",
++        ge=1,
++    )
++
++    # Upper bound on any single backoff delay, in seconds.
++    retry_backoff_max: float = _field(
++        30.0,
++        "Upper bound on any single backoff delay, in seconds.",
++        "Retries / backoff",
++        gt=0,
++    )
++
++    # Apply full jitter to the computed delay.
++    retry_backoff_jitter: bool = _field(
++        True,
++        "Apply full jitter to the computed delay.",
++        "Retries / backoff",
++    )
++
++    # Comma-separated HTTP status codes that warrant a retry.
++    retryable_status_codes: str = _field(
++        "408,429,500,502,503,504",
++        "Comma-separated HTTP status codes that warrant a retry.",
++        "Retries / backoff",
++    )
++
++    @field_validator("retryable_status_codes")
++    @classmethod
++    def _validate_retryable_status_codes(cls, value: str) -> str:
++        codes = [part.strip() for part in value.split(",") if part.strip()]
++        if not codes:
++            raise ValueError("must list at least one HTTP status code")
++        for code in codes:
++            if not code.isdigit() or not 100 <= int(code) <= 599:
++                raise ValueError(f"invalid HTTP status code {code!r}")
++        return ",".join(codes)
++
++    # --- Loop detection (thinking/output loops) ----------------------
++    # Master switch for the loop-detection feature.
++    loop_detection_enabled: bool = _field(
++        True,
++        "Master switch for loop detection.",
++        "Loop detection",
++    )
++
++    # Size of the sliding output window, in bytes, over which repetition is
++    # measured. Approximates an 8192-token output window at ~4 bytes/token.
++    loop_window_bytes: int = _field(
++        32768,
++        "Sliding output window (bytes) over which repetition is measured; "
++        "approximates an 8192-token window at ~4 bytes/token.",
++        "Loop detection",
++        gt=0,
++    )
++
++    # Fraction of the output window that must be produced before loop
++    # detection arms. Below this the stream is still "warming up" — e.g. a
++    # model enumerating a short list of near-identical tool results — and is
++    # not treated as a loop. A genuine loop keeps emitting repetitive output
++    # and is caught once it crosses this threshold.
++    loop_min_output_fraction: float = _field(
++        0.25,
++        "Fraction of the output window that must be produced before loop detection arms.",
++        "Loop detection",
++        ge=0,
++        le=1,
++    )
++
++    # Compression ratio below which the window is considered low-entropy
++    # (repetitive). Lower = more repetition. Tuned low (0.15) so genuine varied
++    # reasoning (~0.24+) stays above it while a verbatim loop (~0.004) trips.
++    loop_compression_ratio: float = _field(
++        0.15,
++        "Compression ratio below which the window is considered low-entropy (repetitive).",
++        "Loop detection",
++        ge=0,
++        le=1,
++    )
++
++    # HTTP status returned to the client when a loop is detected and every
++    # remediation re-submission (see loop-retry below) has also looped.
++    loop_abort_status: int = _field(
++        502,
++        "HTTP status returned when a loop is detected and not remediated.",
++        "Loop detection",
++        ge=100,
++        le=599,
++    )
++
++    # --- Loop remediation (re-submit with varied sampling) -----------
++    # When a loop is detected, rather than aborting immediately the request
++    # is re-submitted with a higher temperature and repeat penalties. A loop
++    # is often a fixed point of the sampler: the same deterministic reasoning
++    # cycle repeats verbatim. Perturbing the sampling breaks the cycle without
++    # changing the prompt. Only *loop* verdicts are remediated — a *stall*
++    # (silent model) is a different failure and is aborted outright.
++    #
++    # Master switch for the loop-retry feature.
++    loop_retry_enabled: bool = _field(
++        True,
++        "Master switch for re-submitting a looped request with varied sampling.",
++        "Loop remediation",
++    )
++
++    # Maximum number of loop re-submissions before giving up and aborting.
++    loop_retry_max_attempts: int = _field(
++        5,
++        "Maximum number of loop re-submissions before giving up.",
++        "Loop remediation",
++        ge=0,
++    )
++
++    # By how much to *increase* a sampling parameter the client already
++    # submitted. Model-appropriate sampling is the client's and endpoint's
++    # domain, so llm-gauze never invents values — it only nudges the client's
++    # own values upward by this delta.
++    loop_retry_increment: float = _field(
++        0.1,
++        "Amount added to a sampling parameter the client already submitted.",
++        "Loop remediation",
++        ge=0,
++    )
++
++    # Fallback sampling parameters used *only* when the client did not submit
++    # that parameter at all. ``temperature`` (more variety), ``repeat_penalty``
++    # (llama.cpp native) and ``presence_penalty``/``frequency_penalty``
++    # (OpenAI) discourage repeating the tokens/phrases that produced the loop.
++    loop_retry_temperature: float = _field(
++        1.2,
++        "Fallback temperature when the client submitted none.",
++        "Loop remediation",
++        gt=0,
++    )
++    loop_retry_repeat_penalty: float = _field(
++        1.2,
++        "Fall
