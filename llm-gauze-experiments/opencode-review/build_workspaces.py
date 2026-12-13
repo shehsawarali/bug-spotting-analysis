@@ -38,9 +38,9 @@ HIDDEN = ["tests", "docs", ".github", "CONTRIBUTING.md", "DEVELOPING.md",
           "AGENTS.md", "CLAUDE.md", ".opencode", "opencode.json", "opencode.jsonc"]
 TEST_MARKERS = ("/tests/", "/test/", "test_", "_test.py", "conftest")
 GIT_ENV = {
-    "GIT_AUTHOR_NAME": "dev", "GIT_AUTHOR_EMAIL": "dev@example.com",
-    "GIT_COMMITTER_NAME": "dev", "GIT_COMMITTER_EMAIL": "dev@example.com",
-    "GIT_AUTHOR_DATE": "2026-10-26T12:00:00", "GIT_COMMITTER_DATE": "2026-10-26T12:00:00",
+    "GIT_AUTHOR_NAME": "Shehsawar Ali", "GIT_AUTHOR_EMAIL": "21100070@lums.edu.pk",
+    "GIT_COMMITTER_NAME": "Shehsawar Ali", "GIT_COMMITTER_EMAIL": "21100070@lums.edu.pk",
+    "GIT_AUTHOR_DATE": "2026-10-26T16:53:17+02:00", "GIT_COMMITTER_DATE": "2026-10-26T16:53:17+02:00",
 }
 
 
