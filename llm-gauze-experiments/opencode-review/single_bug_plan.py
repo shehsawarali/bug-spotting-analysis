@@ -2,7 +2,7 @@
 """Print the commands for the single-bug arm (arm 1), in two steps.
 
 Usage (from llm-gauze-experiments/):
-  python3 opencode-review/single_bug_plan.py step1 [--seeds 630 632 637]
+  python3 opencode-review/single_bug_plan.py step1 [--seeds 630 632 637] [--model opencode/<name>]
   python3 opencode-review/single_bug_plan.py step2 results/* [--seeds 630 632 637] [--runs 3]
                                                    [--credit <r1.json> ...] [--miss <r1.json> ...]
 
@@ -11,6 +11,7 @@ so the output can be read, saved, or piped to a shell:
   ... step1 | sh                                         # one experiment after another
   ... step1 | tr '\\n' '\\0' | xargs -0 -n 1 -P 4 sh -c    # four at a time
 Lines starting with # are the plan's summary; a shell ignores them.
+Every line names its MODEL, so a saved plan runs the model it was made for.
 
 step1  The two ends of the size range, for every bug in the suite: N=1 (the bug file alone)
        and N=34 (every file), plus N=2 for the bugs with context files (the context file
@@ -55,6 +56,8 @@ import contextlib
 import hashlib
 import io
 import json
+import os
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -224,13 +227,31 @@ def reviews(plan: list[dict]) -> int:
     return sum(len(e["sizes"]) + len(e["clean_sizes"]) for e in plan)
 
 
-def command(entry: dict) -> str:
-    """One experiment as one shell line. REPEATS is pinned: the step-2 rule counts reviews."""
+def default_model() -> str:
+    """MODEL as ./exp.sh would take it: from the environment, else experiment.conf's default."""
+    if os.environ.get("MODEL"):
+        return os.environ["MODEL"]
+    conf = (SUITE.parent.parent / "experiment.conf").read_text()
+    found = re.search(r'^MODEL="\$\{MODEL:-([^}"]+)\}"', conf, re.M)
+    if not found:
+        sys.exit("error: no default MODEL in experiment.conf; pass --model")
+    return found.group(1)
+
+
+def command(entry: dict, model: str) -> str:
+    """One experiment as one shell line. REPEATS is pinned: the step-2 rule counts reviews.
+
+    MODEL is pinned as well. A plan is one model's: its step-2 bugs come from that model's
+    step 1. Left to experiment.conf's default, a saved plan run again after the default has
+    moved on would run the other model, on bugs chosen for this one.
+    """
+    if not re.fullmatch(r"[A-Za-z0-9._/-]+", model):
+        sys.exit(f"error: MODEL {model!r} has characters a shell line cannot carry safely")
     sizes, clean = (" ".join(map(str, entry[k])) for k in ("sizes", "clean_sizes"))
     # CONTEXT_FIRST is spelled out too: a value left in the caller's shell would build other
     # pull requests under the same plan.
     first = entry.get("first") or "auto"
-    return (f'(export MODE=fulldiff REPEATS=1 SEED={entry["seed"]} BUG_SET={entry["bug"]} '
+    return (f'(export MODEL={model} MODE=fulldiff REPEATS=1 SEED={entry["seed"]} BUG_SET={entry["bug"]} '
             f'CONTEXT_FIRST={first} N_LIST="{sizes}" CLEAN_NS="{clean}"; ./exp.sh build && ./exp.sh run --wait)')
 
 
@@ -242,7 +263,9 @@ def main() -> int:
     ap.add_argument("--seeds", type=int, nargs="+", default=list(SEEDS))
     ap.add_argument("--runs", type=int, help="step2: reviews expected at each end of a bug "
                     "(default: one per seed)")
-    ap.add_argument("--model", help="step2: count only this model's folders (MODEL in settings.txt)")
+    ap.add_argument("--model", help="step1: the model the plan runs (default: MODEL, as experiment.conf "
+                    "gives it). step2: count only this model's folders (MODEL in settings.txt); the plan "
+                    "runs the model of the folders it counted")
     ap.add_argument("--known", type=Path, default=KNOWN, help="step2: known_issues.json")
     ap.add_argument("--credit", type=Path, nargs="+", default=[], metavar="R1_JSON",
                     help="step2: reviews read by hand whose near-miss finding does describe the bug")
@@ -255,9 +278,10 @@ def main() -> int:
         if args.results:
             ap.error("step1 takes no results folders")
         plan = step1(bugs, args.seeds)
+        model = args.model or default_model()
         clean = sum(len(e["clean_sizes"]) for e in plan)
         control = [e for e in plan if e.get("first") == "control"]
-        print(f"# step 1: {len(plan)} experiments, {reviews(plan)} reviews "
+        print(f"# step 1 for MODEL={model}: {len(plan)} experiments, {reviews(plan)} reviews "
               f"({reviews(plan) - clean - reviews(control)} of a bug at its sizes, {clean} clean controls, "
               f"{reviews(control)} with the control file at N={N_WITH_CONTEXT})")
     else:
@@ -269,6 +293,9 @@ def main() -> int:
             sys.exit("error: these folders hold step-1 reviews from more than one reviewer setup, and "
                      "the rule is applied to one:\n  " + "\n  ".join(setups(folders))
                      + "\nPass --model, or only the folders of one setup.")
+        # The plan runs the model whose step 1 it was made from, whatever MODEL is in the shell.
+        models = {(folder_settings(f) or {}).get("MODEL") for f in folders} - {None}
+        model = models.pop() if models else (args.model or default_model())
         skipped = io.StringIO()
         with contextlib.redirect_stderr(skipped):
             runs = score.load_runs([str(f) for f in folders])
@@ -305,7 +332,7 @@ def main() -> int:
               + (f"; {to_check} bugs to check by hand (read the findings named above, then run this "
                  "again with --credit or --miss)" if to_check else ""))
     for entry in plan:
-        print(command(entry))
+        print(command(entry, model))
     return 0
 
 

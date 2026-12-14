@@ -212,6 +212,23 @@ class AcceptedLocations(unittest.TestCase):
         run = {"clean": False, "bug_ids": ["B22"], "n": 2, "findings": [{"file": v, "line": 66, "explanation": "x"}]}
         self.assertEqual(score.outcome(BUGS, KNOWN, run), (set(), {"B22": [f"{v}:66"]}))
 
+    def test_a_finding_is_near_the_nearest_bug_the_review_missed(self):
+        # verdicts.py:66 is 1 line from B22's accepted location and 9 from B03's line. With B22
+        # found on its own line, the finding is a possible near miss of B03: it was once given to
+        # B22, the nearer bug, and dropped because B22 was found.
+        v = "source/app/remediation/verdicts.py"
+        beside = {"file": v, "line": 66, "explanation": "x"}
+        on = lambda i: {"file": BUGS[i]["file"], "line": BUGS[i]["line_range"][0], "explanation": "x"}  # noqa: E731
+        run = lambda *findings: {"clean": False, "bug_ids": ["B03", "B22"], "n": 18,  # noqa: E731
+                                 "findings": list(findings)}
+        self.assertEqual(score.outcome(BUGS, KNOWN, run(on("B22"), beside)), ({"B22"}, {"B03": [f"{v}:66"]}))
+        self.assertEqual(score.outcome(BUGS, KNOWN, run(beside)), (set(), {"B22": [f"{v}:66"]}))
+        self.assertEqual(score.outcome(BUGS, KNOWN, run(on("B03"), beside)), ({"B03"}, {"B22": [f"{v}:66"]}))
+        self.assertEqual(score.outcome(BUGS, KNOWN, run(on("B03"), on("B22"), beside)), ({"B03", "B22"}, {}))
+        # among narrows the bugs looked at; the numbering still comes from all of them.
+        self.assertEqual(score.near_bug(BUGS, ["B03", "B22"], v, 66, among=["B03"]), "B03")
+        self.assertIsNone(score.near_bug(BUGS, ["B03", "B22"], v, 66, among=[]))
+
     def test_other_lines_do_not(self):
         self.assertIsNone(score.accepted_at(BUGS, self.CORE_IDS, "source/app/remediation/verdicts.py", 68))
         self.assertIsNone(score.accepted_at(BUGS, self.CORE_IDS, "source/app/proxy.py", 67))

@@ -112,11 +112,11 @@ for s in 630 632 637; do SEED=$s ./exp.sh build && SEED=$s ./exp.sh run; done
 for s in 630 632 637; do MODE=fulldiff SEED=$s ./exp.sh build && MODE=fulldiff SEED=$s ./exp.sh run; done
 
 # Arm 1: one bug per pull request, fulldiff, in two steps (see below).
-python3 opencode-review/single_bug_plan.py step1 > step1.sh       # prints commands, runs nothing
-tr '\n' '\0' < step1.sh | xargs -0 -n 1 -P 2 sh -c                 # two experiments at a time
-M=glm-5.3-flash                                                    # the model's name in the folder names
-python3 opencode-review/single_bug_plan.py step2 results/*-$M-* > step2-$M.sh
-tr '\n' '\0' < step2-$M.sh | xargs -0 -n 1 -P 2 sh -c
+# The plan files carry the model's name, and every line in them names its MODEL.
+python3 opencode-review/single_bug_plan.py step1 > step1-glm-5.3-flash.sh    # prints commands, runs nothing
+tr '\n' '\0' < step1-glm-5.3-flash.sh | xargs -0 -n 1 -P 2 sh -c              # two experiments at a time
+python3 opencode-review/single_bug_plan.py step2 results/*-glm-5.3-flash-* > step2-glm-5.3-flash.sh
+tr '\n' '\0' < step2-glm-5.3-flash.sh | xargs -0 -n 1 -P 2 sh -c
 ```
 
 Arms 2 and 3 are six batches, each reviewing one pull request at a time, so with `-P 2` there are eight reviews on the model at once. Raise `-P` only if no `api_error` results appear. The arm 1 lines stay in the foreground of your terminal; an agent session must start them detached (`opencode-review/RUNBOOK.md`, section 6).
@@ -132,7 +132,9 @@ Arms 2 and 3 are six batches, each reviewing one pull request at a time, so with
   - Only step 1's own reviews count: single-bug fulldiff experiments on one of `--seeds`, made with the current bug suite and one reviewer setup (model, OpenCode version, reviewer config, prompt), as each results folder's `settings.txt` records. So `step2 results/*` stays right when `results/` also holds a trial on another seed or the other arms. Folders left out for their seed, suite or model are listed with the plan. If `results/` holds the single-bug arm for two models, `step2` stops and asks for `--model`.
   - "Found" means a finding on the bug's lines. A review can describe a bug and name a line just below it (where the wrong value is used), and that scores as a miss. If a bug's decision would differ depending on such a review, `step2` marks the bug `check`, names the review file and the finding's line, and prints no commands for it. Read the finding's explanation in that `r1.json`, then run `step2` again with `--credit <that r1.json>` if it describes the bug, or `--miss <that r1.json>` if it doesn't. The rulings are printed with the plan.
 
-`step2` prints each bug's decision and the reason as `#` lines above the commands. Read `step1.sh` and `step2-$M.sh` before running them (`step2.sh`, with no model in its name, is the finished Qwen3.8 Flash plan; leave it). To run one experiment after another, use `sh step1.sh`. Either file can be run again after an interruption: workspaces that exist and reviews that finished are skipped. Commit `step2.sh` with the results: its `#` lines are the record of which bugs were picked and why. The step-2 pull requests are the ones a single six-size experiment would have built: the files at each size and their order depend on the seed and the size, not on which sizes are built together.
+`step2` prints each bug's decision and the reason as `#` lines above the commands. Read `step1-glm-5.3-flash.sh` and `step2-glm-5.3-flash.sh` before running them. To run one experiment after another, use `sh step1-glm-5.3-flash.sh`. Either file can be run again after an interruption: workspaces that exist and reviews that finished are skipped. Commit `step2-glm-5.3-flash.sh` with the results: its `#` lines are the record of which bugs were picked and why.
+
+A plan is one model's. Every line in it names its `MODEL`, so it runs the model it was made for whatever `experiment.conf` says by then, and a step-2 plan runs the model whose step 1 it was made from. `step1.sh` and `step2.sh`, with no model in their names, are the finished Qwen3.8 Flash plans; leave them as they are. The step-2 pull requests are the ones a single six-size experiment would have built: the files at each size and their order depend on the seed and the size, not on which sizes are built together.
 
 The rule's reasoning and what it does to the analysis are in [`rationale.md`](rationale.md#the-single-bug-arm-in-two-steps). In short: compare N=1 (or 2) with N=34 over all bugs, and read the middle sizes per bug.
 

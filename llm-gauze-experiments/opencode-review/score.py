@@ -183,13 +183,17 @@ def accepted_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
 NEAR = 10  # lines either side of a bug's lines that count as "near" it
 
 
-def near_bug(bugs: dict, ids: list, file: str, line: int) -> str | None:
+def near_bug(bugs: dict, ids: list, file: str, line: int, among: list | None = None) -> str | None:
     """The injected bug with lines at most NEAR lines away in this file, if any: its own
     line_range, or one of its accepted locations. A finding exactly on an accepted location
     is the bug, so one a line or two off it is as worth a look as one beside the bug's lines.
+
+    among narrows the bugs looked at (ids still gives the line numbering). classified passes
+    the bugs the review missed: a finding next to a found bug and a few lines from a missed
+    one is a possible near miss of the missed one, not of the nearer one.
     """
     best = None
-    for i in ids:
+    for i in ids if among is None else among:
         b = bugs[i]
         own = b.get("line_range") or (b["line"], b["line"])
         for f, lo, hi in [(b["file"], *own), *accepted_places(bugs, ids, i)]:
@@ -203,15 +207,19 @@ def classified(bugs: dict, known: list, ids: list, findings: list[dict]):
     """Each finding with what it hits: (finding, (file, line), tier-1 bug, tier-2 bug,
     known-issue entry, near bug). A finding on the other side of a two-file mismatch
     (accepted_locations) is the bug at both tiers. near is only looked for when the finding
-    hits nothing else: no bug at tier 1 and no known issue.
+    hits nothing else: no bug at tier 1 and no known issue. It is the nearest bug among those
+    the review missed at tier 1, so it takes the whole review to say.
     """
+    hits = []
     for f in findings:
         key = (f["file"], int(f["line"]))
         hit, hit2 = bug_at(bugs, ids, *key), bug_at(bugs, ids, *key, tier=2)
         accepted = accepted_at(bugs, ids, *key)
-        hit, hit2 = hit or accepted, hit2 or accepted
-        entry = known_at(known, *key)
-        near = None if hit or entry else near_bug(bugs, ids, *key)
+        hits.append((f, key, hit or accepted, hit2 or accepted, known_at(known, *key)))
+    found = {hit for _, _, hit, _, _ in hits if hit}
+    missed = [i for i in ids if i not in found]
+    for f, key, hit, hit2, entry in hits:
+        near = None if hit or entry else near_bug(bugs, ids, *key, among=missed)
         yield f, key, hit, hit2, entry, near
 
 
