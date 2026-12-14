@@ -227,6 +227,13 @@ class NearMisses(unittest.TestCase):
         other_file = review("B06", 1, False, findings=[{"file": BUGS["B08"]["file"], "line": 90, "explanation": "x"}])
         self.assertEqual(self.states("B06", [other_file]), ["missed"])
 
+    def test_a_finding_beside_an_accepted_location_is_to_check(self):
+        # B22's other side is verdicts.py:67. One line off it is a near miss of B22, as one line
+        # off its own line in telemetry.py is.
+        beside = {"file": "source/app/remediation/verdicts.py", "line": 66, "explanation": "x"}
+        self.assertEqual(self.states("B22", [review("B22", 2, False, findings=[beside]), near("B22", 2)]),
+                         ["check", "check"])
+
     def test_a_finding_on_a_known_symptom_line_is_to_check(self):
         symptom = next(k for k in KNOWN if k.get("kind") == "symptom" and k.get("of") == "B26")
         line = (symptom.get("lines") or [symptom["line"]])[0]

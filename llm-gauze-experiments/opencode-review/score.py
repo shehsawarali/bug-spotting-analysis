@@ -147,43 +147,55 @@ def known_for(known: list, bugs: dict, ids: list) -> list[tuple[str, int, int, d
     return out
 
 
-def accepted_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
-    """The injected bug that lists (file, line) as an accepted location, if any.
+def shifted_line(bugs: dict, ids: list, file: str, n: int) -> int:
+    """Clean-file line n of file, as numbered once the bugs in ids are injected above it."""
+    for i in ids:
+        b = bugs[i]
+        if b["file"] == file and b["line"] < n:
+            n += b["edit"]["new"].count("\n") - b["edit"]["old"].count("\n")
+    return n
+
+
+def accepted_places(bugs: dict, ids: list, i: str) -> list[tuple[str, int, int]]:
+    """Bug i's accepted locations as (file, first line, last line), in the numbering of a pull
+    request that holds the bugs in ids.
 
     accepted_locations are other places where a finding is the same bug: the other side
     of a mismatch between two files (B22: telemetry.py declares one counter name, verdicts.py
     and the proxy use another; either line is the defect). They are given in clean-file line
     numbers and shifted like known issues, for bugs injected above them in that file.
     """
-    def shifted(n: int) -> int:
-        for i in ids:
-            b = bugs[i]
-            if b["file"] == file and b["line"] < n:
-                n += b["edit"]["new"].count("\n") - b["edit"]["old"].count("\n")
-        return n
+    out = []
+    for loc in bugs[i].get("accepted_locations") or []:
+        lo, hi = loc.get("lines") or (loc["line"], loc["line"])
+        out.append((loc["file"], shifted_line(bugs, ids, loc["file"], lo), shifted_line(bugs, ids, loc["file"], hi)))
+    return out
 
+
+def accepted_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
+    """The injected bug that lists (file, line) as an accepted location, if any."""
     for i in ids:
-        for loc in bugs[i].get("accepted_locations") or []:
-            lo, hi = loc.get("lines") or (loc["line"], loc["line"])
-            if loc["file"] == file and shifted(lo) <= line <= shifted(hi):
-                return i
+        if any(f == file and lo <= line <= hi for f, lo, hi in accepted_places(bugs, ids, i)):
+            return i
     return None
 
 
-NEAR = 10  # lines either side of a bug's line_range that count as "near" it
+NEAR = 10  # lines either side of a bug's lines that count as "near" it
 
 
 def near_bug(bugs: dict, ids: list, file: str, line: int) -> str | None:
-    """The injected bug in this file whose line_range is at most NEAR lines away, if any."""
+    """The injected bug with lines at most NEAR lines away in this file, if any: its own
+    line_range, or one of its accepted locations. A finding exactly on an accepted location
+    is the bug, so one a line or two off it is as worth a look as one beside the bug's lines.
+    """
     best = None
     for i in ids:
         b = bugs[i]
-        if b["file"] != file:
-            continue
-        lo, hi = b.get("line_range") or (b["line"], b["line"])
-        gap = max(lo - line, line - hi, 0)
-        if gap <= NEAR and (best is None or gap < best[0]):
-            best = (gap, i)
+        own = b.get("line_range") or (b["line"], b["line"])
+        for f, lo, hi in [(b["file"], *own), *accepted_places(bugs, ids, i)]:
+            gap = max(lo - line, line - hi, 0)
+            if f == file and gap <= NEAR and (best is None or gap < best[0]):
+                best = (gap, i)
     return best[1] if best else None
 
 
