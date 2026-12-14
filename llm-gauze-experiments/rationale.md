@@ -14,7 +14,7 @@ Full references are at the end; in the text they appear as (Author Year).
 
 **Contents**
 - Bug suite: [The redesigned suite](#the-redesigned-suite-groups-type-evidence-scope-severity) · [Why varied bugs](#why-varied-bugs-not-mutations) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
-- Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [Review modes and arms](#two-review-modes-and-three-arms-mode) · [Context files first](#context-files-first-in-single-bug-pull-requests-context_first) · [Single-bug arm in two steps](#the-single-bug-arm-in-two-steps) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
+- Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [The second model](#the-second-model-glm-53-flash) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [Review modes and arms](#two-review-modes-and-three-arms-mode) · [Context files first](#context-files-first-in-single-bug-pull-requests-context_first) · [Single-bug arm in two steps](#the-single-bug-arm-in-two-steps) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
 - [Threats to validity](#threats-to-validity) · [References](#references)
 
 ---
@@ -344,7 +344,64 @@ We plan two models, and the model has to be part of what is locked: results from
 
 `opencode.json` still holds the reviewer's permissions and sampling settings, which should be the same for every model so that the model is the only thing that changes.
 
-`small_model` in `opencode.json` is not overridden by `--model`. Check that it does not influence reviews before running the second model.
+`small_model` in `opencode.json` is not overridden by `--model`. It was checked before the second model was run (see [What was checked](#what-was-checked-before-the-run)): OpenCode uses it for one request per session, the session's title, which does not feed the review.
+
+## The second model: GLM 5.3 Flash
+
+The first model was Qwen3.8 Flash (`opencode/qwen3.8-flash`). The second is **GLM 5.3 Flash (`opencode/glm-5.3-flash`), at temperature 1.0 and top_p 0.95**, the sampling the first model ran with. It is the default `MODEL` in `experiment.conf` from here on.
+
+### Why a second model
+
+One model's curve may be that model's quirk. In related work, longer inputs lower bug-finding accuracy by an amount that differs between models (Lee et al. 2024). A second model on the same pull requests says whether the size effect is shared. There is time and budget for one more model, not two.
+
+### Why this one
+
+It was picked on four criteria, after the Qwen results and before any GLM review was run.
+
+| Criterion | GLM 5.3 Flash | Why it matters |
+|---|---|---|
+| Sampling can be set, and to the same values | Z.ai recommends temperature 1 and top_p 0.95 ([model page](https://docs.z.ai/guides/vlm/glm-5.3-flash)), which are the values the Qwen run used | The model is then the only thing that changes, and neither model runs off its vendor's recommendation |
+| Same limits | 1M-token context, 128K-token maximum output (same page) | `OUTPUT_TOKEN_MAX=128000` and the 34-file pull requests carry over unchanged |
+| Same price class | $0.15 in, $0.50 out per 1M tokens on Zen; Qwen3.8 Flash is $0.15 and $0.47 ([Zen prices](https://opencode.ai/docs/zen)) | The whole design can be repeated (about 390 reviews) within the remaining budget |
+| A different lab | Z.ai; Qwen is Alibaba's | A shared result is not one vendor's training or serving |
+
+All figures are as read on 14 December 2026.
+
+### The models not chosen
+
+| Model on Zen | Why not |
+|---|---|
+| GPT 6 Luna | Temperature cannot be set while it reasons: a request with a temperature at medium effort is reported to fail with a 400 error ([report](https://aivax.net/blog/temperature-not-supported-with-this-model-gpt-6-reasoning-effort/), a third party's test, not OpenAI's page). The reviewer configs would have to drop their sampling settings, and the two models would no longer share a config. |
+| Claude Haiku 5.5 | Anthropic says to omit temperature, top_p and top_k ([model page](https://platform.claude.com/docs/en/models/haiku-5-5/overview)). On Zen its price is five times higher for prompts over 100K tokens, which the largest pull requests are. |
+| DeepSeek V4.1 Flash | Its recommended sampling fits (temperature 1.0, top_p 0.95 or 1.0). But a new snapshot (1214) was reported on the day of the choice, so the model behind the name could change during the run, and its Zen price was a discount with no end date. |
+
+### What is the same for both models
+
+Everything but `MODEL`:
+
+- **The pull requests.** Same bug suite, same three seeds, same file sequences. `ORDER_KEY` does not hold the model, so each review of the second model sees the files in the order the first model saw them: the runs are paired review by review.
+- **The reviewer.** Same OpenCode version, same prompts, and the same reviewer config files, byte for byte: `OPENCODE_JSON` in a GLM experiment's `settings.txt` equals the Qwen experiment's. A unit test holds the two files to those hashes.
+- **The limits.** Same output cap, timeout and retries.
+- **The procedure.** Arm 1 in two steps, with the same rule applied to the second model's own step 1.
+
+### What is not matched
+
+- **Thinking effort.** Neither run sets it. Z.ai recommends `reasoning_effort: max` and says thinking cannot be turned off; OpenCode sends no effort field for this model (checked below), so each model thinks at its own default. Report it as that.
+- **The kind of model.** Both are low-cost reasoning models with a 1M-token window. Two of them agreeing says little about frontier models.
+- **The endpoint.** On Zen, Qwen3.8 Flash is served in the Anthropic messages format and GLM 5.3 Flash in the OpenAI chat-completions format, so OpenCode builds the two requests through different adapters.
+- **Token counts.** The models tokenize differently, so one pull request has two prompt-token counts. Within a model, use its own recorded prompt tokens. Across models, compare by N or by `staged_tokens_est`, which is the same for both.
+- **The middle sizes.** Step 2 picks bugs from each model's own step 1, so N=4, 8 and 16 hold different bugs for the two models. Compare the models on the two ends, which every bug has.
+
+### What was checked before the run
+
+With OpenCode 1.19.4, the unchanged `opencode.fulldiff.json`, `--model opencode/glm-5.3-flash` and the provider pointed at a local stand-in server (no model call, no key):
+
+- The review is one request to `chat/completions` with `model: glm-5.3-flash`, `temperature: 1`, `top_p: 0.95`, `max_tokens: 128000` (with `OUTPUT_TOKEN_MAX=128000`), no tools and no reasoning-effort field.
+- One more request per session goes to `small_model`, still `qwen3.8-flash`: it carries only "Generate a title for this conversation", at temperature 0.5, and its answer is the session's title. It does not feed the review. When that request fails, the review still completes.
+
+So a GLM review also makes one small Qwen call, and `small_model` is left alone: changing it would change the config's hash and break the byte-for-byte match with the first model.
+
+Not checked: a real GLM call. OpenCode used the model list built into 1.19.4, because the live list could not be reached from where the check ran. `./exp.sh test` on one experiment of each arm is the check that Zen accepts these settings, and it shows the cost and time of one review.
 
 ## One repeat per workspace (`REPEATS=1`)
 
@@ -542,6 +599,8 @@ It is enforced three ways: `./exp.sh check` fails on any other version, `run_rev
 
 ## Threats to validity
 
+- **Two models of one kind.** Qwen3.8 Flash and GLM 5.3 Flash are both low-cost reasoning models, run at their default thinking effort (see [The second model](#the-second-model-glm-53-flash)).
+
 - **Injected, not real bugs.** Mitigated by covering the fault types that mutation operators miss (Just et al. 2014), and possibly by reverting real upstream fixes.
 - **LLM-written bugs.** The bugs were written by an LLM (Claude) and are reviewed by an LLM. Disclose it.
 - **Self-written repro tests.** Four bugs (B06, B10, B17, B20) are caught only by repro tests written by the same author as the bugs, so their "it's a real bug" check is not independent. Mitigation: each repro test checks a contract stated in the code itself (a docstring, comment or setting name), or for B20 the library's documented contract, which the streaming path in the same codebase follows; each is recorded in the bug's `contract` field, not invented for the test. The other ten are caught by llm-gauze's own tests.
@@ -568,10 +627,11 @@ It is enforced three ways: `./exp.sh check` fails on any other version, `run_rev
 6. **Glass, R. L. (1981).** Persistent software errors. *IEEE Transactions on Software Engineering*, SE-7(2), 162–168. doi:10.1109/TSE.1981.230831
 7. **Just, R., Jalali, D., Inozemtseva, L., Ernst, M. D., Holmes, R., & Fraser, G. (2014).** Are mutants a valid substitute for real faults in software testing? *FSE 2014*, 654–665. ACM SIGSOFT Distinguished Paper Award.
 8. **Karampatsis, R.-M., & Sutton, C. (2020).** How often do single-statement bugs occur? The ManySStuBs4J dataset. *MSR 2020*. doi:10.1145/3379597.3387491
-9. **Liu, N. F., Lin, K., Hewitt, J., Paranjape, A., Bevilacqua, M., Petroni, F., & Liang, P. (2024).** Lost in the middle: How language models use long contexts. *Transactions of the ACL*, 12, 157–173. doi:10.1162/tacl_a_00638
-10. **Lu, S., Park, S., Seo, E., & Zhou, Y. (2008).** Learning from mistakes: A comprehensive study on real world concurrency bug characteristics. *ASPLOS 2008*, 329–339. ASPLOS Influential Paper Award.
-11. **Mäntylä, M. V., & Lassenius, C. (2009).** What types of defects are really discovered in code reviews? *IEEE Transactions on Software Engineering*, 35(3), 430–448. doi:10.1109/TSE.2008.71
-12. **Pan, K., Kim, S., & Whitehead, E. J. (2009).** Toward an understanding of bug fix patterns. *Empirical Software Engineering*, 14(3), 286–315. doi:10.1007/s10664-008-9077-5
-13. **Richter, C., & Wehrheim, H. (2022).** TSSB-3M: Mining single statement bugs at massive scale. *MSR 2022*. arXiv:2201.12046
-14. **Sobreira, V., Durieux, T., Madeiral, F., Monperrus, M., & Maia, M. A. (2018).** Dissection of a bug dataset: Anatomy of 395 patches from Defects4J. *SANER 2018*, 130–140. doi:10.1109/SANER.2018.8330203
-15. **Tan, L., Liu, C., Li, Z., Wang, X., Zhou, Y., & Zhai, C. (2014).** Bug characteristics in open source software. *Empirical Software Engineering*, 19(6), 1665–1705. doi:10.1007/s10664-013-9258-8
+9. **Lee, H., Sharma, S., & Hu, B. (2024).** Bug in the code stack: Can LLMs find bugs in large Python code stacks? arXiv:2406.15325
+10. **Liu, N. F., Lin, K., Hewitt, J., Paranjape, A., Bevilacqua, M., Petroni, F., & Liang, P. (2024).** Lost in the middle: How language models use long contexts. *Transactions of the ACL*, 12, 157–173. doi:10.1162/tacl_a_00638
+11. **Lu, S., Park, S., Seo, E., & Zhou, Y. (2008).** Learning from mistakes: A comprehensive study on real world concurrency bug characteristics. *ASPLOS 2008*, 329–339. ASPLOS Influential Paper Award.
+12. **Mäntylä, M. V., & Lassenius, C. (2009).** What types of defects are really discovered in code reviews? *IEEE Transactions on Software Engineering*, 35(3), 430–448. doi:10.1109/TSE.2008.71
+13. **Pan, K., Kim, S., & Whitehead, E. J. (2009).** Toward an understanding of bug fix patterns. *Empirical Software Engineering*, 14(3), 286–315. doi:10.1007/s10664-008-9077-5
+14. **Richter, C., & Wehrheim, H. (2022).** TSSB-3M: Mining single statement bugs at massive scale. *MSR 2022*. arXiv:2201.12046
+15. **Sobreira, V., Durieux, T., Madeiral, F., Monperrus, M., & Maia, M. A. (2018).** Dissection of a bug dataset: Anatomy of 395 patches from Defects4J. *SANER 2018*, 130–140. doi:10.1109/SANER.2018.8330203
+16. **Tan, L., Liu, C., Li, Z., Wang, X., Zhou, Y., & Zhai, C. (2014).** Bug characteristics in open source software. *Empirical Software Engineering*, 19(6), 1665–1705. doi:10.1007/s10664-013-9258-8

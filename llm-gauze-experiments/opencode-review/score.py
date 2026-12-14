@@ -334,7 +334,8 @@ def main() -> int:
             elif not kind:
                 fps2.append(f"{key[0]}:{key[1]}")
             finding_rows.append({
-                "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
+                "run": str(path), "model": run.get("model", ""),
+                "workspace": run.get("workspace", ""), "n": run["n"],
                 "repeat": run.get("repeat", ""), "clean": clean, "file": key[0], "line": key[1],
                 "explanation": f.get("explanation", ""),
                 "tier1_bug": hit or "", "tier2_bug": hit2 or "", "known_kind": kind,
@@ -439,7 +440,8 @@ def main() -> int:
             per_bug[arm][i][run["n"]].append(i in found)
             pos = order.index(bugs[i]["file"]) + 1 if bugs[i]["file"] in order else ""
             bug_rows.append({
-                "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
+                "run": str(path), "model": run.get("model", ""),
+                "workspace": run.get("workspace", ""), "n": run["n"],
                 "repeat": run.get("repeat", ""), "order_mode": run.get("order_mode", "alpha"),
                 "bug": i, "detected": int(i in found), "detected_t2": int(i in found2),
                 # detected is with the hand rulings; detected_auto is the script's own tier 1.
@@ -470,7 +472,8 @@ def main() -> int:
                 "severity_proposed": bugs[i].get("severity_proposed", ""),
             })
         rows.append({
-            "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
+            "run": str(path), "model": run.get("model", ""),
+            "workspace": run.get("workspace", ""), "n": run["n"],
             "clean": clean, "repeat": run.get("repeat", ""),
             "staged_tokens_est": run.get("staged_tokens_est", ""),
             "detected": len(found), "injected": len(ids),
@@ -508,6 +511,14 @@ def main() -> int:
     # A ruling that cannot be applied would leave the tables saying something other than what
     # the person ruled, so nothing is written. A ruling on a review that was not scored in this
     # call is fine: the file covers every experiment.
+    # Two models' reviews in one call would be averaged together in every summary: the arms are
+    # kept apart by mode and bugs per pull request, not by model.
+    models = sorted({r["model"] for r in rows if r["model"]})
+    if len(models) > 1:
+        print(f"score: these are reviews by {len(models)} models ({', '.join(models)}). Score one model "
+              "at a time: pass its folders only, as results/*-<model>-*", file=sys.stderr)
+        return 1
+
     # A ruling on a review that was not scored here is fine if that review exists; if it does
     # not, the path is wrong and the ruling would never be applied.
     if rulings:

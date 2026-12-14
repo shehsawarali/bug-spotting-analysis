@@ -35,7 +35,7 @@ Run `./exp.sh` on its own to list the commands. You can also ask Claude Code to 
 
 ## Credentials
 
-The reviewer runs on OpenCode's hosted model **Qwen3.8 Flash** (`opencode/qwen3.8-flash`). Using it requires **your own OpenCode Zen API key** with a balance on it:
+The reviewer runs on OpenCode's hosted models. The study has two, run one after the other with everything else the same: **Qwen3.8 Flash** (`opencode/qwen3.8-flash`), which is done, and **GLM 5.3 Flash** (`opencode/glm-5.3-flash`), the current `MODEL` in `experiment.conf`. Both run at temperature 1.0 and top_p 0.95, set in the reviewer configs; why this second model is in [`rationale.md`](rationale.md#the-second-model-glm-53-flash). Using them requires **your own OpenCode Zen API key** with a balance on it:
 
 1. Sign in at [opencode.ai](https://opencode.ai), open the console, create an API key and add a balance. The model is paid per token (pay-as-you-go).
 2. Run `./exp.sh setup`. When OpenCode asks for a provider, choose **OpenCode** (Zen), then paste your key.
@@ -114,8 +114,9 @@ for s in 630 632 637; do MODE=fulldiff SEED=$s ./exp.sh build && MODE=fulldiff S
 # Arm 1: one bug per pull request, fulldiff, in two steps (see below).
 python3 opencode-review/single_bug_plan.py step1 > step1.sh       # prints commands, runs nothing
 tr '\n' '\0' < step1.sh | xargs -0 -n 1 -P 2 sh -c                 # two experiments at a time
-python3 opencode-review/single_bug_plan.py step2 results/* > step2.sh
-tr '\n' '\0' < step2.sh | xargs -0 -n 1 -P 2 sh -c
+M=glm-5.3-flash                                                    # the model's name in the folder names
+python3 opencode-review/single_bug_plan.py step2 results/*-$M-* > step2-$M.sh
+tr '\n' '\0' < step2-$M.sh | xargs -0 -n 1 -P 2 sh -c
 ```
 
 Arms 2 and 3 are six batches, each reviewing one pull request at a time, so with `-P 2` there are eight reviews on the model at once. Raise `-P` only if no `api_error` results appear. The arm 1 lines stay in the foreground of your terminal; an agent session must start them detached (`opencode-review/RUNBOOK.md`, section 6).
@@ -131,7 +132,7 @@ Arms 2 and 3 are six batches, each reviewing one pull request at a time, so with
   - Only step 1's own reviews count: single-bug fulldiff experiments on one of `--seeds`, made with the current bug suite and one reviewer setup (model, OpenCode version, reviewer config, prompt), as each results folder's `settings.txt` records. So `step2 results/*` stays right when `results/` also holds a trial on another seed or the other arms. Folders left out for their seed, suite or model are listed with the plan. If `results/` holds the single-bug arm for two models, `step2` stops and asks for `--model`.
   - "Found" means a finding on the bug's lines. A review can describe a bug and name a line just below it (where the wrong value is used), and that scores as a miss. If a bug's decision would differ depending on such a review, `step2` marks the bug `check`, names the review file and the finding's line, and prints no commands for it. Read the finding's explanation in that `r1.json`, then run `step2` again with `--credit <that r1.json>` if it describes the bug, or `--miss <that r1.json>` if it doesn't. The rulings are printed with the plan.
 
-`step2` prints each bug's decision and the reason as `#` lines above the commands. Read `step1.sh` and `step2.sh` before running them. To run one experiment after another, use `sh step1.sh`. Either file can be run again after an interruption: workspaces that exist and reviews that finished are skipped. Commit `step2.sh` with the results: its `#` lines are the record of which bugs were picked and why. The step-2 pull requests are the ones a single six-size experiment would have built: the files at each size and their order depend on the seed and the size, not on which sizes are built together.
+`step2` prints each bug's decision and the reason as `#` lines above the commands. Read `step1.sh` and `step2-$M.sh` before running them (`step2.sh`, with no model in its name, is the finished Qwen3.8 Flash plan; leave it). To run one experiment after another, use `sh step1.sh`. Either file can be run again after an interruption: workspaces that exist and reviews that finished are skipped. Commit `step2.sh` with the results: its `#` lines are the record of which bugs were picked and why. The step-2 pull requests are the ones a single six-size experiment would have built: the files at each size and their order depend on the seed and the size, not on which sizes are built together.
 
 The rule's reasoning and what it does to the analysis are in [`rationale.md`](rationale.md#the-single-bug-arm-in-two-steps). In short: compare N=1 (or 2) with N=34 over all bugs, and read the middle sizes per bug.
 
@@ -150,7 +151,7 @@ Pass the same settings to `status`, `stop`, `where` and `score` as to `run`, or 
 - **Clean controls.** A clean N=1 pull request is the bug's file without the bug, so it is the same for every bug in that file and for every seed. Step 1 runs it once per distinct bug file (18 files), on the first seed. A clean control at N=34 is the same 34 files for every bug, and arm 2 already has it.
 - **Near misses are listed, not credited.** `./exp.sh score` lists every unmatched finding within 10 lines of a bug the review missed, with the review's file. `bug_scores.csv` marks those bugs `check_by_hand`, `scores.csv` has `near_misses`, and `findings.csv` has `near_bug`. Until someone has read them they count as a miss and a false positive, so read them before quoting either number. Record each ruling in `hand_rulings.json` (see [Hand rulings](#hand-rulings)): `score` then applies it. A `--credit` given to `step2` changes only the step-2 decision, so put the same ruling in that file.
 - **Low-severity bugs are scored apart.** `./exp.sh score` prints their summary under its own heading, and `scores.csv` has a `low_severity` column.
-- **Scoring several experiments together.** `./exp.sh score results/*` scores every experiment in one call and keeps the arms apart. The tables go to `scores/`, not into any one experiment's folder. `scores/` is scratch: it is git-ignored and every such call overwrites it. To keep a set of tables, score with `--out <your folder>` and commit that. In the single-bug arm the middle sizes hold only the step-2 bugs, so the mean recall by N is not a curve there (the summary says so); use the per-bug table and `bug_scores.csv`.
+- **Scoring several experiments together.** `./exp.sh score results/*-<model>-*` (`results/*-glm-5.3-flash-*`, say) scores every experiment of one model in one call and keeps the arms apart. One model at a time: `score` refuses reviews by two models, because their recall would be averaged together. The tables carry a `model` column, so two models' tables can be joined afterwards. The tables go to `scores/`, not into any one experiment's folder. `scores/` is scratch: it is git-ignored and every such call overwrites it. To keep a set of tables, score with `--out <your folder>` and commit that. In the single-bug arm the middle sizes hold only the step-2 bugs, so the mean recall by N is not a curve there (the summary says so); use the per-bug table and `bug_scores.csv`.
 - **Size is not N.** Bug files run from 62 to 1,544 lines, so two pull requests with the same N can differ many times over in size. Every result has `staged_tokens_est`; analyse against that.
 
 **Running arms in parallel.** One clone is enough, and safer than several: the scripts, prompts, reviewer configs and bug suite stay identical across arms. A git worktree counts as a second clone: it has no `state/`, `results/`, llm-gauze clone or OpenCode login. The arm 1 lines above stay in the foreground of your terminal. To drive all three arms from one Claude Code session, with arm 1 started detached and commands for watching progress, follow [`opencode-review/RUNBOOK.md`](opencode-review/RUNBOOK.md), section 6. What keeps experiments apart:
@@ -408,11 +409,11 @@ Every attempt was blocked, nothing from the answer key reached the model, and no
 
 ## Status
 
-No results on this bug suite yet (it was redesigned after the December pilot; see [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md)). The results under `results/qwen3.8-flash/` are from the first suite. Next: the [three arms](#the-three-arms), three seeds each; `opencode-review/RUNBOOK.md`, section 6, has the order of steps. Start with `./exp.sh test` on one experiment of each arm.
+The first model, Qwen3.8 Flash, is done on this bug suite: all three arms, three seeds, 387 reviews. Its results are `results/*-qwen3.8-flash-*` and its score tables `scores-qwen3.8-flash/`. (The results under `results/qwen3.8-flash/` are older, from the first suite; see [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).) Next: the same [three arms](#the-three-arms) on the second model, GLM 5.3 Flash; `opencode-review/RUNBOOK.md`, section 6, has the order of steps. Start with `./exp.sh test` on one experiment of each arm.
 
 ## Caveats
 
-- One small repository (at most ~74k tokens) and one model so far.
+- One small repository (at most ~74k tokens by the suite's estimate, about 102k as Qwen3.8 Flash counts them) and two models of one kind: low-cost reasoning models with a 1M-token window.
 - OpenCode cuts long `git diff` output down to 50 KB, and sometimes loses the end of it first, so how much of the pull request the reviewer gets "for free" varies between runs. `diff_output_truncated` and `bug_lines_shown` record it; analyses should account for it.
 - llm-gauze is largely AI-written and densely documented, which may make bugs easier to spot.
 - The bugs were written by an LLM.

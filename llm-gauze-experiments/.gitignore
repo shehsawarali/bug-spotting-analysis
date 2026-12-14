@@ -16,7 +16,8 @@ results/**/.xdg-config-empty/
 /scores/
 
 # Logs of a detached arm 1 plan (RUNBOOK, sections 6 and 7). The plans themselves, step1.sh
-# and step2.sh, are not ignored: step2.sh is the record of which bugs were picked.
+# and step2-<model>.sh (step2.sh for the first model), are not ignored: a step-2 plan is the
+# record of which bugs were picked for that model.
 /step1.log
 /step2.log
 nohup.out
