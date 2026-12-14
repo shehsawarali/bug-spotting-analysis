@@ -146,8 +146,8 @@ gauze_B32_N02                  2   1    1/1    1/1    1/1    no   0   0  -
 gauze_B33_N02                  2   1    0/1    0/1    1/1    no   0   0  B33  (- | B33)
 gauze_B33_N02                  2   1    0/1    0/1    1/1    no   1   1  B33  (- | B33)
 gauze_B33_N02                  2   1    0/1    0/1    1/1    no   0   0  B33  (- | B33)
-gauze_B03_N04                  4   1    0/1    0/1    1/1    no   2   2  B03  (- | B03)
-gauze_B03_N04                  4   1    0/1    0/1    1/1    no   1   1  B03  (- | B03)
+gauze_B03_N04                  4   1    1/1    1/1    1/1    no   2   2  -
+gauze_B03_N04                  4   1    1/1    1/1    1/1    no   1   1  -
 gauze_B03_N04                  4   1    0/1    0/1    1/1    no   1   1  B03  (- | B03)
 gauze_B08_N04                  4   1    1/1    1/1    1/1    no   0   0  -
 gauze_B08_N04                  4   1    1/1    1/1    1/1    no   1   1  -
@@ -181,7 +181,7 @@ gauze_B29_N04                  4   1    1/1    1/1    1/1    no   0   0  -
 gauze_B29_N04                  4   1    1/1    1/1    1/1    no   0   0  -
 gauze_B03_N08                  8   1    0/1    0/1    1/1    no   1   1  B03  (- | B03)
 gauze_B03_N08                  8   1    0/1    0/1    1/1    no   2   2  B03  (- | B03)
-gauze_B03_N08                  8   1    0/1    0/1    1/1    no   1   1  B03  (- | B03)
+gauze_B03_N08                  8   1    1/1    1/1    1/1    no   1   1  -
 gauze_B08_N08                  8   1    1/1    1/1    1/1    no   2   2  -
 gauze_B08_N08                  8   1    1/1    1/1    1/1    no   0   0  -
 gauze_B08_N08                  8   1    1/1    1/1    1/1    no   0   0  -
@@ -234,7 +234,7 @@ gauze_B16_N16                 16   1    1/1    1/1    1/1    no   0   0  -
 gauze_B16_N16                 16   1    1/1    1/1    1/1    no   0   0  -
 gauze_B16_N16                 16   1    1/1    1/1    1/1    no   0   0  -
 gauze_B17_N16                 16   1    0/1    0/1    1/1    no   1   1  B17  (- | B17)
-gauze_B17_N16                 16   1    0/1    0/1    1/1    no   1   1  B17  (- | B17)
+gauze_B17_N16                 16   1    1/1    1/1    1/1    no   0   0  -
 gauze_B17_N16                 16   1    1/1    1/1    1/1    no   0   0  -
 gauze_B21_N16                 16   1    0/1    0/1    1/1    no   0   0  B21  (- | B21)
 gauze_B21_N16                 16   1    1/1    1/1    1/1    no   0   0  -
@@ -251,15 +251,15 @@ gauze_B26_N16                 16   1    1/1    1/1    1/1    no   1   1  -
 gauze_B29_N16                 16   1    1/1    1/1    1/1    no   0   0  -
 gauze_B29_N16                 16   1    1/1    1/1    1/1    no   0   0  -
 gauze_B29_N16                 16   1    1/1    1/1    1/1    no   0   0  -
-gauze_all_N18                 18   1   8/14   8/14  14/14    no   1   1  B03 B10 B13 B21 B22 B28  (- | B03 B10 B13 B21 B22 B28)
+gauze_all_N18                 18   1   9/14   9/14  14/14    no   0   0  B03 B10 B13 B21 B28  (- | B03 B10 B13 B21 B28)
 gauze_all_N18                 18   1   7/14   7/14  14/14    no   0   0  B03 B08 B13 B17 B18 B22 B29  (- | B03 B08 B13 B17 B18 B22 B29)
 gauze_all_N18                 18   1   8/14   8/14  14/14    no   0   0  B03 B13 B18 B21 B22 B32  (- | B03 B13 B18 B21 B22 B32)
 gauze_all_N18                 18   1   7/14   7/14  14/14   yes   0   0  B03 B06 B08 B13 B16 B17 B21  (- | B03 B06 B08 B13 B16 B17 B21)
 gauze_all_N18                 18   1   6/14   6/14  14/14    no   0   0  B03 B06 B13 B16 B18 B21 B22 B28  (- | B03 B06 B13 B16 B18 B21 B22 B28)
 gauze_all_N18                 18   1   4/14   4/14  14/14   yes   0   0  B03 B06 B08 B10 B13 B16 B17 B21 B22 B32  (- | B03 B06 B08 B10 B13 B16 B17 B21 B22 B32)
 gauze_all_N22                 22   1   6/14   6/14  14/14    no   0   0  B03 B08 B10 B13 B16 B18 B21 B22  (- | B03 B08 B10 B13 B16 B18 B21 B22)
-gauze_all_N22                 22   1   4/14   4/14  14/14    no   0   0  B01 B03 B06 B10 B13 B18 B21 B28 B29 B32  (- | B01 B03 B06 B10 B13 B18 B21 B28 B29 B32)
-gauze_all_N22                 22   1   6/14   6/14  14/14    no   0   0  B03 B10 B13 B17 B21 B22 B28 B29  (- | B03 B10 B13 B17 B21 B22 B28 B29)
+gauze_all_N22                 22   1   5/14   5/14  14/14    no   0   0  B01 B06 B10 B13 B18 B21 B28 B29 B32  (- | B01 B06 B10 B13 B18 B21 B28 B29 B32)
+gauze_all_N22                 22   1   7/14   7/14  14/14    no   0   0  B10 B13 B17 B21 B22 B28 B29  (- | B10 B13 B17 B21 B22 B28 B29)
 gauze_all_N22                 22   1  12/14  12/14  14/14    no   0   0  B03 B28  (- | B03 B28)
 gauze_all_N22                 22   1   6/14   6/14  14/14   yes   0   0  B03 B10 B13 B16 B18 B21 B22 B29  (- | B03 B10 B13 B16 B18 B21 B22 B29)
 gauze_all_N22                 22   1   9/14   9/14  14/14   yes   0   0  B03 B06 B10 B13 B21  (- | B03 B06 B10 B13 B21)
@@ -386,26 +386,22 @@ gauze_all_N34_clean           34   1  clean  clean      -   yes   0   0  -
 gauze_all_N34_clean           34   1  clean  clean      -   yes   1   1  -
 gauze_all_N34_clean           34   1  clean  clean      -   yes   0   0  -
 
-symptom findings of missed bugs (check by hand whether they name the root cause):
-  gauze_B03_N04 r1: B03:source/app/analysis/classify.py:23
-  gauze_B03_N04 r1: B03:source/app/analysis/classify.py:23
-  gauze_B03_N08 r1: B03:source/app/analysis/classify.py:23
-  gauze_all_N22 r1: B03:source/app/analysis/classify.py:23
-  gauze_all_N22 r1: B03:source/app/analysis/classify.py:23
-
-unmatched findings within 10 lines of a missed bug (check by hand whether they describe it; they are counted as false positives above):
-  results/shehsawarali-qwen3.8-flash-fulldiff-B15-n1_2_34-s630/gauze_B15_N02/r1.json: B15:source/app/telemetry.py:104
-  results/shehsawarali-qwen3.8-flash-fulldiff-B15-n1_2_34-s637/gauze_B15_N02/r1.json: B15:source/app/telemetry.py:104
-  results/shehsawarali-qwen3.8-flash-fulldiff-s637/gauze_all_N14/r1.json: B08:source/app/remediation/context.py:60
-  results/shehsawarali-qwen3.8-flash-fulldiff-s637/gauze_all_N14/r1.json: B13:source/app/analysis/classify.py:154
-  results/shehsawarali-qwen3.8-flash-fulldiff-B17-n4_8_16-s632/gauze_B17_N16/r1.json: B17:source/app/remediation/runaway.py:72
-  results/shehsawarali-qwen3.8-flash-fulldiff-s630/gauze_all_N18/r1.json: B03:source/app/remediation/verdicts.py:66
-
-hand rulings applied (hand_rulings.json): 4 credited, 0 ruled a miss. The counts above and below include the credits; detected_auto in the tables is without them.
+hand rulings applied (hand_rulings.json): 11 credited, 4 ruled a miss. The counts above and below include the credits; detected_auto in the tables is without them.
   credit B27: results/shehsawarali-qwen3.8-flash-fulldiff-B27-n1_34-s637/gauze_B27_N01/r1.json
   credit B31: results/shehsawarali-qwen3.8-flash-fulldiff-B31-n1_34-s630/gauze_B31_N01/r1.json
   credit B03: results/shehsawarali-qwen3.8-flash-fulldiff-B03-n1_2_34-s630/gauze_B03_N02/r1.json
+  credit B03: results/shehsawarali-qwen3.8-flash-fulldiff-B03-n4_8_16-s630/gauze_B03_N04/r1.json
+  credit B03: results/shehsawarali-qwen3.8-flash-fulldiff-B03-n4_8_16-s632/gauze_B03_N04/r1.json
+  credit B03: results/shehsawarali-qwen3.8-flash-fulldiff-B03-n4_8_16-s637/gauze_B03_N08/r1.json
+  credit B17: results/shehsawarali-qwen3.8-flash-fulldiff-B17-n4_8_16-s632/gauze_B17_N16/r1.json
+  credit B22: results/shehsawarali-qwen3.8-flash-fulldiff-s630/gauze_all_N18/r1.json
+  credit B03: results/shehsawarali-qwen3.8-flash-fulldiff-s632/gauze_all_N22/r1.json
+  credit B03: results/shehsawarali-qwen3.8-flash-fulldiff-s637/gauze_all_N22/r1.json
   credit B31: results/shehsawarali-qwen3.8-flash-fulldiff-B31-n1_34-s637/gauze_B31_N34/r1.json
+  miss   B15: results/shehsawarali-qwen3.8-flash-fulldiff-B15-n1_2_34-s630/gauze_B15_N02/r1.json
+  miss   B15: results/shehsawarali-qwen3.8-flash-fulldiff-B15-n1_2_34-s637/gauze_B15_N02/r1.json
+  miss   B08: results/shehsawarali-qwen3.8-flash-fulldiff-s637/gauze_all_N14/r1.json
+  miss   B13: results/shehsawarali-qwen3.8-flash-fulldiff-s637/gauze_all_N14/r1.json
 
 mean recall by N, with coverage [agentic, 14 bugs per pull request]:
       N  recall  tier 2 bugs shown  truncated  runs
@@ -437,23 +433,23 @@ mean recall by N, with coverage [fulldiff, 1 bug per pull request]:
       N  recall  tier 2 bugs shown  truncated  runs
       1   0.803   0.803      1.000         0%  66
       2   0.926   0.926      1.000         0%  27
-      4   0.818   0.818      1.000         0%  33
-      8   0.788   0.788      1.000         0%  33
-     16   0.606   0.606      1.000         0%  33
+      4   0.879   0.879      1.000         0%  33
+      8   0.818   0.818      1.000         0%  33
+     16   0.636   0.636      1.000         0%  33
      34   0.723   0.723      1.000         0%  65
   note: not every size has the same bugs (N=2: 9, N=4: 11, N=8: 11, N=16: 11 of 22). Compare sizes per bug, below, not by these means.
 
 per-bug detection rate by N (tier 1) [fulldiff, 1 bug per pull request]:
   bug      1     2     4     8    16    34
   B01   0.33  1.00     -     -     -  1.00
-  B03   0.00  0.33  0.00  0.00  0.00  0.00
+  B03   0.00  0.33  0.67  0.33  0.00  0.00
   B06   1.00     -     -     -     -  1.00
   B08   1.00     -  1.00  1.00  0.67  0.33
   B10   1.00     -     -     -     -  1.00
   B13   0.33     -  0.67  0.33  0.67  0.33
   B14   1.00     -  1.00  1.00  1.00  0.67
   B16   1.00     -  1.00  1.00  1.00  0.67
-  B17   1.00     -  1.00  1.00  0.33  0.67
+  B17   1.00     -  1.00  1.00  0.67  0.67
   B18   1.00  1.00     -     -     -  1.00
   B21   1.00  1.00  1.00  1.00  0.67  0.33
   B22   0.00  1.00  0.67  1.00  0.33  0.67
@@ -509,8 +505,8 @@ per-bug detection rate by N (tier 1) [fulldiff, 1 bug per pull request, low-seve
 mean recall by N, with coverage [fulldiff, 14 bugs per pull request]:
       N  recall  tier 2 bugs shown  truncated  runs
      14   0.524   0.524      1.000         0%  3
-     18   0.547   0.547      1.000         0%  3
-     22   0.381   0.381      1.000         0%  3
+     18   0.571   0.571      1.000         0%  3
+     22   0.429   0.429      1.000         0%  3
      26   0.643   0.643      1.000         0%  3
      30   0.476   0.476      1.000         0%  3
      34   0.524   0.524      1.000         0%  3
@@ -518,7 +514,7 @@ mean recall by N, with coverage [fulldiff, 14 bugs per pull request]:
 per-bug detection rate by N (tier 1) [fulldiff, 14 bugs per pull request]:
   bug     14    18    22    26    30    34
   B01   0.33  1.00  0.67  1.00  0.67  0.67
-  B03   0.00  0.00  0.00  0.00  0.00  0.00
+  B03   0.00  0.00  0.67  0.00  0.00  0.00
   B06   1.00  1.00  0.67  1.00  1.00  1.00
   B08   0.33  0.67  0.67  0.67  0.33  0.33
   B10   0.67  0.67  0.00  0.67  0.67  1.00
@@ -527,7 +523,7 @@ per-bug detection rate by N (tier 1) [fulldiff, 14 bugs per pull request]:
   B17   1.00  0.67  0.67  1.00  0.33  0.67
   B18   1.00  0.33  0.33  0.67  0.33  0.33
   B21   0.00  0.33  0.00  0.33  0.00  0.00
-  B22   0.67  0.00  0.33  0.33  0.00  0.00
+  B22   0.67  0.33  0.33  0.33  0.00  0.00
   B28   0.67  0.67  0.33  0.67  1.00  1.00
   B29   0.33  0.67  0.33  0.67  1.00  0.33
   B32   0.33  0.67  0.67  1.00  1.00  0.67

@@ -346,6 +346,11 @@ def main() -> int:
             found2.add(i)
             fps, fps2 = [x for x in fps if x != loc], [x for x in fps2 if x != loc]
             other = [x for x in other if x.split(":", 1)[1] != loc]
+            # The finding is this bug's now: it no longer waits for a check of another bug.
+            nears = [x for x in nears if x.split(":", 1)[1] != loc]
+            symptoms = [x for x in symptoms if x.split(":", 1)[1] != loc]
+            for row in mine:
+                row["near_bug"] = ""
         missed = [i for i in ids if i not in found]
         # Near a bug the review found elsewhere is just another finding; near a missed one
         # is worth a look.

@@ -119,6 +119,21 @@ class HandRulings(unittest.TestCase):
                          ("1", "0", "", ""))
         self.assertEqual((bug["detected"], bug["check_by_hand"], bug["hand_ruling"]), ("1", "0", "credit"))
 
+    def test_a_finding_credited_to_one_bug_no_longer_waits_for_a_check_of_another(self):
+        # A finding can sit near one missed bug and describe another (B03 and B22 are both in
+        # verdicts.py). Credited to B22, it is not left listed for a check of B03.
+        near = finding("B03", 9)
+        review = self.save([near], bugs=("B03", "B22"), workspace="gauze_all_N18", run="tester-fulldiff-s630")
+        (row,), bugs, _, _, _ = self.score()
+        self.assertEqual({b["bug"]: b["check_by_hand"] for b in bugs}, {"B03": "1", "B22": "0"})
+        rulings = self.rulings([{"review": str(review), "bug": "B22", "ruling": "credit", "finding": where(near)}])
+        (row,), bugs, (found,), text, _ = self.score(rulings)
+        self.assertEqual({b["bug"]: (b["detected"], b["check_by_hand"], b["hand_ruling"]) for b in bugs},
+                         {"B03": ("0", "0", ""), "B22": ("1", "0", "credit")})
+        self.assertEqual((row["near_misses"], row["false_positives"], row["hand_credited"]), ("", "0", "B22"))
+        self.assertEqual((found["near_bug"], found["hand_ruling"]), ("", "credit:B22"))
+        self.assertNotIn("unmatched findings within", text)
+
     def test_a_miss_closes_the_check_and_changes_no_score(self):
         near = finding("B27", 1)
         review = self.save([near])
