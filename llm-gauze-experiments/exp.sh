@@ -9,7 +9,7 @@
 #   ./exp.sh run        all reviews, in the background (resumable); run --wait stays in the foreground
 #   ./exp.sh status     progress of the background batch
 #   ./exp.sh stop       stop the background batch
-#   ./exp.sh score [results-dir ...]   score results (default: this experiment)
+#   ./exp.sh score [--out dir] [results-dir ...]   score results (default: this experiment)
 #   ./exp.sh where <workspace>         folder of a workspace, e.g. gauze_all_N20
 #
 # Override any setting for one command, e.g.  REPEATS=3 ./exp.sh run
@@ -487,10 +487,22 @@ PY
 }
 
 cmd_score() {
+  out=""
+  if [ "${1:-}" = "--out" ]; then
+    [ $# -ge 2 ] || die "--out needs a folder"
+    out="$2"; shift 2
+  fi
   dirs=("$@"); [ ${#dirs[@]} -eq 0 ] && dirs=("$RESULTS")
+  # One experiment's tables go in its own results folder. Tables over several experiments go in
+  # scores/ (or --out): written into the first folder named, they would replace that experiment's
+  # own tables, and with results/* the first folder is whichever sorts first.
+  if [ -z "$out" ]; then
+    if [ ${#dirs[@]} -eq 1 ]; then out="${dirs[0]}"; else out="$EXP/scores"; fi
+  fi
+  mkdir -p "$out"
   python3 "$SCRIPTS/score.py" "$SUITE" "$SCRIPTS/known_issues.json" "${dirs[@]}" \
-    --csv "${dirs[0]}/scores.csv" --bug-csv "${dirs[0]}/bug_scores.csv" \
-    --findings-csv "${dirs[0]}/findings.csv"
+    --csv "$out/scores.csv" --bug-csv "$out/bug_scores.csv" \
+    --findings-csv "$out/findings.csv"
 }
 
 case "${1:-help}" in

@@ -29,7 +29,7 @@ Then, from this folder (`llm-gauze-experiments/`):
 | `./exp.sh run` | All reviews, in the background. `./exp.sh run --wait` stays in the foreground until they finish. | hours |
 | `./exp.sh status` | Progress of the background batch. | instant |
 | `./exp.sh stop` | Stops the batch. `./exp.sh run` resumes it later. | instant |
-| `./exp.sh score` | Scores the results. | seconds |
+| `./exp.sh score` | Scores the results. Given several results folders, scores them together and writes the tables to `scores/`. | seconds |
 
 Run `./exp.sh` on its own to list the commands. You can also ask Claude Code to follow [`opencode-review/RUNBOOK.md`](opencode-review/RUNBOOK.md); it walks an agent through the same steps, and tells it not to change the settings on its own.
 
@@ -145,10 +145,10 @@ Pass the same settings to `status`, `stop`, `where` and `score` as to `run`, or 
 - **Clean controls.** A clean N=1 pull request is the bug's file without the bug, so it is the same for every bug in that file and for every seed. Step 1 runs it once per distinct bug file (18 files), on the first seed. A clean control at N=34 is the same 34 files for every bug, and arm 2 already has it.
 - **Near misses are listed, not credited.** `./exp.sh score` lists every unmatched finding within 10 lines of a bug the review missed, with the review's file. `bug_scores.csv` marks those bugs `check_by_hand`, `scores.csv` has `near_misses`, and `findings.csv` has `near_bug`. Until someone has read them they count as a miss and a false positive, so read them before quoting either number. A `--credit` given to `step2` changes only the step-2 decision; apply the same ruling in your manual scoring.
 - **Low-severity bugs are scored apart.** `./exp.sh score` prints their summary under its own heading, and `scores.csv` has a `low_severity` column.
-- **Scoring several experiments together.** `./exp.sh score results/*` scores every experiment in one call and keeps the arms apart. In the single-bug arm the middle sizes hold only the step-2 bugs, so the mean recall by N is not a curve there (the summary says so); use the per-bug table and `bug_scores.csv`.
+- **Scoring several experiments together.** `./exp.sh score results/*` scores every experiment in one call and keeps the arms apart. The tables go to `scores/` (or `--out <folder>`), not into any one experiment's folder. In the single-bug arm the middle sizes hold only the step-2 bugs, so the mean recall by N is not a curve there (the summary says so); use the per-bug table and `bug_scores.csv`.
 - **Size is not N.** Bug files run from 62 to 1,544 lines, so two pull requests with the same N can differ many times over in size. Every result has `staged_tokens_est`; analyse against that.
 
-**Running arms in parallel.** One clone is enough, and safer than several: the scripts, prompts, reviewer configs and bug suite stay identical across arms. What keeps experiments apart:
+**Running arms in parallel.** One clone is enough, and safer than several: the scripts, prompts, reviewer configs and bug suite stay identical across arms. A git worktree counts as a second clone: it has no `state/`, `results/`, llm-gauze clone or OpenCode login. The arm 1 lines above stay in the foreground of your terminal. To drive all three arms from one Claude Code session, with arm 1 started detached and commands for watching progress, follow [`opencode-review/RUNBOOK.md`](opencode-review/RUNBOOK.md), section 6. What keeps experiments apart:
 
 - **`RUN_NAME`** names an experiment's `state/`, `results/` and workspaces folders. The default is built from the settings, `<you>-<model>[-fulldiff][-control][-<bug IDs>][-n<sizes>]-s<seed>`, so every arm, seed and bug gets its own without you choosing one. An `N_LIST` adds `-n<sizes>` before the seed (`...-fulldiff-B26-n1_2_34-s630`), so sizes added later are a new experiment beside the first. The `N_MIN`/`N_MAX`/`N_STEP` range is not in the name.
 - **Locked settings.** If a `RUN_NAME` is reused with another bug set, sizes, mode, model or prompt, `exp.sh` shows the difference and refuses, as before.
