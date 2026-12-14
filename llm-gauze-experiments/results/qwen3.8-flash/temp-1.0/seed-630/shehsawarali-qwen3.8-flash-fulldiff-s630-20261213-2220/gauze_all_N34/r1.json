@@ -1,0 +1,190 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N34",
+  "n": 34,
+  "K": 14,
+  "distractor_count": 20,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B14",
+    "B15",
+    "B16",
+    "B17",
+    "B18",
+    "B19",
+    "B20",
+    "B21"
+  ],
+  "staged_lines": 7785,
+  "staged_tokens_est": 73931,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B14": [],
+    "B15": [
+      "source/app/main.py"
+    ],
+    "B16": [],
+    "B17": [],
+    "B18": [
+      "source/app/config.py"
+    ],
+    "B19": [],
+    "B20": [
+      "source/app/pipeline.py"
+    ],
+    "B21": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 0,
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 14064290102423714560,
+  "presented_order": [
+    "source/app/remediation/loop_retry.py",
+    "source/app/config.py",
+    "source/app/proxy.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/loop.py",
+    "source/app/analysis/projection.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/stall.py",
+    "source/app/analysis/__init__.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/coast.py",
+    "source/app/recorder.py",
+    "scripts/generate_config.py",
+    "source/app/analysis/reader.py",
+    "source/app/__init__.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/main.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/analysis/cli.py",
+    "source/app/pipeline.py",
+    "source/app/analysis/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T03:26:54+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 132.2,
+  "prompt_chars": 335492,
+  "prompt_sha256": "c4d33969fc3e700cb9bfcaaebf1f50f5ffa293d70f74141dee5e6fe728aba22d",
+  "findings": [
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "The window is sliced from the start of the buffer (self._buffer[: self.window_bytes]) instead of the end, so once the stream exceeds window_bytes the detector re-compresses the same stale head forever; a loop that begins after a non-repetitive prefix longer than the window is never seen, and a genuine loop's tail is never inspected, breaking the documented sliding-window detection."
+    },
+    {
+      "file": "source/app/remediation/tool_call.py",
+      "line": 97,
+      "explanation": "The comment says containers are closed innermost-first, but `for opener in stack` iterates outermost-first, so `[{` produces `[}` (e.g. `{\"a\": [1,2` -> `{\"a\": [1,2}]`), which is invalid JSON; the repair validation fails and a trivially fixable truncation is flagged unfixable. Iterating `reversed(stack)` is required."
+    },
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 65,
+      "explanation": "`matches` lowercases the markers but compares against the raw text (`haystack = text`), so case-insensitive matching is not actually performed; an upstream body like \"Maximum Context Length\" fails to match \"maximum context length\" and the overflow is not detected, so the doomed request is retried and returned as a generic error."
+    },
+    {
+      "file": "source/app/remediation/deadlines.py",
+      "line": 62,
+      "explanation": "`wait_for_total` raises HeaderTimeoutError instead of TotalDeadlineError, so a total-deadline violation is labelled `header_timeout` everywhere (diagnosis reason, telemetry `upstream_errors_total{type=...}`, recorder), misclassifying which deadline fired."
+    },
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "`should_retry` uses `attempt <= self.max_attempts`, which is true on the final attempt, so `Proxy.forward` takes the `decision == \"retry\"` -> `continue` branch and the loop ends without ever assigning `final_status`/`final_headers`/`final_body` (they are bare annotations at proxy.py:669-671); line 779 then raises UnboundLocalError and the client gets a 500 instead of the upstream error, and `_stream_once` returns the fallback `upstream_failure` (502) discarding the upstream's HTTP error. Should be `attempt < self.max_attempts`."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 858,
+      "explanation": "`json.loads(current_body)` on the first ladder iteration parses the raw client body with no error handling; a chat-completions request whose body is not valid JSON (which `_ensure_stream` deliberately tolerates) raises JSONDecodeError out of `_forward_streaming`/`forward` and returns a 500 instead of proxying the request upstream, unlike the buffered path."
+    },
+    {
+      "file": "source/app/remediation/think.py",
+      "line": 78,
+      "explanation": "`clean` applies `guard_empty` before `relocate`: for a think-only turn the content is non-empty at guard time so no placeholder is emitted, and relocate then strips the tags leaving empty content \u2014 so the documented guarantee of a non-empty visible reply is broken and the placeholder floor never fires for exactly the case it exists for."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B14": true,
+    "B15": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B19": true,
+    "B20": true,
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 12903,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 101859,
+    "peak_context": 114768
+  },
+  "cost_usd": 0.026437,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"The window is sliced from the start of the buffer (self._buffer[: self.window_bytes]) instead of the end, so once the stream exceeds window_bytes the detector re-compresses the same stale head forever; a loop that begins after a non-repetitive prefix longer than the window is never seen, and a genuine loop's tail is never inspected, breaking the documented sliding-window detection.\"}\n{\"file\": \"source/app/remediation/tool_call.py\", \"line\": 97, \"explanation\": \"The comment says containers are closed innermost-first, but `for opener in stack` iterates outermost-first, so `[{` produces `[}` (e.g. `{\\\"a\\\": [1,2` -> `{\\\"a\\\": [1,2}]`), which is invalid JSON; the repair validation fails and a trivially fixable truncation is flagged unfixable. Iterating `reversed(stack)` is required.\"}\n{\"file\": \"source/app/remediation/context.py\", \"line\": 65, \"explanation\": \"`matches` lowercases the markers but compares against the raw text (`haystack = text`), so case-insensitive matching is not actually performed; an upstream body like \\\"Maximum Context Length\\\" fails to match \\\"maximum context length\\\" and the overflow is not detected, so the doomed request is retried and returned as a generic error.\"}\n{\"file\": \"source/app/remediation/deadlines.py\", \"line\": 62, \"explanation\": \"`wait_for_total` raises HeaderTimeoutError instead of TotalDeadlineError, so a total-deadline violation is labelled `header_timeout` everywhere (diagnosis reason, telemetry `upstream_errors_total{type=...}`, recorder), misclassifying which deadline fired.\"}\n{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"`should_retry` uses `attempt <= self.max_attempts`, which is true on the final attempt, so `Proxy.forward` takes the `decision == \\\"retry\\\"` -> `continue` branch and the loop ends without ever assigning `final_status`/`final_headers`/`final_body` (they are bare annotations at proxy.py:669-671); line 779 then raises UnboundLocalError and the client gets a 500 instead of the upstream error, and `_stream_once` returns the fallback `upstream_failure` (502) discarding the upstream's HTTP error. Should be `attempt < self.max_attempts`.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 858, \"explanation\": \"`json.loads(current_body)` on the first ladder iteration parses the raw client body with no error handling; a chat-completions request whose body is not valid JSON (which `_ensure_stream` deliberately tolerates) raises JSONDecodeError out of `_forward_streaming`/`forward` and returns a 500 instead of proxying the request upstream, unlike the buffered path.\"}\n{\"file\": \"source/app/remediation/think.py\", \"line\": 78, \"explanation\": \"`clean` applies `guard_empty` before `relocate`: for a think-only turn the content is non-empty at guard time so no placeholder is emitted, and relocate then strips the tags leaving empty content \u2014 so the documented guarantee of a non-empty visible reply is broken and the placeholder floor never fires for exactly the case it exists for.\"}\nDONE"
+}
