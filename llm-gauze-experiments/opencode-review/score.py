@@ -14,8 +14,10 @@ The bug rows also say how many of the bug's context_files were in the pull reque
 (context_staged of context_files): a cross-file bug can't be seen without them.
 --csv also has low_severity (1 for a single-bug review of a low-severity bug); those
 reviews get their own summary, apart from the core and extra bugs'.
-context_first is 1 when the pull request was built with the context files placed first
-(first_files says whether those were the context files or the control files). The
+context_first is 1 when at least one of the pull request's leading added files was put
+there as a context or control file. It is 0 at N=1 and for a bug without context files,
+so it does not select the reviews of an experiment built with CONTEXT_FIRST on:
+first_files does (context, control, or empty when the setting was off). The
 bug's group, type, evidence_scope, edit_kind and severity_proposed are copied from the
 suite.
 --findings-csv writes every finding, one per row, for manual scoring.

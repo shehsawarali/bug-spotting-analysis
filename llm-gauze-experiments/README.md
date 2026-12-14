@@ -137,7 +137,7 @@ Pass the same settings to `status`, `stop`, `where` and `score` as to `run`, or 
   - **N=2** adds the bug's context file (B03 has two: the second is in by N=4).
   - **Larger sizes** add unrelated files in the seed's order.
 
-  For the bugs without context files, N=2 adds a random file, as before. So don't pool the N=1 to N=2 step across all bugs: it is "related file added" for twelve and "unrelated file added" for the rest. Each result records which context files were staged (`context_staged`); `bug_scores.csv` has the counts and a `context_first` column.
+  For the bugs without context files, N=2 adds a random file, as before. So don't pool the N=1 to N=2 step across all bugs: it is "related file added" for twelve and "unrelated file added" for the rest. Each result records which context files were staged (`context_staged`); `bug_scores.csv` has the counts and a `context_first` column. That column is 1 only where a context or control file was actually put first: it is 0 at N=1, and 0 at every size for a bug without context files. To select every review of an experiment built this way, use the `first_files` column (`context`, `control`, or empty).
 - **Related versus unrelated, on the same bug.** `CONTEXT_FIRST=control` builds the same ladder with the bug's control file (an unrelated file of similar size, named in the suite) added first in place of its context file. It gets its own `RUN_NAME` (`...-control-B26-n2-s630`). Worth running only for bugs whose N=1 and N=2 results differ: `MODE=fulldiff CONTEXT_FIRST=control N_LIST="2" CLEAN_NS="" BUG_SET=B26 ./exp.sh build`.
 - **Bugs that share a file are not independent.** `proxy.py` hosts five of the 25 bugs. Group by file in the analysis.
 - **Clean controls.** A clean N=1 pull request is the bug's file without the bug, so it is the same for every bug in that file and for every seed. Step 1 runs it once per distinct bug file (18 files), on the first seed. A clean control at N=34 is the same 34 files for every bug, and arm 2 already has it.
@@ -191,7 +191,7 @@ For a one-off change, set a variable on the command line, for example `REPEATS=3
 - **Fixed at the first review:** `MODE`, the reviewer config, the prompt, `ORDER` and `ORDER_KEY`. Experiments started before `ORDER` existed used alphabetical order; resume them with `ORDER=alpha`.
 - **Free to change at any time:** `REPEATS`, `TIMEOUT`, `RETRIES` and `PAUSE`. Raising `REPEATS` and running again just adds reviews.
 
-If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue, so results made under different settings never end up mixed. To try something new, pick a new `RUN_NAME`. `./exp.sh build --force` rebuilds an experiment's workspaces with new design settings, but only while it has no results yet.
+If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue, so results made under different settings never end up mixed. To try something new, pick a new `RUN_NAME`. `./exp.sh build --force` rebuilds an experiment's workspaces from scratch with new design settings, but only while it has no results yet. `build` and `run` also refuse if the experiment's index holds workspaces the settings don't build (left by an earlier version of the scripts, which named single-bug workspaces differently): `run` reviews every workspace in the index, so those would be reviewed too.
 
 ## Running a batch
 
