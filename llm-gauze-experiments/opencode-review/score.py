@@ -12,7 +12,10 @@ review's mode (agentic or fulldiff) and staged_tokens_est, the size of the pull 
 in tokens: files differ a lot in length, so analyse size in tokens, not in files.
 The bug rows also say how many of the bug's context_files were in the pull request
 (context_staged of context_files): a cross-file bug can't be seen without them.
-context_first is 1 when the pull request was built with the context files placed first.
+context_first is 1 when at least one of the pull request's leading added files was put
+there as a context file. It is 0 at N=1 and for a bug without context files, even in an
+experiment built with CONTEXT_FIRST on, so it does not select the reviews of such an
+experiment.
 --findings-csv writes every finding, one per row, for manual scoring.
 
 Recall has two automatic tiers (see bug_suite.json "taxonomy"):

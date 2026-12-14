@@ -205,6 +205,25 @@ class WorkspaceNames(unittest.TestCase):
         self.assertEqual(bw.set_tag(None, ["B01", "B03", "B15"]), "B01-B03-B15")
         self.assertEqual(bw.set_tag(None, ["B01", "B03", "B15", "B16"]), "custom")
 
+    def test_workspace_names(self):
+        self.assertEqual(bw.workspace_name("gauze", "all", None, 14), "gauze_all_N14")
+        self.assertEqual(bw.workspace_name("gauze", None, ["B01"], 1, clean=True), "gauze_B01_N01_clean")
+
+    def test_stale_names_are_the_index_entries_the_design_does_not_build(self):
+        stale = bw.stale_names
+        index = dict.fromkeys(["gauze_B01_N01", "gauze_B01_N05", "gauze_B01_N01_clean"])
+        self.assertEqual(stale(index, "gauze", None, ["B01"], [1, 5], [1]), [])
+        # Single-bug workspaces were once named gauze_custom_N..: left in the index, they would
+        # be reviewed beside the renamed ones.
+        old = dict.fromkeys(["gauze_custom_N01", "gauze_custom_N05"])
+        self.assertEqual(stale({**index, **old}, "gauze", None, ["B01"], [1, 5], [1]),
+                         ["gauze_custom_N01", "gauze_custom_N05"])
+        # Sizes or clean controls the design no longer has.
+        self.assertEqual(stale(index, "gauze", None, ["B01"], [1], []), ["gauze_B01_N01_clean", "gauze_B01_N05"])
+        # Workspaces not built yet are not stale, and a four-bug set is still named custom.
+        self.assertEqual(stale({}, "gauze", "all", None, [14, 18], [14]), [])
+        self.assertEqual(stale(old, "gauze", None, ["B01", "B03", "B06", "B08"], [1, 5], []), [])
+
     def test_context_staged_lists_only_context_files_in_the_pull_request(self):
         bugs = [{"id": "B01", "context_files": ["proxy.py"]},
                 {"id": "B03", "context_files": ["classify.py", "proxy.py"]},

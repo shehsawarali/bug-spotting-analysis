@@ -110,9 +110,11 @@ for s in 630 632 637; do MODE=fulldiff SEED=$s ./exp.sh build && MODE=fulldiff S
 
 # Arm 1: one bug per pull request, fulldiff. One experiment per bug and seed.
 # Run this once per seed, each in its own terminal: --wait runs the bugs one after another.
-BUGS="B01 B03 B06 B08 B10 B13 B14 B15 B16 B17 B18 B19 B20 B21"
+# The IDs are written out in the loop: zsh (the macOS default) does not split "$BUGS" into words.
 export MODE=fulldiff N_LIST="1 2 4 8 16 34" CLEAN_NS="1" SEED=630
-for b in $BUGS; do BUG_SET=$b ./exp.sh build && BUG_SET=$b ./exp.sh run --wait; done
+for b in B01 B03 B06 B08 B10 B13 B14 B15 B16 B17 B18 B19 B20 B21; do
+  BUG_SET=$b ./exp.sh build && BUG_SET=$b ./exp.sh run --wait
+done
 ```
 
 Pass the same settings to `status`, `stop`, `where` and `score` as to `run`, or they look at a different experiment: `MODE=fulldiff SEED=632 ./exp.sh status`.
@@ -124,7 +126,7 @@ Pass the same settings to `status`, `stop`, `where` and `score` as to `run`, or 
   - **N=2** adds the bug's context file (B03 has two: the second is in by N=4).
   - **Larger sizes** add unrelated files in the seed's order.
 
-  For the eight bugs without context files, N=2 adds a random file, as before. So don't pool the N=1 to N=2 step across all 14 bugs: it is "related file added" for six and "unrelated file added" for eight. Each result records which context files were staged (`context_staged`); `bug_scores.csv` has the counts and a `context_first` column.
+  For the eight bugs without context files, N=2 adds a random file, as before. So don't pool the N=1 to N=2 step across all 14 bugs: it is "related file added" for six and "unrelated file added" for eight. Each result records which context files were staged (`context_staged`); `bug_scores.csv` has the counts and a `context_first` column. That column is 1 only where a context file was actually put first: it is 0 at N=1, and 0 at every size for a bug without context files. It does not say whether the experiment was built with `CONTEXT_FIRST` on (`settings.txt` does), so don't select the single-bug reviews by it.
 - **Clean controls.** `CLEAN_NS="1"` gives each bug's own file without the bug. A clean control at N=34 is the same 34 files for every bug, and arm 2 already has it.
 - **Size is not N.** Bug files run from 62 to 1,542 lines, so two pull requests with the same N can differ many times over in size. Every result has `staged_tokens_est`; analyse against that.
 
@@ -174,7 +176,7 @@ For a one-off change, set a variable on the command line, for example `REPEATS=3
 - **Fixed at the first review:** `MODE`, the reviewer config, the prompt, `ORDER` and `ORDER_KEY`. Experiments started before `ORDER` existed used alphabetical order; resume them with `ORDER=alpha`.
 - **Free to change at any time:** `REPEATS`, `TIMEOUT`, `RETRIES` and `PAUSE`. Raising `REPEATS` and running again just adds reviews.
 
-If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue, so results made under different settings never end up mixed. To try something new, pick a new `RUN_NAME`. `./exp.sh build --force` rebuilds an experiment's workspaces with new design settings, but only while it has no results yet.
+If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue, so results made under different settings never end up mixed. To try something new, pick a new `RUN_NAME`. `./exp.sh build --force` rebuilds an experiment's workspaces from scratch with new design settings, but only while it has no results yet. `build` and `run` also refuse if the experiment's index holds workspaces the settings don't build (left by an earlier version of the scripts, which named single-bug workspaces differently): `run` reviews every workspace in the index, so those would be reviewed too.
 
 ## Running a batch
 

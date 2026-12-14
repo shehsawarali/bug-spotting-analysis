@@ -298,6 +298,15 @@ cmd_build() {
     say "Rebuilding $RUN_NAME from scratch with the new design."
     rm -rf "${WORKSPACES:?}" "$INDEX"
   fi
+  # Same design, but the index holds other workspaces (an earlier version of these scripts
+  # named single-bug workspaces differently). Building beside them would leave both in the
+  # index, and run would review both.
+  stale="$(stale_workspaces)"
+  if [ -n "$stale" ]; then
+    [ "$force" = 1 ] || die "$RUN_NAME's index holds workspaces these settings do not build ($stale). Use a new RUN_NAME, or ./exp.sh build --force to rebuild $RUN_NAME from scratch"
+    say "Rebuilding $RUN_NAME from scratch: its index held workspaces these settings do not build ($stale)."
+    rm -rf "${WORKSPACES:?}" "$INDEX"
+  fi
   case "$BUG_SET" in all) sel=(--set all) ;; *) sel=(--ids $BUG_SET) ;; esac
   extra=(); [ "$force" = 1 ] && extra=(--force)
   common=(--repo "$CLEAN" --suite "$SUITE" --out "$WORKSPACES" --index "$INDEX" --seed "$SEED" --tag gauze
@@ -312,9 +321,26 @@ cmd_build() {
   say "Workspaces for $RUN_NAME are in $WORKSPACES. Next: ./exp.sh test"
 }
 
+# Names in the index that the design settings do not build. run reviews every workspace in
+# the index, so a leftover one would be reviewed along with the experiment's own.
+stale_workspaces() {
+  [ -f "$INDEX" ] || return 0
+  python3 - "$SCRIPTS" "$INDEX" "$BUG_SET" "$CLEAN_NS" $(sizes) <<'PY'
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from build_workspaces import stale_names
+bug_set, clean_ns, ns = sys.argv[3], sys.argv[4].split(), sys.argv[5:]
+ids = None if bug_set == "all" else bug_set.split()
+index = json.load(open(sys.argv[2]))
+print(" ".join(stale_names(index, "gauze", None if ids else "all", ids, list(map(int, ns)), list(map(int, clean_ns)))))
+PY
+}
+
 # Refuse to add runs made with different settings to an experiment's results.
 check_settings() {
   [ -f "$INDEX" ] || die "no workspaces for $RUN_NAME yet; run ./exp.sh build"
+  stale="$(stale_workspaces)"
+  [ -z "$stale" ] || die "$RUN_NAME's index holds workspaces these settings do not build ($stale), and they would be reviewed too. Use a new RUN_NAME, or ./exp.sh build --force if it has no results yet"
   [ "$(design)" = "$(cat "$DESIGN_FILE")" ] || \
     die "experiment.conf's design settings changed since $RUN_NAME was built; use a new RUN_NAME"
   mkdir -p "$RESULTS"

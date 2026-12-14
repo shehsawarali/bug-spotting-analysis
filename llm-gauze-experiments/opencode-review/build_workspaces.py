@@ -85,6 +85,22 @@ def set_tag(set_name: str | None, ids: list[str] | None) -> str:
     return "-".join(ids) if len(ids) <= 3 else "custom"
 
 
+def workspace_name(tag: str, set_name: str | None, ids: list[str] | None, n: int, clean: bool = False) -> str:
+    return f"{tag}_{set_tag(set_name, ids)}_N{n:02d}{'_clean' if clean else ''}"
+
+
+def stale_names(index: dict, tag: str, set_name: str | None, ids: list[str] | None,
+                ns: list[int], clean_ns: list[int]) -> list[str]:
+    """Index entries that a design (bug set, sizes, clean-control sizes) does not build.
+
+    run_reviews.py reviews every workspace in the index, so a leftover entry (say from a
+    version that named single-bug workspaces gauze_custom_N..) would be reviewed as well.
+    """
+    expected = ({workspace_name(tag, set_name, ids, n) for n in ns}
+                | {workspace_name(tag, set_name, ids, n, clean=True) for n in clean_ns})
+    return sorted(set(index) - expected)
+
+
 def context_staged(bugs: list[dict], staged: list[str]) -> dict:
     """Per bug, the context_files that are in the pull request (staged)."""
     staged_set = set(staged)
@@ -231,7 +247,7 @@ def main() -> int:
     index_path.parent.mkdir(parents=True, exist_ok=True)
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
     for n in ns:
-        name = f"{args.tag}_{set_tag(args.set, args.ids)}_N{n:02d}{'_clean' if args.clean else ''}"
+        name = workspace_name(args.tag, args.set, args.ids, n, args.clean)
         # The reviewer sees its working-directory path in its system prompt, so the
         # folder name must not reveal the size, the bug set or that it's a clean
         # control. The index maps the readable name to this neutral folder.
