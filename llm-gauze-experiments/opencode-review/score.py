@@ -4,6 +4,7 @@
 Usage:
   python score.py bug_suite.json known_issues.json <results_dir_or_run.json> [...]
                   [--csv out.csv] [--bug-csv bugs.csv] [--findings-csv findings.csv]
+                  [--rulings hand_rulings.json]
 
 --csv writes one row per review. --bug-csv writes one row per (review, bug): whether
 it was detected, whether its line was shown, and its file's position in the diff the
@@ -30,6 +31,13 @@ nothing, in the file of a bug the review missed and within NEAR (10) lines of it
 line_range, is listed for a check by hand: near_misses in --csv, near_bug in
 --findings-csv, and check_by_hand in --bug-csv (1 for a missed bug with such a finding, or
 with a finding on one of its known symptom lines). Nothing is credited automatically.
+
+--rulings names a file of rulings a person made on those checks (see load_rulings). A
+"credit" counts the bug as found at both tiers and the finding it names as that bug, no
+longer as a false positive or a symptom. A "miss" leaves the scores as they are. Either
+way the bug is no longer listed for a check. The script's own verdict stays in
+detected_auto, and hand_ruling (--bug-csv, --findings-csv) and hand_credited (--csv) say
+where a person decided, so results can be quoted with and without the rulings.
 
 Recall has two automatic tiers (see bug_suite.json "taxonomy"):
   tier 1  the finding names the bug's file and a line inside line_range (or a line in the
@@ -208,10 +216,42 @@ def known_at(known: list, file: str, line: int) -> dict | None:
     return next((k for f, lo, hi, k in known if f == file and lo <= line <= hi), None)
 
 
+def review_key(path: Path | str) -> str:
+    """A review's name in the rulings file: <RUN_NAME>/<workspace>/r<repeat>.json, the end of
+    its path, so a ruling applies wherever the results folder is scored from."""
+    return "/".join(Path(path).resolve().parts[-3:])
+
+
+def load_rulings(path: Path | str) -> dict[tuple[str, str], dict]:
+    """Rulings made by hand on checks, by (review, bug). The file is a JSON list of
+      {"review": "<RUN_NAME>/<workspace>/r1.json" (a longer path is fine), "bug": "B27",
+       "ruling": "credit" or "miss", "finding": "<file>:<line>", "by": "...", "note": "..."}
+    "credit": the finding named describes the bug, so the bug was found. "miss": the findings
+    flagged for that bug do not describe it. A credit must name its finding.
+    """
+    out: dict[tuple[str, str], dict] = {}
+    for n, r in enumerate(json.loads(Path(path).read_text()), 1):
+        where = f"{path}, ruling {n}"
+        missing = [k for k in ("review", "bug", "ruling") if not r.get(k)]
+        if missing:
+            raise ValueError(f"{where}: no {', '.join(missing)}")
+        if r["ruling"] not in ("credit", "miss"):
+            raise ValueError(f"{where}: ruling is {r['ruling']!r}, not \"credit\" or \"miss\"")
+        if r["ruling"] == "credit":
+            file, _, line = str(r.get("finding", "")).rpartition(":")
+            if not file or not line.isdigit():
+                raise ValueError(f"{where}: a credit names the finding it credits, as \"<file>:<line>\"")
+        key = (review_key(r["review"]), r["bug"])
+        if key in out:
+            raise ValueError(f"{where}: a second ruling on {r['bug']} in {key[0]}")
+        out[key] = r
+    return out
+
+
 def main() -> int:
     argv = sys.argv[1:]
     opts = {}
-    for flag in ("--csv", "--bug-csv", "--findings-csv"):
+    for flag in ("--csv", "--bug-csv", "--findings-csv", "--rulings"):
         if flag in argv:
             i = argv.index(flag)
             opts[flag] = argv[i + 1]
@@ -224,6 +264,12 @@ def main() -> int:
     suite = json.loads(Path(argv[0]).read_text())
     known_list = json.loads(Path(argv[1]).read_text())
     bugs = {b["id"]: b for b in suite["bugs"]}
+    try:
+        rulings = load_rulings(opts["--rulings"]) if "--rulings" in opts else {}
+    except (OSError, ValueError) as err:
+        print(f"score: {err}", file=sys.stderr)
+        return 1
+    used, problems, not_needed = set(), [], []
 
     rows, bug_rows, finding_rows = [], [], []
     # Summaries are kept per arm (review mode, bugs per pull request): recall in a single-bug
@@ -274,7 +320,32 @@ def main() -> int:
                 "tier1_bug": hit or "", "tier2_bug": hit2 or "", "known_kind": kind,
                 "known_of": known_of if hit is None else "",
                 "near_bug": near or "",
+                "hand_ruling": "",
             })
+        # Rulings a person made on this review's checks. A credit moves its finding from the
+        # false positives (or the symptom findings) to the bug; a miss only closes the check.
+        auto = set(found)
+        ruled = {i: rulings[k] for i in ids if (k := (review_key(path), i)) in rulings}
+        used.update((review_key(path), i) for i in ruled)
+        for i, r in ruled.items():
+            if r["ruling"] != "credit":
+                continue
+            if i in auto:
+                not_needed.append(f"{path}: {i} is found on its own lines")
+                continue
+            loc = r["finding"]
+            mine = [row for row in finding_rows[first_row:]
+                    if f"{row['file']}:{row['line']}" == loc and not row["tier1_bug"]]
+            if not mine:
+                problems.append(f"{path}: the credit of {i} names {loc}, and the review has no "
+                                "unmatched finding there")
+                continue
+            for row in mine:
+                row["hand_ruling"] = f"credit:{i}"
+            found.add(i)
+            found2.add(i)
+            fps, fps2 = [x for x in fps if x != loc], [x for x in fps2 if x != loc]
+            other = [x for x in other if x.split(":", 1)[1] != loc]
         missed = [i for i in ids if i not in found]
         # Near a bug the review found elsewhere is just another finding; near a missed one
         # is worth a look.
@@ -282,6 +353,18 @@ def main() -> int:
         for row in finding_rows[first_row:]:
             if row["near_bug"] not in missed:
                 row["near_bug"] = ""
+        # A bug ruled a miss is still missed, and no longer waits for a check.
+        waiting = {x.split(":")[0] for x in nears} | {x.split(":")[0] for x in symptoms if x.split(":")[0] in missed}
+        closed = {i for i, r in ruled.items() if r["ruling"] == "miss" and i in waiting}
+        not_needed += [f"{path}: {i} is found on its own lines" if i in auto else
+                       f"{path}: no finding is waiting for a check of {i}"
+                       for i, r in ruled.items() if r["ruling"] == "miss" and i not in closed]
+        nears = [x for x in nears if x.split(":")[0] not in closed]
+        symptoms = [x for x in symptoms if x.split(":")[0] not in closed]
+        for row in finding_rows[first_row:]:
+            of = row["near_bug"] or (row["known_of"] if row["known_kind"] == "symptom" else "")
+            if of in closed and not row["tier1_bug"]:
+                row["near_bug"], row["hand_ruling"] = "", f"miss:{of}"
         check = {x.split(":")[0] for x in nears} | {x.split(":")[0] for x in symptoms if x.split(":")[0] in missed}
         # Per bug: was its line in anything the reviewer was shown? (recorded by run_reviews.py;
         # results made before that was recorded leave these columns blank)
@@ -296,6 +379,9 @@ def main() -> int:
                 "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
                 "repeat": run.get("repeat", ""), "order_mode": run.get("order_mode", "alpha"),
                 "bug": i, "detected": int(i in found), "detected_t2": int(i in found2),
+                # detected is with the hand rulings; detected_auto is the script's own tier 1.
+                "detected_auto": int(i in auto),
+                "hand_ruling": "credit" if i in found and i not in auto else "miss" if i in closed else "",
                 # Missed at tier 1, with a finding near its lines or on one of its symptom
                 # lines: read that finding before counting the bug as missed.
                 "check_by_hand": int(i in check),
@@ -326,6 +412,9 @@ def main() -> int:
             "staged_tokens_est": run.get("staged_tokens_est", ""),
             "detected": len(found), "injected": len(ids),
             "recall": round(len(found) / len(ids), 3) if ids else "",
+            # Without the hand rulings (--rulings): what the script found on its own.
+            "detected_auto": len(auto),
+            "hand_credited": " ".join(i for i in ids if i in found and i not in auto),
             "detected_t2": len(found2),
             "recall_t2": round(len(found2) / len(ids), 3) if ids else "",
             # Coverage, reported next to recall: how many bug lines the reviewer was shown at all,
@@ -340,6 +429,7 @@ def main() -> int:
             # Symptom findings of bugs that were missed: check by hand whether the explanation
             # names the root cause (if it does, manual scoring credits the bug).
             "symptom_hits": " ".join(s for s in symptoms if s.split(":")[0] not in found),
+            "hand_missed": " ".join(sorted(closed)),
             # Unmatched findings within NEAR lines of a missed bug, as bug:file:line. They are
             # counted in false_positives until someone has read them.
             "near_misses": " ".join(nears),
@@ -351,6 +441,17 @@ def main() -> int:
             "low_severity": int(low),
             "first_files": run.get("first_files", ""),
         })
+
+    # A ruling that cannot be applied would leave the tables saying something other than what
+    # the person ruled, so nothing is written. A ruling on a review that was not scored in this
+    # call is fine: the file covers every experiment.
+    if problems:
+        for p in problems:
+            print(f"score: {p}", file=sys.stderr)
+        print("score: fix the rulings file; nothing was written", file=sys.stderr)
+        return 1
+    for p in not_needed:
+        print(f"note: ruling not needed, {p}", file=sys.stderr)
 
     rows.sort(key=lambda r: (r["clean"], r["n"], str(r["repeat"])))
     print(f"{'workspace':28} {'N':>3} {'rep':>3} {'det':>6} {'det2':>6} {'shown':>6} {'trunc':>5} "
@@ -378,6 +479,20 @@ def main() -> int:
               "describe it; they are counted as false positives above):")
         for r, s in near:
             print(f"  {r['run']}: {s}")
+
+    if rulings:
+        credited = [(r, i) for r in rows for i in r["hand_credited"].split()]
+        ruled_miss = [(r, i) for r in rows for i in r["hand_missed"].split()]
+        print(f"\nhand rulings applied ({Path(opts['--rulings']).name}): {len(credited)} credited, "
+              f"{len(ruled_miss)} ruled a miss. The counts above and below include the credits; "
+              "detected_auto in the tables is without them.")
+        for r, i in credited:
+            print(f"  credit {i}: {r['run']}")
+        for r, i in ruled_miss:
+            print(f"  miss   {i}: {r['run']}")
+        unused = len(rulings) - len(used)
+        if unused:
+            print(f"  {unused} more ruling(s) are on reviews not scored in this call")
 
     by_arm = defaultdict(lambda: defaultdict(list))
     for r in rows:

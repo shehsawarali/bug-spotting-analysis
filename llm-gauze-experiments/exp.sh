@@ -506,9 +506,14 @@ cmd_score() {
     if [ ${#dirs[@]} -eq 1 ]; then out="${dirs[0]}"; else out="$EXP/scores"; fi
   fi
   mkdir -p "$out"
+  # Rulings a person made on the findings listed for a check by hand (hand_rulings.json, if
+  # there is one) are applied; the tables keep the script's own verdict in detected_auto.
+  rulings=()
+  hand="${HAND_RULINGS:-$EXP/hand_rulings.json}"
+  [ -f "$hand" ] && rulings=(--rulings "$hand")
   python3 "$SCRIPTS/score.py" "$SUITE" "$SCRIPTS/known_issues.json" "${dirs[@]}" \
     --csv "$out/scores.csv" --bug-csv "$out/bug_scores.csv" \
-    --findings-csv "$out/findings.csv"
+    --findings-csv "$out/findings.csv" ${rulings[@]+"${rulings[@]}"}
 }
 
 case "${1:-help}" in

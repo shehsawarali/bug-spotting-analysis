@@ -1,0 +1,34 @@
+[
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B03-n1_2_34-s630/gauze_B03_N02/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B27-n1_34-s637/gauze_B27_N01/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:119",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B31-n1_34-s630/gauze_B31_N01/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B31-n1_34-s637/gauze_B31_N34/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2.sh, credited by hand)."
+ }
+]

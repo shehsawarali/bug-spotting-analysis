@@ -110,6 +110,7 @@ Three things in the output are for the user to judge, not for you:
 
 - **Findings near a missed bug** (`unmatched findings within 10 lines of a missed bug`) may describe the bug at a neighbouring line. They are listed for a check by hand and are not credited. Show them to the user.
 - **Symptom findings of missed bugs** sit on a line where a bug's effect shows. The same applies.
+- **Rulings on either list go in `hand_rulings.json`** (README, "Hand rulings"), and `./exp.sh score` applies them: a `credit` counts the bug as found, a `miss` closes the check. Add an entry only for a ruling the user has made, with their name in `by`. Never add one on your own judgement.
 - **Other false positives.** Findings that aren't injected bugs count as false positives unless they're listed in `opencode-review/known_issues.json`. Report new candidates to the user instead of adding them yourself; each one has to be checked against the clean code first.
 
 ## 6. Running the three arms at once

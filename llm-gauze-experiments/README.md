@@ -148,7 +148,7 @@ Pass the same settings to `status`, `stop`, `where` and `score` as to `run`, or 
 - **Related versus unrelated, on the same bug.** `CONTEXT_FIRST=control` builds the same ladder with the bug's control file (an unrelated file of similar size, named in the suite) added first in place of its context file. It gets its own `RUN_NAME` (`...-control-B26-n2-s630`). Step 1 runs it at N=2 for all twelve bugs with context files, so none is chosen after seeing results. For each such bug there are then three pull requests to compare: the bug file alone, with its context file, and with its control file. `./exp.sh score` prints the control-file reviews under their own heading, and `first_files` in `scores.csv` and `bug_scores.csv` says which kind a review was.
 - **Bugs that share a file are not independent.** `proxy.py` hosts five of the 25 bugs. Group by file in the analysis.
 - **Clean controls.** A clean N=1 pull request is the bug's file without the bug, so it is the same for every bug in that file and for every seed. Step 1 runs it once per distinct bug file (18 files), on the first seed. A clean control at N=34 is the same 34 files for every bug, and arm 2 already has it.
-- **Near misses are listed, not credited.** `./exp.sh score` lists every unmatched finding within 10 lines of a bug the review missed, with the review's file. `bug_scores.csv` marks those bugs `check_by_hand`, `scores.csv` has `near_misses`, and `findings.csv` has `near_bug`. Until someone has read them they count as a miss and a false positive, so read them before quoting either number. A `--credit` given to `step2` changes only the step-2 decision; apply the same ruling in your manual scoring.
+- **Near misses are listed, not credited.** `./exp.sh score` lists every unmatched finding within 10 lines of a bug the review missed, with the review's file. `bug_scores.csv` marks those bugs `check_by_hand`, `scores.csv` has `near_misses`, and `findings.csv` has `near_bug`. Until someone has read them they count as a miss and a false positive, so read them before quoting either number. Record each ruling in `hand_rulings.json` (see [Hand rulings](#hand-rulings)): `score` then applies it. A `--credit` given to `step2` changes only the step-2 decision, so put the same ruling in that file.
 - **Low-severity bugs are scored apart.** `./exp.sh score` prints their summary under its own heading, and `scores.csv` has a `low_severity` column.
 - **Scoring several experiments together.** `./exp.sh score results/*` scores every experiment in one call and keeps the arms apart. The tables go to `scores/`, not into any one experiment's folder. `scores/` is scratch: it is git-ignored and every such call overwrites it. To keep a set of tables, score with `--out <your folder>` and commit that. In the single-bug arm the middle sizes hold only the step-2 bugs, so the mean recall by N is not a curve there (the summary says so); use the per-bug table and `bug_scores.csv`.
 - **Size is not N.** Bug files run from 62 to 1,544 lines, so two pull requests with the same N can differ many times over in size. Every result has `staged_tokens_est`; analyse against that.
@@ -258,6 +258,28 @@ Add an entry only after checking it against the clean code in `llm-gauze-clean/`
 
 A symptom finding never credits its bug automatically. `score` lists the symptom findings of missed bugs (the `symptom_hits` column in `scores.csv`); check each one by hand, and credit the bug if the explanation names its root cause.
 
+### Hand rulings
+
+`hand_rulings.json`, next to `exp.sh`, holds the rulings a person made on the findings listed for a check by hand. `./exp.sh score` applies it whenever the file is there. Each entry is one ruling on one bug in one review:
+
+```json
+{"review": "results/<RUN_NAME>/<workspace>/r1.json", "bug": "B27", "ruling": "credit",
+ "finding": "source/app/remediation/coast.py:119", "by": "your-name", "note": "why"}
+```
+
+- **`credit`**: the finding named describes the bug. The bug counts as found at both tiers, and that finding is no longer a false positive or a symptom finding. A credit must name its finding as `<file>:<line>`.
+- **`miss`**: the flagged findings do not describe the bug. No score changes; the bug is no longer listed for a check.
+
+The script's own verdict is kept beside the ruled one, so both can be reported:
+
+| Table | With the rulings | Without them | Where a person ruled |
+|---|---|---|---|
+| `bug_scores.csv` | `detected`, `detected_t2` | `detected_auto` | `hand_ruling` (`credit` or `miss`) |
+| `scores.csv` | `detected`, `recall` | `detected_auto` | `hand_credited`, `hand_missed` (bug IDs) |
+| `findings.csv` | | `tier1_bug` | `hand_ruling` (`credit:B27` or `miss:B27`) |
+
+A ruling is matched on the end of the review's path (`<RUN_NAME>/<workspace>/r1.json`), so it applies wherever the results are scored from, and rulings on reviews outside the folders being scored are passed over. A credit whose finding the review does not have stops the scoring before anything is written. Only the person who read the finding adds a ruling; an agent never does on its own judgement.
+
 `score.py` re-reads each review's findings from its saved final message, so findings that span several lines are scored even in results made before the parser handled them. A finding that still can't be parsed is listed in the result file's `malformed_findings` and noted in the batch log. Result files also record cache reads and writes, the peak context of any step (`tokens.peak_context`) and the cost (`cost_usd`); `scores.csv` carries `peak_context` and `cost_usd` for the size analysis.
 
 ### Manual scoring
@@ -310,6 +332,8 @@ If the folders come from more than one arm, `score` keeps them apart: mean recal
 | `llm-gauze-clean/` | A clean clone of llm-gauze at the pinned commit. Created by `./exp.sh setup`. Never edit it. | no |
 | `state/<RUN_NAME>/` | Machine-specific state: the workspace index (which names the bug files), the design the workspaces were built with, and the batch process ID. | no |
 | `results/<RUN_NAME>/` | One folder per experiment, including raw logs (see [Results and scoring](#results-and-scoring)). | yes |
+| `hand_rulings.json` | Rulings a person made on findings listed for a check by hand. `./exp.sh score` applies them (see [Hand rulings](#hand-rulings)). | yes |
+| `scores-qwen3.8-flash/` | The score tables and printed summary of the Qwen3.8 Flash run, all three arms, with the hand rulings applied. Made with `./exp.sh score results/shehsawarali-qwen3.8-flash-* --out scores-qwen3.8-flash`. | yes |
 
 **The workspaces are not in this repository.** They're built in a folder next to it, `<parent of your repo>/llm-gauze-workspaces/run-<id>/pr-<id>/`; `./exp.sh where` shows which is which. For example, if your repository is `~/code/bug-spotting-analysis/`, they go in `~/code/llm-gauze-workspaces/`. That keeps them outside every git repository, which is part of keeping the answers hidden (see the next section), and makes them easy to find. Change the location with `WORKSPACES_ROOT`; `exp.sh` refuses any location inside a git repository.
 
