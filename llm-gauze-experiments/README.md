@@ -6,7 +6,7 @@ We inject 14 known bugs into a real Python project, [llm-gauze](https://github.c
 
 This is part of the project *LLM Bug Detection in a Growing Review Diff*. Why the experiment is designed this way, and the papers behind it, is in [`rationale.md`](rationale.md).
 
-**Contents:** [Quick start](#quick-start) · [Credentials](#credentials) · [How an experiment works](#how-an-experiment-works) · [Experiment settings](#experiment-settings) · [Running a batch](#running-a-batch) · [Results and scoring](#results-and-scoring) · [Folders](#folders) · [Keeping the answers hidden](#keeping-the-answers-hidden) · [Status](#status) · [Caveats](#caveats) · [Troubleshooting](#troubleshooting)
+**Contents:** [Quick start](#quick-start) · [Credentials](#credentials) · [How an experiment works](#how-an-experiment-works) · [The three arms](#the-three-arms) · [Experiment settings](#experiment-settings) · [Running a batch](#running-a-batch) · [Results and scoring](#results-and-scoring) · [Folders](#folders) · [Keeping the answers hidden](#keeping-the-answers-hidden) · [Status](#status) · [Caveats](#caveats) · [Troubleshooting](#troubleshooting)
 
 ## Quick start
 
@@ -26,7 +26,7 @@ Then, from this folder (`llm-gauze-experiments/`):
 | `./exp.sh check` | Preflight. Every line must say `ok`. | seconds |
 | `./exp.sh build` | Builds the review workspaces. Only builds; runs no reviews. | seconds |
 | `./exp.sh test` | One review each of the smallest and largest pull request. Both lines must say `ok`. | minutes |
-| `./exp.sh run` | All reviews, in the background. | hours |
+| `./exp.sh run` | All reviews, in the background. `./exp.sh run --wait` stays in the foreground until they finish. | hours |
 | `./exp.sh status` | Progress of the background batch. | instant |
 | `./exp.sh stop` | Stops the batch. `./exp.sh run` resumes it later. | instant |
 | `./exp.sh score` | Scores the results. | seconds |
@@ -58,7 +58,7 @@ If the model disappears or its terms change mid-study, stop and agree on a repla
 ## How an experiment works
 
 1. **A fixed version of llm-gauze.** Commit `f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb`, so every review sees the same code.
-2. **Injected bugs.** 14 by default, one per file, across four kinds (logic, data, state and ordering, error handling), each either wrong code or missing code, from easy to hard. Some span several lines or remove a whole statement. Every bug passes linting and type checks, makes at least one test fail, and doesn't interfere with the others (all 14 together fail exactly the 25 tests they fail individually). Details: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
+2. **Injected bugs.** 14 by default (the suite's core group), one per file, across four types (a wrong condition, a wrong value, wrong order, a missing step), with the evidence in the same function, elsewhere in the file, or in another file. The suite has 25 bugs in all; the other 11 are used one per pull request. Some span several lines or remove a whole statement. Every bug passes linting and type checks, makes at least one test fail, and doesn't interfere with the others (all 14 together fail exactly the 25 tests they fail individually). Details: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
 3. **A fake pull request (a "workspace")** for each pull-request size N.
    - A fresh git repository with a single commit, "Initial commit", containing everything except the pull request's files.
    - The bug-injected files, staged as new files.
@@ -78,7 +78,85 @@ git log --oneline                     # one commit: "Initial commit"
 git diff --cached --name-status       # 20 lines, all starting with "A"
 ```
 
-**How the reviewer sees a large pull request.** OpenCode caps one tool output at 2,000 lines or 51,200 bytes (checked in 1.19.4). Longer output is cut down, with `...output truncated...` at the top, and the full output is saved to a file the agent can open with its read tool. The full `git diff --cached` is 143,266 characters (3,638 lines) at N = 14 and 310,759 (8,003 lines) at N = 34, so the agent is shown at most about a third of it at N = 14 and about a sixth at N = 34. The visible part is the end of what OpenCode captured, but OpenCode sometimes stops capturing before the command finishes: in about half of large `git diff` outputs the end is lost at a random point, and the saved copy is cut at the same point. So the visible part is not always the end of the diff. The agent has to open the rest itself. This is how the reviewer genuinely behaves on a big pull request, so it's part of what the experiment measures. Every result records `diff_output_truncated` and, for each bug, whether its line was shown to the agent at all (`bug_lines_shown`).
+**How the reviewer sees a large pull request.** OpenCode caps one tool output at 2,000 lines or 51,200 bytes (checked in 1.19.4). Longer output is cut down, with `...output truncated...` at the top, and the full output is saved to a file the agent can open with its read tool. The full `git diff --cached` is 156,250 characters (3,930 lines) at N = 14 and 310,470 (7,996 lines) at N = 34, so the agent is shown at most about a third of it at N = 14 and about a sixth at N = 34. The visible part is the end of what OpenCode captured, but OpenCode sometimes stops capturing before the command finishes: in about half of large `git diff` outputs the end is lost at a random point, and the saved copy is cut at the same point. So the visible part is not always the end of the diff. The agent has to open the rest itself. This is how the reviewer genuinely behaves on a big pull request, so it's part of what the experiment measures. Every result records `diff_output_truncated` and, for each bug, whether its line was shown to the agent at all (`bug_lines_shown`).
+
+## The three arms
+
+The study compares three ways of putting the same bugs in front of the same reviewer. An arm is a combination of settings, and each arm (per seed, and per bug for arm 1) is its own experiment with its own `RUN_NAME`.
+
+| Arm | Bugs per pull request | Mode | Sizes | What it is for |
+|---|---|---|---|---|
+| 1 | 1 (each of the 25 bugs, separately) | `fulldiff` | 1 and 34 for every bug (and 2 where the bug has context files), then 4, 8 and 16 for the bugs that call for it | The effect of added code itself, from a single file upward |
+| 2 | 14 | `fulldiff` | 14 to 34 | The bridge: same mode as arm 1, same pull requests as arm 3 |
+| 3 | 14 | `agentic` | 14 to 34 | The tool-using reviewer (the defaults) |
+
+Arms 1 and 2 differ only in how many bugs share a pull request. Arms 2 and 3 differ only in the mode: with the same `SEED` they review identical pull requests in identical file orders (the order doesn't depend on `MODE`).
+
+**The two modes** (`MODE` in `experiment.conf`):
+
+- **`agentic`** is the reviewer described above. It runs `git diff --cached`, gets what OpenCode's tool limits let through, and opens files itself, including files that are *not* in the pull request: every workspace holds the whole repository. So N is the size of the pull request, not of what the reviewer reads.
+- **`fulldiff`** is a single-shot review with no tools. Every staged file is put into the prompt, whole, with each line numbered (`N: text`, the format OpenCode's read tool shows the agentic reviewer), in the review's file order. Nothing is truncated and nothing else can be opened, so N files is exactly what is in the model's context. It is one model call per review. The files are shown in full, not as a unified diff: every staged file is new, so a diff would add nothing but `+` signs.
+
+Each mode has its own reviewer config and prompt (`env-setup/opencode.fulldiff.json`, `opencode-review/review_prompt_fulldiff.txt`). The two configs differ only in permissions (the fulldiff reviewer is denied everything), and the two prompts ask for the same bugs in the same format; `opencode-review/tests` checks both.
+
+**Running them.** Run `./exp.sh test` on one experiment of each arm first. Then:
+
+```bash
+# Arm 3: all 14 bugs, agentic (the defaults). One background batch per seed.
+for s in 630 632 637; do SEED=$s ./exp.sh build && SEED=$s ./exp.sh run; done
+
+# Arm 2: all 14 bugs, fulldiff.
+for s in 630 632 637; do MODE=fulldiff SEED=$s ./exp.sh build && MODE=fulldiff SEED=$s ./exp.sh run; done
+
+# Arm 1: one bug per pull request, fulldiff, in two steps (see below).
+python3 opencode-review/single_bug_plan.py step1 > step1.sh       # prints commands, runs nothing
+tr '\n' '\0' < step1.sh | xargs -0 -n 1 -P 4 sh -c                 # four experiments at a time
+python3 opencode-review/single_bug_plan.py step2 results/* > step2.sh
+tr '\n' '\0' < step2.sh | xargs -0 -n 1 -P 4 sh -c
+```
+
+**Arm 1 in two steps.** Six sizes for 25 bugs on three seeds is 450 reviews, most of them on bugs whose result does not change with size. So the sizes are run in two steps, and `single_bug_plan.py` prints the commands for each (one line per experiment: one bug, one seed).
+
+- **Step 1: the two ends, for every bug.** N=1 (the bug file alone) and N=34 (every file), plus N=2 for the twelve bugs with context files. That is 62 reviews per seed, 186 on three seeds, plus 18 clean controls: 204 reviews. This step answers the main question (is a bug found less often among 34 files than alone?) for all 25 bugs.
+- **Step 2: the sizes in between (4, 8, 16), for some bugs.** 9 reviews per bug. `step2` reads the step-1 results and picks the bugs by a rule fixed in advance (don't change it once step 1 has run):
+  - A bug's two ends are N=34 and the largest step-1 size below 4: N=2 if it has context files, N=1 if not.
+  - A bug is left out if it was found in every run at both ends, or in no run at either end. Every other bug gets the middle sizes.
+  - Low-severity bugs (B15, B20, B33) are never given step 2.
+  - A bug without exactly three reviews at each end (one per seed) is not decided: with fewer, finish step 1 and run `step2` again; with more, something else is being counted.
+  - Only step 1's own reviews count: single-bug fulldiff experiments on one of `--seeds`, made with the current bug suite and one reviewer setup (model, OpenCode version, reviewer config, prompt), as each results folder's `settings.txt` records. So `step2 results/*` stays right when `results/` also holds a trial on another seed or the other arms. Folders left out for their seed, suite or model are listed with the plan. If `results/` holds the single-bug arm for two models, `step2` stops and asks for `--model`.
+  - "Found" means a finding on the bug's lines. A review can describe a bug and name a line just below it (where the wrong value is used), and that scores as a miss. If a bug's decision would differ depending on such a review, `step2` marks the bug `check`, names the review file and the finding's line, and prints no commands for it. Read the finding's explanation in that `r1.json`, then run `step2` again with `--credit <that r1.json>` if it describes the bug, or `--miss <that r1.json>` if it doesn't. The rulings are printed with the plan.
+
+`step2` prints each bug's decision and the reason as `#` lines above the commands. Read `step1.sh` and `step2.sh` before running them. To run one experiment after another, use `sh step1.sh`. Either file can be run again after an interruption: workspaces that exist and reviews that finished are skipped. Commit `step2.sh` with the results: its `#` lines are the record of which bugs were picked and why. The step-2 pull requests are the ones a single six-size experiment would have built: the files at each size and their order depend on the seed and the size, not on which sizes are built together.
+
+The rule's reasoning and what it does to the analysis are in [`rationale.md`](rationale.md#the-single-bug-arm-in-two-steps). In short: compare N=1 (or 2) with N=34 over all bugs, and read the middle sizes per bug.
+
+Pass the same settings to `status`, `stop`, `where` and `score` as to `run`, or they look at a different experiment: `MODE=fulldiff SEED=632 ./exp.sh status`.
+
+**Things to know about arm 1:**
+
+- **Context files come first.** Twelve bugs list `context_files` in the bug suite: the files that state the contract the bug breaks. For the cross-file ones (B01, B03, B22, B25, B26, B33) the bug can't be seen without that file; for the others it helps. In a single-bug experiment these files are the first ones added (`CONTEXT_FIRST`, on automatically for a single bug), ahead of the seeded order of the rest. So for every seed:
+  - **N=1** is the bug file alone.
+  - **N=2** adds the bug's context file (B03 has two: the second is in by N=4).
+  - **Larger sizes** add unrelated files in the seed's order.
+
+  For the bugs without context files, N=2 adds a random file, as before. So don't pool the N=1 to N=2 step across all bugs: it is "related file added" for twelve and "unrelated file added" for the rest. Each result records which context files were staged (`context_staged`); `bug_scores.csv` has the counts and a `context_first` column. That column is 1 only where a context or control file was actually put first: it is 0 at N=1, and 0 at every size for a bug without context files. To select every review of an experiment built this way, use the `first_files` column (`context`, `control`, or empty).
+- **Related versus unrelated, on the same bug.** `CONTEXT_FIRST=control` builds the same ladder with the bug's control file (an unrelated file of similar size, named in the suite) added first in place of its context file. It gets its own `RUN_NAME` (`...-control-B26-n2-s630`). Worth running only for bugs whose N=1 and N=2 results differ: `MODE=fulldiff CONTEXT_FIRST=control N_LIST="2" CLEAN_NS="" BUG_SET=B26 ./exp.sh build`.
+- **Bugs that share a file are not independent.** `proxy.py` hosts five of the 25 bugs. Group by file in the analysis.
+- **Clean controls.** A clean N=1 pull request is the bug's file without the bug, so it is the same for every bug in that file and for every seed. Step 1 runs it once per distinct bug file (18 files), on the first seed. A clean control at N=34 is the same 34 files for every bug, and arm 2 already has it.
+- **Near misses are listed, not credited.** `./exp.sh score` lists every unmatched finding within 10 lines of a bug the review missed, with the review's file. `bug_scores.csv` marks those bugs `check_by_hand`, `scores.csv` has `near_misses`, and `findings.csv` has `near_bug`. Until someone has read them they count as a miss and a false positive, so read them before quoting either number. A `--credit` given to `step2` changes only the step-2 decision; apply the same ruling in your manual scoring.
+- **Low-severity bugs are scored apart.** `./exp.sh score` prints their summary under its own heading, and `scores.csv` has a `low_severity` column.
+- **Scoring several experiments together.** `./exp.sh score results/*` scores every experiment in one call and keeps the arms apart. In the single-bug arm the middle sizes hold only the step-2 bugs, so the mean recall by N is not a curve there (the summary says so); use the per-bug table and `bug_scores.csv`.
+- **Size is not N.** Bug files run from 62 to 1,544 lines, so two pull requests with the same N can differ many times over in size. Every result has `staged_tokens_est`; analyse against that.
+
+**Running arms in parallel.** One clone is enough, and safer than several: the scripts, prompts, reviewer configs and bug suite stay identical across arms. What keeps experiments apart:
+
+- **`RUN_NAME`** names an experiment's `state/`, `results/` and workspaces folders. The default is built from the settings, `<you>-<model>[-fulldiff][-control][-<bug IDs>][-n<sizes>]-s<seed>`, so every arm, seed and bug gets its own without you choosing one. An `N_LIST` adds `-n<sizes>` before the seed (`...-fulldiff-B26-n1_2_34-s630`), so sizes added later are a new experiment beside the first. The `N_MIN`/`N_MAX`/`N_STEP` range is not in the name.
+- **Locked settings.** If a `RUN_NAME` is reused with another bug set, sizes, mode, model or prompt, `exp.sh` shows the difference and refuses, as before.
+- **One batch, one build.** `run` and `test` refuse while a batch for the same `RUN_NAME` is running, and two `build`s of one `RUN_NAME` can't overlap.
+- **One owner per workspaces folder.** Workspaces live next to the repository, so two clones in the same parent folder share `llm-gauze-workspaces/`. Each `run-<id>` folder records the clone and `RUN_NAME` that built it (in `llm-gauze-workspaces/.owners/`, outside every workspace); `build`, `test` and `run` stop if the folder belongs to another clone. If you move or rename your clone, delete the record that the error message names.
+- **Each review's OpenCode data** is a temporary folder of its own (as before), so parallel reviews share no database or saved output.
+
+All batches share one API key. If several fail with `api_error`, you are being rate-limited: run fewer at once.
 
 ## Experiment settings
 
@@ -86,10 +164,13 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `RUN_NAME` | `<you>-<model>-s<SEED>` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. Include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
-| `BUG_SET` | `all` | Which bugs to inject: `all` (14), or IDs such as `"B01 B03 B15"`. |
+| `MODE` | `agentic` | How the reviewer gets the pull request: `agentic` (it runs `git diff` and opens files itself) or `fulldiff` (single-shot, every staged file in the prompt, no tools). See [The three arms](#the-three-arms). |
+| `RUN_NAME` | `<you>-<model>[-fulldiff][-control][-<bug IDs>]-s<SEED>` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. The default is built from the settings, so each mode, bug set and seed is its own experiment; if you set one, include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
+| `BUG_SET` | `all` | Which bugs to inject: `all` (the 14 core bugs), or IDs such as `"B01 B03 B15"`. A single ID gives one-bug pull requests; the extra and low-severity bugs are only ever used that way. |
+| `CONTEXT_FIRST` | `auto` | Whether a bug's context files are the first files added: `auto` (yes for a single-bug `BUG_SET`, no otherwise), `1`, `0`, or `control` (its control file first instead). See [The three arms](#the-three-arms). |
 | `N_MIN`, `N_MAX`, `N_STEP` | `14`, `34`, `4` | Pull-request sizes, in files. `N_MIN` must be at least the number of bug files; `N_MAX` at most 34. |
-| `CLEAN_NS` | `"14 34"` | Sizes that also get a bug-free control. `""` for none. |
+| `N_LIST` | empty | An explicit list of sizes, used instead of `N_MIN`/`N_MAX`/`N_STEP` when set, e.g. `"1 2 34"`. Part of the default `RUN_NAME`. |
+| `CLEAN_NS` | `"14 34"` | Sizes that also get a bug-free control. Each must be one of the pull-request sizes. `""` for none. |
 | `SEED` | `630` | Order in which distractor files are added, and the base seed for `ORDER=shuffle`. |
 | `ORDER` | `shuffle` | File order in the reviewer's `git diff --cached`. `shuffle`: a new random order per review, seeded by `SEED`, `ORDER_KEY`, workspace and repeat; retries see the same order. |
 | `ORDER_KEY` | `<you>-s<SEED>` | Extra seed input for `shuffle`. Runs with the same key get the same orders: by default your runs of different models are paired, and teammates' runs differ. `alpha`: git's alphabetical order, which ties each bug file to a fixed position. |
@@ -102,18 +183,18 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 
 Two more things define an experiment, and live elsewhere:
 
-- **The reviewer** (model, temperature, permissions): `env-setup/opencode.json`.
-- **The prompt**: `opencode-review/review_prompt.txt`.
+- **The reviewer** (model, temperature, permissions): `env-setup/opencode.json`, or `env-setup/opencode.fulldiff.json` with `MODE=fulldiff`.
+- **The prompt**: `opencode-review/review_prompt.txt`, or `opencode-review/review_prompt_fulldiff.txt` with `MODE=fulldiff`.
 
 For a one-off change, set a variable on the command line, for example `REPEATS=3 ./exp.sh run`.
 
 ### One `RUN_NAME` = one set of settings
 
-- **Fixed at build:** the design settings (`BUG_SET`, the N range, `CLEAN_NS`, `SEED`).
-- **Fixed at the first review:** the reviewer config, the prompt, `ORDER` and `ORDER_KEY`. Experiments started before `ORDER` existed used alphabetical order; resume them with `ORDER=alpha`.
+- **Fixed at build:** the design settings (`BUG_SET`, `CONTEXT_FIRST`, the N range or `N_LIST`, `CLEAN_NS`, `SEED`).
+- **Fixed at the first review:** `MODE`, the reviewer config, the prompt, `ORDER` and `ORDER_KEY`. Experiments started before `ORDER` existed used alphabetical order; resume them with `ORDER=alpha`.
 - **Free to change at any time:** `REPEATS`, `TIMEOUT`, `RETRIES` and `PAUSE`. Raising `REPEATS` and running again just adds reviews.
 
-If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue, so results made under different settings never end up mixed. To try something new, pick a new `RUN_NAME`. `./exp.sh build --force` rebuilds an experiment's workspaces with new design settings, but only while it has no results yet.
+If anything fixed changes, `exp.sh` shows a was/now diff and refuses to continue, so results made under different settings never end up mixed. To try something new, pick a new `RUN_NAME`. `./exp.sh build --force` rebuilds an experiment's workspaces from scratch with new design settings, but only while it has no results yet. `build` and `run` also refuse if the experiment's index holds workspaces the settings don't build (left by an earlier version of the scripts, which named single-bug workspaces differently): `run` reviews every workspace in the index, so those would be reviewed too.
 
 ## Running a batch
 
@@ -137,9 +218,13 @@ Each review writes `results/<RUN_NAME>/<workspace>/r<repeat>.json`. Its main fie
 
 | Field | Meaning |
 |---|---|
-| `status` | `ok` if the review finished and printed `DONE`. Otherwise `timeout`, `api_error`, `no_done`, `leaked`, `wrong_workspace` or `workspace_modified`. **Only `ok` reviews are scored.** Failed reviews are retried up to `RETRIES` times. |
+| `status` | `ok` if the review finished and printed `DONE`. Otherwise `timeout`, `api_error`, `no_done`, `leaked`, `wrong_workspace`, `workspace_modified`, or `used_tools` (a fulldiff reviewer made a tool call). **Only `ok` reviews are scored.** Failed reviews are retried up to `RETRIES` times. |
+| `mode` | `agentic` or `fulldiff`. Results made before modes existed have no `mode` and are agentic. |
+| `prompt_chars`, `prompt_sha256` | Length and hash of the prompt sent. In fulldiff mode the prompt holds the whole pull request; it can be rebuilt from the workspace and `r<repeat>.order.txt`, and is in the session export. |
+| `context_staged` | For each injected bug, which of its `context_files` were in the pull request. |
+| `context_first` | How many of the pull request's leading added files were put there as context files (`CONTEXT_FIRST`), not by the seeded order. 0 when the setting is off. |
 | `findings` | The bugs the reviewer reported: file, line, explanation. |
-| `bug_lines_shown` | For each injected bug, whether its line was in anything the reviewer was shown: a `git diff` output (the visible part), a `read` of a workspace file (exactly the lines returned), a `read` of OpenCode's saved copy of a truncated output, or a `grep` match. Exact, not per file. A line is not counted if the text cannot be placed exactly once in the staged diff, or if only part of the line was shown, so it can understate exposure but never overstate it. Empty for clean controls. |
+| `bug_lines_shown` | For each injected bug, whether its line was in anything the reviewer was shown. In fulldiff mode that is the prompt, so it is true for every bug. In agentic mode: a `git diff` output (the visible part), a `read` of a workspace file (exactly the lines returned), a `read` of OpenCode's saved copy of a truncated output, or a `grep` match. Exact, not per file. A line is not counted if the text cannot be placed exactly once in the staged diff, or if only part of the line was shown, so it can understate exposure but never overstate it. Empty for clean controls. |
 | `bug_line_mismatch` | Bugs whose line in the suite does not match the workspace. Must be empty. |
 | `files_read` | Files the reviewer opened with its read tool. Raw evidence only; it says nothing about which lines were shown. |
 | `diff_output_truncated` | Whether OpenCode cut a `git diff` output short (see [How an experiment works](#how-an-experiment-works)). |
@@ -197,7 +282,13 @@ To score several experiments together, for example teammates' repeats of the sam
 ./exp.sh score results/alice-qwen3.8-flash-s630 results/bob-qwen3.8-flash-s630
 ```
 
-Only combine folders whose `settings.txt` files match.
+Only combine folders whose `settings.txt` files match, apart from `SEED` and, for single-bug experiments, `BUG_SET`: a single-bug arm is 25 bugs × 3 seeds = 75 folders, scored together with a glob.
+
+```bash
+./exp.sh score results/alice-qwen3.8-flash-fulldiff-B*-s*
+```
+
+If the folders come from more than one arm, `score` keeps them apart: mean recall and the per-bug grid are printed once per arm (mode, and bugs per pull request), never averaged across arms. `scores.csv` and `bug_scores.csv` carry `mode`, the bug IDs or the number of bugs in the pull request, and `staged_tokens_est`.
 
 ## Folders
 
@@ -208,7 +299,7 @@ Only combine folders whose `settings.txt` files match.
 | `analysis.md` | How to analyse the reviewer's behaviour from the raw results: what is recorded and what to look for. | yes |
 | `experiment.conf` | The control variables. | yes |
 | `llm-gauze-bug-suite/` | The bugs and **the answer key** (details below). | yes |
-| `env-setup/` | The reviewer's configuration, and your OpenCode login (details below). | `opencode.json` only |
+| `env-setup/` | The reviewers' configurations, and your OpenCode login (details below). | `opencode.json`, `opencode.fulldiff.json` |
 | `opencode-review/` | The experiment scripts, the review prompt and the runbook (details below). | yes |
 | `.gitignore` | Keeps credentials, the clean clone and machine state out of git. **Commit it.** | yes |
 | `llm-gauze-clean/` | A clean clone of llm-gauze at the pinned commit. Created by `./exp.sh setup`. Never edit it. | no |
@@ -236,6 +327,7 @@ Only combine folders whose `settings.txt` files match.
 | File | What it is |
 |---|---|
 | `opencode.json` | Defines the `reviewer` agent: model, temperature (1.0), compaction off, and permissions. The reviewer can read and search files in its workspace, and run only `git diff --cached`, `git diff --staged` and `git status`. It can't edit files, browse the web, start subagents, or touch anything outside its workspace. |
+| `opencode.fulldiff.json` | The same `reviewer` for `MODE=fulldiff`, with every permission denied, so OpenCode offers it no tools. Everything else must stay identical to `opencode.json`. |
 | `opencode-data/` | Your OpenCode login and review sessions. **Contains credentials.** Created by `./exp.sh setup`; never committed. |
 
 ### `opencode-review/`
@@ -243,10 +335,13 @@ Only combine folders whose `settings.txt` files match.
 | File | What it is |
 |---|---|
 | `review_prompt.txt` | **The exact prompt given to the reviewer.** Changing it means a new `RUN_NAME`. |
+| `review_prompt_fulldiff.txt` | The prompt for `MODE=fulldiff`. `{{PULL_REQUEST}}` is replaced by the staged files. Same reporting rules and answer format as `review_prompt.txt`. |
 | `build_workspaces.py` | Builds the workspaces (called by `exp.sh build`). |
 | `run_reviews.py` | Runs the reviews (called by `exp.sh test` and `exp.sh run`). It retries failed reviews and can be stopped and resumed. It checks the reviewer's permissions before starting, and every tool call afterwards. |
 | `score.py` | Scores results against `bug_suite.json` (called by `exp.sh score`). |
 | `known_issues.json` | Findings that aren't false positives even though they aren't injected bugs. |
+| `workspace_owner.py` | Records which clone and `RUN_NAME` built a workspaces folder, and refuses a folder built by another. |
+| `tests/` | Unit tests for the arms: `python3 -m unittest discover -s opencode-review/tests`. They need no OpenCode and make no model call. |
 | `RUNBOOK.md` | Step-by-step instructions for a Claude Code agent running the study. |
 
 ## Keeping the answers hidden
@@ -270,11 +365,11 @@ Every attempt was blocked, nothing from the answer key reached the model, and no
 
 **One more pitfall, now fixed.** OpenCode decides which folder is "the project" from the `PWD` environment variable, not from the folder it's started in. In the first real test, `PWD` still pointed at `llm-gauze-experiments/`, so the reviewer worked inside your repository, where the outside-the-workspace rules didn't apply, and it grepped the answer key. The run was caught, marked `leaked`, and discarded. `run_reviews.py` now sets `PWD` and `--dir` to the workspace for every review, and stops any review that turns out to be running elsewhere. If you ever run OpenCode by hand for this study, `cd` into the workspace first.
 
-**If you edit `env-setup/opencode.json`,** `./exp.sh check` (and every `test` and `run`) re-verifies these rules, and refuses to run if a change would let the reviewer out.
+**If you edit `env-setup/opencode.json` or `opencode.fulldiff.json`,** `./exp.sh check` (and every `test` and `run`) re-verifies these rules, and refuses to run if a change would let the reviewer out.
 
 ## Status
 
-No results on this bug suite yet. Next: the full sweep (three seeds per model, plus clean controls).
+No results on this bug suite yet (it was redesigned after the December pilot; see [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md)). Next: the calibration run described there, then the full sweep of the [three arms](#the-three-arms) (three seeds per model, plus clean controls). `MODE=fulldiff` has been run end to end against a stand-in model that returns a fixed answer, not yet against a real one: start with `./exp.sh test`.
 
 ## Caveats
 

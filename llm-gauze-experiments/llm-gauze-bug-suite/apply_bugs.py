@@ -2,7 +2,10 @@
 
 Usage:
     python apply_bugs.py <repo> --ids B01 B15 B13    # a chosen subset
-    python apply_bugs.py <repo> --set all
+    python apply_bugs.py <repo> --set all            # the 14 core bugs
+
+`--set all` is the core group: the bugs built to be injected together. Extra and
+low-severity bugs can share a file with a core bug, so apply them by ID, one at a time.
 
 The checkout must be at the pinned commit with an unmodified working tree.
 Each edit must match exactly once, so a drifted or already-bugged tree fails
@@ -51,7 +54,7 @@ def main() -> int:
             print(f"unknown bug ids: {sorted(missing)}", file=sys.stderr)
             return 1
     else:
-        bugs = list(suite["bugs"])
+        bugs = [b for b in suite["bugs"] if b.get("group", "core") == "core"]
 
     files = [b["file"] for b in bugs]
     if len(files) != len(set(files)):
@@ -71,7 +74,10 @@ def main() -> int:
 
     for bug, path, new_text in planned:
         path.write_text(new_text)
-        print(f"{bug['id']}  {bug['file']}:{bug['line']}  {bug['bucket']}/{bug['mode']}: {bug['subtype']}")
+        print(
+            f"{bug['id']}  {bug['file']}:{bug['line']}  {bug['group']}  "
+            f"{bug['type']}/{bug['evidence_scope']}: {bug['subtype']}"
+        )
 
     subprocess.run(["ruff", "format", *[str(p) for _, p, _ in planned]], check=False)
     return 0

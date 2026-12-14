@@ -24,6 +24,14 @@ so nothing is written into the workspace and the order file stays outside it.
 Each result records the order presented and, per `git diff` call, the order of
 the file headers in the agent's own output. See rationale.md, "File order in the pull request".
 
+Mode (--mode): `agentic` (the default) is the tool-using reviewer described above: it
+runs `git diff --cached` itself and opens what it wants, inside OpenCode's tool-output
+limits. `fulldiff` is a single-shot review: every staged file is put into the prompt in
+full, with line numbers, in the review's file order, and the reviewer has no tools. So in
+fulldiff every line of the pull request is in the model's context, and nothing else is.
+It needs a prompt with the {{PULL_REQUEST}} placeholder and an agent whose permissions
+deny everything (exp.sh picks review_prompt_fulldiff.txt and opencode.fulldiff.json).
+
 Normally run through ../exp.sh (`./exp.sh test`, `./exp.sh run`). Direct use:
   python3 run_reviews.py --workspaces ../../../llm-gauze-workspaces/my-run --index ../state/my-run/index.json \
       --results results/<you> --config ../env-setup/opencode.json \
@@ -52,6 +60,9 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import workspace_owner  # noqa: E402
 
 
 def _load_jsonc(path: Path) -> dict:
@@ -318,6 +329,65 @@ def lines_shown(tools: list[dict], ws: Path, sd: StagedDiff) -> set[tuple[str, i
     return shown
 
 
+# --- fulldiff mode: the whole pull request in the prompt -----------------------
+
+PR_PLACEHOLDER = "{{PULL_REQUEST}}"
+
+
+def staged_text(ws: Path, path: str, env: dict) -> str:
+    """The staged content of one file (what `git diff --cached` shows as added)."""
+    return subprocess.run(["git", "show", f":{path}"], cwd=ws, env=env, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", check=True).stdout
+
+
+def numbered_file(path: str, text: str) -> tuple[str, dict[tuple[str, int], str]]:
+    """One staged file as the reviewer sees it in fulldiff mode, and the lines it shows.
+
+    Lines are numbered `N: text`, the format OpenCode's read tool gives the agentic
+    reviewer, so both arms report line numbers they were shown, not ones they counted.
+    Lines are split on "\n" only, as git does, so the numbers match the staged diff.
+    """
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()                                   # the file's final newline
+    shown = {(path, n): line for n, line in enumerate(lines, 1)}
+    body = "\n".join(f"{n}: {line}" for n, line in enumerate(lines, 1))
+    return f'<file path="{path}" lines="{len(lines)}">\n{body}\n</file>', shown
+
+
+def fulldiff_prompt(template: str, ws: Path, order: list[str],
+                    env: dict) -> tuple[str, dict[tuple[str, int], str]]:
+    """The fulldiff prompt for one review: the template with every staged file, whole and
+    numbered, in the review's file order. Also returns {(file, line): text} for every line
+    in it, so bug_lines_shown records what the prompt really held."""
+    if template.count(PR_PLACEHOLDER) != 1:
+        raise ValueError(f"the fulldiff prompt must contain {PR_PLACEHOLDER} exactly once")
+    blocks, shown = [], {}
+    for path in order:
+        block, lines = numbered_file(path, staged_text(ws, path, env))
+        blocks.append(block)
+        shown.update(lines)
+    return template.replace(PR_PLACEHOLDER, "\n\n".join(blocks)), shown
+
+
+def fulldiff_problems(config_files: list[Path], agent: str) -> list[str]:
+    """Why the agent is not a tool-less reviewer. In fulldiff mode the reviewer must not be
+    able to fetch anything: a tool-using agent that is also handed the whole pull request
+    is neither of the study's arms."""
+    perm = {}
+    for p in config_files:
+        perm = (_load_jsonc(p).get("agent", {}).get(agent, {}) or {}).get("permission", perm) or perm
+    if not isinstance(perm, dict) or perm.get("*") != "deny":
+        return ['permission must start with "*": "deny" (fulldiff reviewers have no tools)']
+
+    def not_denied(rule, prefix: str) -> list[str]:
+        if isinstance(rule, dict):
+            return [x for k, v in rule.items() for x in not_denied(v, f"{prefix}.{k}")]
+        return [] if rule == "deny" else [f'{prefix} is "{rule}"; every permission must be "deny"']
+
+    return not_denied(perm, "permission")
+
+
 # --- file order -------------------------------------------------------------
 
 def order_seed(base_seed: int, key: str, workspace: str, repeat: int) -> int:
@@ -530,8 +600,10 @@ def save_session(args, ws: Path, env: dict, data_tmp: Path, events_path: Path) -
     return "; ".join(errors) or None
 
 
-def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: dict) -> dict:
+def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: dict,
+             order: list[str]) -> dict:
     before = workspace_fingerprint(ws)
+    fulldiff = args.mode == "fulldiff"
     # OpenCode takes its project folder from $PWD, not from the process's working
     # directory, so set both (and --dir). Without this the reviewer runs in whatever
     # folder exp.sh was started from, and that folder's repo counts as "inside".
@@ -554,11 +626,22 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
         cmd += ["--model", args.model]
     if args.variant:
         cmd += ["--variant", args.variant]
-    cmd.append(prompt)
+    prompt_shown: dict[tuple[str, int], str] = {}
+    if fulldiff:
+        # The prompt holds the whole pull request, which is too long for a command-line
+        # argument (Linux caps one argument at 128 KB). `opencode run` with no message reads
+        # it from stdin and sends it as the user message, unchanged (checked in 1.19.4 with
+        # a 420 KB prompt). The file lives in the review's temp folder, outside the workspace.
+        prompt, prompt_shown = fulldiff_prompt(prompt, ws, order, env)
+        prompt_file = data_tmp / "prompt.txt"
+        prompt_file.write_text(prompt, encoding="utf-8")
+    else:
+        cmd.append(prompt)
     started = time.time()
     timed_out = False
-    with open(events_path, "w") as out, open(events_path.with_suffix(".stderr.log"), "w") as err:
-        proc = subprocess.Popen(cmd, cwd=ws, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err)
+    with open(events_path, "w") as out, open(events_path.with_suffix(".stderr.log"), "w") as err, \
+            (open(prompt_file, "rb") if fulldiff else open(os.devnull, "rb")) as stdin:
+        proc = subprocess.Popen(cmd, cwd=ws, env=env, stdin=stdin, stdout=out, stderr=err)
         try:
             proc.wait(timeout=args.timeout)
         except subprocess.TimeoutExpired:
@@ -573,7 +656,12 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
     staged = meta["staged"]
     # Per bug: was its line in anything the reviewer was shown? Clean controls have no bugs.
     sd = staged_diff(ws, env)
-    shown = lines_shown(parsed["tools"], ws, sd)
+    if fulldiff:
+        # Shown = in the prompt, and identical to the staged line (so a builder bug that
+        # dropped or renumbered a line would show up here as "not shown").
+        shown = {k for k, text in prompt_shown.items() if sd.content.get(k) == text}
+    else:
+        shown = lines_shown(parsed["tools"], ws, sd)
     bug_shown, bug_mismatch = {}, []
     for bid in ([] if meta["clean"] else meta["bug_ids"]):
         if bid not in args.bug_lines:
@@ -592,6 +680,8 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
         status = "api_error"
     elif not done:
         status = "no_done"
+    elif fulldiff and parsed["tools"]:
+        status = "used_tools"          # a fulldiff reviewer has none; never scored
     leaks, blocked = leak_evidence(parsed["tools"], ws, (own_output,))
     save_error = save_session(args, ws, env, data_tmp, events_path)
     shutil.rmtree(data_tmp, ignore_errors=True)
@@ -606,6 +696,7 @@ def run_once(args, ws: Path, meta: dict, prompt: str, events_path: Path, env: di
         "leak_evidence": leaks, "blocked_outside_attempts": blocked,
         "wrong_workspace_evidence": wrong_ws, "session_save_error": save_error,
         "status": status, "returncode": proc.returncode, "duration_s": duration,
+        "prompt_chars": len(prompt), "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
         "findings": findings, "done": done, "nonconforming_lines": junk,
         "malformed_findings": malformed,
         "files_read": read,
@@ -661,12 +752,29 @@ def main() -> int:
                          "OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX (OpenCode's default is 32000)")
     ap.add_argument("--suite", type=Path,
                     help="bug_suite.json; needed to record, per bug, whether its line was shown")
+    ap.add_argument("--mode", choices=["agentic", "fulldiff"], default="agentic",
+                    help="agentic: the tool-using reviewer (default). fulldiff: single-shot, every "
+                         "staged file in the prompt with line numbers, no tools")
+    ap.add_argument("--owner-clone", help="absolute path of the llm-gauze-experiments folder running "
+                    "this experiment; with --run-name, refuses workspaces another clone or RUN_NAME built")
+    ap.add_argument("--run-name", help="RUN_NAME of this experiment")
     args = ap.parse_args()
 
     ws_root = args.workspaces.expanduser().resolve()
     res_root = args.results.expanduser().resolve()
     data_dir = args.data_dir.expanduser().resolve()
     prompt = args.prompt.expanduser().read_text()
+    if args.mode == "fulldiff" and prompt.count(PR_PLACEHOLDER) != 1:
+        sys.exit(f"STOP: --mode fulldiff needs a prompt with {PR_PLACEHOLDER} exactly once; "
+                 f"{args.prompt} has it {prompt.count(PR_PLACEHOLDER)} times")
+    if args.mode == "agentic" and PR_PLACEHOLDER in prompt:
+        sys.exit(f"STOP: {args.prompt} is a fulldiff prompt (it contains {PR_PLACEHOLDER}); "
+                 "use --mode fulldiff or the agentic prompt")
+    if args.owner_clone and args.run_name:
+        problem = workspace_owner.claim(args.workspaces.expanduser().resolve(),
+                                        args.owner_clone, args.run_name)
+        if problem:
+            sys.exit(f"STOP: {problem}")
     args.bug_lines = {}
     if args.suite:
         args.bug_lines = {
@@ -722,6 +830,10 @@ def main() -> int:
     problems = isolation_problems(config_files, args.agent)
     if problems:
         sys.exit("STOP: the reviewer could read outside its workspace:\n  - " + "\n  - ".join(problems))
+    if args.mode == "fulldiff":
+        problems = fulldiff_problems(config_files, args.agent)
+        if problems:
+            sys.exit("STOP: --mode fulldiff needs a reviewer without tools:\n  - " + "\n  - ".join(problems))
     inside_repo = subprocess.run(["git", "-C", str(ws_root), "rev-parse", "--show-toplevel"],
                                  capture_output=True, text=True)
     if inside_repo.returncode == 0:
@@ -762,14 +874,18 @@ def main() -> int:
             for attempt in range(1, args.retries + 2):
                 events_path = out_dir / f"r{r}.a{attempt}.events.jsonl"
                 print(f"[{done_count}/{total}] {name} r{r} attempt {attempt} ...", flush=True)
-                res = run_once(args, ws, meta, prompt, events_path, run_env)
+                res = run_once(args, ws, meta, prompt, events_path, run_env, order)
                 record = {
+                    "mode": args.mode,
                     "model": model, "variant": args.variant, "opencode_version": version,
                     "output_token_max": args.output_token_max,
                     "workspace": name, "n": meta["N"], "K": meta["K"],
                     "distractor_count": meta["distractor_count"], "clean": meta["clean"],
                     "bug_ids": [] if meta["clean"] else meta["bug_ids"],
                     "staged_lines": meta["staged_lines"], "staged_tokens_est": meta["staged_tokens_est"],
+                    "context_staged": {} if meta["clean"] else meta.get("context_staged", {}),
+                    "context_first": meta.get("context_first", 0),
+                    "first_files": meta.get("first_files", ""),
                     "repeat": r, "attempt": attempt, "commit": meta["commit"],
                     "order_mode": args.order, "order_seed": seed, "presented_order": order,
                     "events_log": events_path.name,

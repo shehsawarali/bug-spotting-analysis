@@ -1,0 +1,14 @@
+diff --git a/source/app/pipeline.py b/source/app/pipeline.py
+index 68eb23c..0891b78 100644
+--- a/source/app/pipeline.py
++++ b/source/app/pipeline.py
+@@ -77,8 +77,7 @@ def _extract_stream_chunk(
+ def _merge_meta(meta: dict, chunk_meta: dict) -> None:
+     """Merge non-None metadata fields into the accumulator (last wins)."""
+     for key, value in chunk_meta.items():
+-        if value is not None:
+-            meta[key] = value
++        meta[key] = value
+ 
+ 
+ def _merge_tool_calls(accumulator: list, deltas: list | None) -> None:

@@ -1,13 +1,17 @@
 # Runbook: running the study with a Claude Code agent
 
-Instructions for a Claude Code agent driving the experiment. Run every command from the `llm-gauze-experiments/` folder. Everything goes through `./exp.sh`; don't call the Python scripts directly unless asked.
+Instructions for a Claude Code agent driving the experiment. Run every command from the `llm-gauze-experiments/` folder. Everything goes through `./exp.sh`; don't call the Python scripts directly unless asked. The one exception is `single_bug_plan.py`, which only prints commands.
 
 The control variables are in `experiment.conf`, and the human supervisor sets them. Start by running `./exp.sh settings` and showing the output to the user. Don't edit `experiment.conf` unless the user asks.
+
+The study has three arms (README, "The three arms"), chosen with `MODE`, `BUG_SET` and `N_LIST`. Each arm, seed and bug is its own experiment with its own `RUN_NAME`, built from those settings. When the user gives settings on the command line (`MODE=fulldiff SEED=632 ./exp.sh run`), pass exactly the same ones to every later command for that experiment (`status`, `stop`, `where`, `score`), or the command looks at a different experiment. Several experiments can run at once from this one clone; never make a second clone to run in parallel.
+
+The single-bug arm (arm 1) is run in two steps from a printed plan: `python3 opencode-review/single_bug_plan.py step1` and, once step 1 has finished, `... step2 results/*`. Each printed line is one experiment. Show the plan to the user before running it, run only its lines, and never choose the step-2 bugs yourself: the script applies a rule fixed in advance (README, "Arm 1 in two steps"). If `step2` marks a bug `check`, show the user the review file and the finding's explanation and let them rule on it; don't pass `--credit` or `--miss` on your own judgement.
 
 ## Rules
 
 - Never read, print, copy or summarize `llm-gauze-bug-suite/` into a workspace, and never put any file from this repository inside a workspace.
-- Never edit `env-setup/opencode.json`, `opencode-review/review_prompt.txt` or anything in a workspace during the study.
+- Never edit `env-setup/opencode.json`, `env-setup/opencode.fulldiff.json`, the two prompts in `opencode-review/` or anything in a workspace during the study.
 - Never set `WORKSPACES_ROOT` to a folder inside a git repository.
 - If `exp.sh` refuses because settings changed, don't work around it (no `--force`, no deleting `state/` or `results/`). Report it and let the user choose a new `RUN_NAME`.
 - Never log in to OpenCode or handle API keys yourself. If credentials are missing, stop and ask the user to run `./exp.sh setup`.
@@ -35,7 +39,7 @@ This takes a few seconds. With the default settings it creates 6 workspaces (N =
 ./exp.sh test
 ```
 
-This reviews the smallest and largest workspace once each. Both lines must say `ok`: status `ok`, at least one finding, at least one file read or bug line shown, `leaks=0`, and `order=ok` (or `order=not checked` if no `git diff` output showed two or more files). `order=MISMATCH` means the shuffled file order did not reach the agent; stop and report it. `blocked=N` is fine; it means OpenCode stopped the agent from reaching outside its workspace. If either line says `FAIL`, stop and report the two `r1.json` result files under `results/<RUN_NAME>/`.
+This reviews the smallest and largest workspace once each. Both lines must say `ok`: status `ok`, at least one finding (not required when the pull request has a single bug), at least one file read or bug line shown, `leaks=0`, and `order=ok` (or `order=not checked` if no `git diff` output showed two or more files). With `MODE=fulldiff` the line says `order=in the prompt`, every bug line must be shown, and the reviewer must have made no tool call. `order=MISMATCH` means the shuffled file order did not reach the agent; stop and report it. `blocked=N` is fine; it means OpenCode stopped the agent from reaching outside its workspace. If either line says `FAIL`, stop and report the two `r1.json` result files under `results/<RUN_NAME>/`.
 
 Note how long the 34-file review took. If it is over about an hour, tell the user that `TIMEOUT` (default 3600 s) may need raising.
 
@@ -45,7 +49,7 @@ Note how long the 34-file review took. If it is over about an hour, tell the use
 ./exp.sh run
 ```
 
-This starts in the background and takes hours (with the defaults: 8 workspaces × 1 review). The test reviews count as repeat 1 and aren't redone. Check on it with:
+This starts in the background and takes hours (with the defaults: 8 workspaces × 1 review). `./exp.sh run --wait` stays in the foreground until the batch ends, for running experiments one after another. The test reviews count as repeat 1 and aren't redone. Check on it with:
 
 ```bash
 ./exp.sh status
@@ -55,6 +59,7 @@ This starts in the background and takes hours (with the defaults: 8 workspaces �
 - `STOP: agent reached outside ...` means a run read something outside its workspace. That run is marked `leaked` and never scored. Report it with the `leak_evidence` from its result file, and don't resume until the user says so.
 - `STOP: the reviewer was not running inside ...` means OpenCode worked in the wrong folder. Report it; don't resume.
 - `STOP: agent modified ...` means a workspace changed. Report it; don't rebuild without the user.
+- `STOP: ... belongs to RUN_NAME ... of the clone at ...` means another clone built that workspaces folder. Report it; don't delete the owner record or the folder yourself.
 - Several `api_error` or `timeout` runs in a row usually mean the model is rate-limited or unavailable, or the user's Zen balance has run out. Run `./exp.sh stop`, report it, and wait. Never switch models.
 
 ## 5. Score

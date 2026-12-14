@@ -7,11 +7,32 @@ Usage:
 
 --csv writes one row per review. --bug-csv writes one row per (review, bug): whether
 it was detected, whether its line was shown, and its file's position in the diff the
-reviewer was given (presented_pos, 1 = first), for position analyses.
+reviewer was given (presented_pos, 1 = first), for position analyses. Both carry the
+review's mode (agentic or fulldiff) and staged_tokens_est, the size of the pull request
+in tokens: files differ a lot in length, so analyse size in tokens, not in files.
+The bug rows also say how many of the bug's context_files were in the pull request
+(context_staged of context_files): a cross-file bug can't be seen without them.
+--csv also has low_severity (1 for a single-bug review of a low-severity bug); those
+reviews get their own summary, apart from the core and extra bugs'.
+context_first is 1 when at least one of the pull request's leading added files was put
+there as a context or control file. It is 0 at N=1 and for a bug without context files,
+so it does not select the reviews of an experiment built with CONTEXT_FIRST on:
+first_files does (context, control, or empty when the setting was off). The
+bug's group, type, evidence_scope, edit_kind and severity_proposed are copied from the
+suite.
 --findings-csv writes every finding, one per row, for manual scoring.
 
+A finding can describe a bug and still miss its lines: the reviewer names the line where
+the wrong value is used, a few lines below the one that sets it. Such a finding is scored
+as a false positive and the bug as missed, at both tiers. So every finding that hits
+nothing, in the file of a bug the review missed and within NEAR (10) lines of its
+line_range, is listed for a check by hand: near_misses in --csv, near_bug in
+--findings-csv, and check_by_hand in --bug-csv (1 for a missed bug with such a finding, or
+with a finding on one of its known symptom lines). Nothing is credited automatically.
+
 Recall has two automatic tiers (see bug_suite.json "taxonomy"):
-  tier 1  the finding names the bug's file and a line inside line_range: the exact
+  tier 1  the finding names the bug's file and a line inside line_range (or a line in the
+          bug's accepted_locations, the other side of a two-file mismatch): the exact
           line for single-line and token-level bugs, any changed line for multi-line
           edits, within 3 lines of the gap for statement-level omissions.
   tier 2  tier 1, or a line of the enclosing function's signature or docstring
@@ -111,6 +132,77 @@ def known_for(known: list, bugs: dict, ids: list) -> list[tuple[str, int, int, d
     return out
 
 
+def accepted_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
+    """The injected bug that lists (file, line) as an accepted location, if any.
+
+    accepted_locations are other places where a finding is the same bug: the other side
+    of a mismatch between two files (B22: telemetry.py declares one counter name, verdicts.py
+    and the proxy use another; either line is the defect). They are given in clean-file line
+    numbers and shifted like known issues, for bugs injected above them in that file.
+    """
+    def shifted(n: int) -> int:
+        for i in ids:
+            b = bugs[i]
+            if b["file"] == file and b["line"] < n:
+                n += b["edit"]["new"].count("\n") - b["edit"]["old"].count("\n")
+        return n
+
+    for i in ids:
+        for loc in bugs[i].get("accepted_locations") or []:
+            lo, hi = loc.get("lines") or (loc["line"], loc["line"])
+            if loc["file"] == file and shifted(lo) <= line <= shifted(hi):
+                return i
+    return None
+
+
+NEAR = 10  # lines either side of a bug's line_range that count as "near" it
+
+
+def near_bug(bugs: dict, ids: list, file: str, line: int) -> str | None:
+    """The injected bug in this file whose line_range is at most NEAR lines away, if any."""
+    best = None
+    for i in ids:
+        b = bugs[i]
+        if b["file"] != file:
+            continue
+        lo, hi = b.get("line_range") or (b["line"], b["line"])
+        gap = max(lo - line, line - hi, 0)
+        if gap <= NEAR and (best is None or gap < best[0]):
+            best = (gap, i)
+    return best[1] if best else None
+
+
+def classified(bugs: dict, known: list, ids: list, findings: list[dict]):
+    """Each finding with what it hits: (finding, (file, line), tier-1 bug, tier-2 bug,
+    known-issue entry, near bug). A finding on the other side of a two-file mismatch
+    (accepted_locations) is the bug at both tiers. near is only looked for when the finding
+    hits nothing else: no bug at tier 1 and no known issue.
+    """
+    for f in findings:
+        key = (f["file"], int(f["line"]))
+        hit, hit2 = bug_at(bugs, ids, *key), bug_at(bugs, ids, *key, tier=2)
+        accepted = accepted_at(bugs, ids, *key)
+        hit, hit2 = hit or accepted, hit2 or accepted
+        entry = known_at(known, *key)
+        near = None if hit or entry else near_bug(bugs, ids, *key)
+        yield f, key, hit, hit2, entry, near
+
+
+def outcome(bugs: dict, known_list: list, run: dict) -> tuple[set[str], dict[str, list[str]]]:
+    """One review's tier-1 detections, and for each bug it missed the findings to check
+    by hand ("file:line"): those on a known symptom line of the bug or near its lines.
+    """
+    ids = [] if run.get("clean") else (run.get("bug_ids") or list(bugs))
+    items = list(classified(bugs, known_for(known_list, bugs, ids), ids, findings_of(run)))
+    found = {hit for _, _, hit, _, _, _ in items if hit}
+    check: dict[str, list[str]] = {}
+    for _, key, hit, _, entry, near in items:
+        of = entry.get("of") if entry and entry["kind"] == "symptom" else near
+        if not hit and of in ids and of not in found:
+            check.setdefault(of, []).append(f"{key[0]}:{key[1]}")
+    return found, check
+
+
 def known_at(known: list, file: str, line: int) -> dict | None:
     return next((k for f, lo, hi, k in known if f == file and lo <= line <= hi), None)
 
@@ -133,16 +225,28 @@ def main() -> int:
     bugs = {b["id"]: b for b in suite["bugs"]}
 
     rows, bug_rows, finding_rows = [], [], []
-    per_bug = defaultdict(lambda: defaultdict(list))
+    # Summaries are kept per arm (review mode, bugs per pull request): recall in a single-bug
+    # pull request and in a 14-bug one, or agentic and fulldiff, are different quantities and
+    # are never averaged together, even when their results are scored in one call.
+    per_bug = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     for path, run in load_runs(argv[2:]):
         clean = bool(run.get("clean"))
         ids = [] if clean else (run.get("bug_ids") or [b for b in bugs])
+        # A review of a bug this suite does not have was made with another version of the
+        # suite (B19 was retired, for one). Its line numbers and labels are not these.
+        unknown = [i for i in ids if i not in bugs]
+        if unknown:
+            print(f"skip {path} (reviewed {' '.join(unknown)}, not in this bug suite: score it "
+                  "with the suite and known_issues.json of the commit it was made at)", file=sys.stderr)
+            continue
+        # Low-severity bugs measure the reporting threshold, not detection, so their
+        # single-bug reviews are summarised apart from the core and extra bugs'.
+        low = bool(ids) and all(bugs[i].get("group") == "low-severity" for i in ids)
+        arm = (run.get("mode", "agentic"), len(ids), low)
         known = known_for(known_list, bugs, ids)
-        found, found2, fps, fps2, other, symptoms = set(), set(), [], [], [], []
-        for f in findings_of(run):
-            key = (f["file"], int(f["line"]))
-            hit, hit2 = bug_at(bugs, ids, *key), bug_at(bugs, ids, *key, tier=2)
-            entry = known_at(known, *key)
+        found, found2, fps, fps2, other, symptoms, nears = set(), set(), [], [], [], [], []
+        first_row = len(finding_rows)
+        for f, key, hit, hit2, entry, near in classified(bugs, known, ids, findings_of(run)):
             kind = entry["kind"] if entry else ""
             known_of = (entry or {}).get("of", "")
             if hit is not None:
@@ -153,6 +257,8 @@ def main() -> int:
                     symptoms.append(f"{known_of}:{key[0]}:{key[1]}")
             else:
                 fps.append(f"{key[0]}:{key[1]}")
+                if near:
+                    nears.append(f"{near}:{key[0]}:{key[1]}")
             if hit2 is not None:
                 found2.add(hit2)
             elif not kind:
@@ -163,8 +269,16 @@ def main() -> int:
                 "explanation": f.get("explanation", ""),
                 "tier1_bug": hit or "", "tier2_bug": hit2 or "", "known_kind": kind,
                 "known_of": known_of if hit is None else "",
+                "near_bug": near or "",
             })
         missed = [i for i in ids if i not in found]
+        # Near a bug the review found elsewhere is just another finding; near a missed one
+        # is worth a look.
+        nears = [x for x in nears if x.split(":")[0] in missed]
+        for row in finding_rows[first_row:]:
+            if row["near_bug"] not in missed:
+                row["near_bug"] = ""
+        check = {x.split(":")[0] for x in nears} | {x.split(":")[0] for x in symptoms if x.split(":")[0] in missed}
         # Per bug: was its line in anything the reviewer was shown? (recorded by run_reviews.py;
         # results made before that was recorded leave these columns blank)
         shown = run.get("bug_lines_shown")
@@ -172,17 +286,35 @@ def main() -> int:
         # Runs made before presented_order was recorded leave the position columns blank.
         order = run.get("presented_order") or []
         for i in ids:
-            per_bug[i][run["n"]].append(i in found)
+            per_bug[arm][i][run["n"]].append(i in found)
             pos = order.index(bugs[i]["file"]) + 1 if bugs[i]["file"] in order else ""
             bug_rows.append({
                 "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
                 "repeat": run.get("repeat", ""), "order_mode": run.get("order_mode", "alpha"),
                 "bug": i, "detected": int(i in found), "detected_t2": int(i in found2),
+                # Missed at tier 1, with a finding near its lines or on one of its symptom
+                # lines: read that finding before counting the bug as missed.
+                "check_by_hand": int(i in check),
                 "line_shown": int(bool(shown.get(i))) if has_shown else "",
                 "presented_pos": pos,
                 "presented_pos_pct": round(pos / len(order), 3) if pos else "",
                 "line_pos_pct": bugs[i].get("position_pct", ""),
                 "diff_output_truncated": run.get("diff_output_truncated", ""),
+                "mode": run.get("mode", "agentic"),
+                "staged_tokens_est": run.get("staged_tokens_est", ""),
+                "bugs_in_pr": len(ids),
+                # Blank for runs made before the index recorded context_staged.
+                "context_staged": len(ctx[i]) if (ctx := run.get("context_staged")) and i in ctx else "",
+                "context_files": len(bugs[i].get("context_files") or []),
+                # 1 if the pull request's leading distractors were the bugs' context files.
+                "context_first": int(bool(run.get("context_first"))),
+                "first_files": run.get("first_files", ""),
+                # The bug's design labels, so the rows can be analysed without the suite file.
+                "group": bugs[i].get("group", ""),
+                "type": bugs[i].get("type", ""),
+                "evidence_scope": bugs[i].get("evidence_scope", ""),
+                "edit_kind": bugs[i].get("edit_kind", ""),
+                "severity_proposed": bugs[i].get("severity_proposed", ""),
             })
         rows.append({
             "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
@@ -204,9 +336,15 @@ def main() -> int:
             # Symptom findings of bugs that were missed: check by hand whether the explanation
             # names the root cause (if it does, manual scoring credits the bug).
             "symptom_hits": " ".join(s for s in symptoms if s.split(":")[0] not in found),
+            # Unmatched findings within NEAR lines of a missed bug, as bug:file:line. They are
+            # counted in false_positives until someone has read them.
+            "near_misses": " ".join(nears),
             # Cost and context, for the size analysis (blank for runs made before they were recorded).
             "peak_context": (run.get("tokens") or {}).get("peak_context", ""),
             "cost_usd": run.get("cost_usd", ""),
+            "mode": run.get("mode", "agentic"),
+            "bug_ids": " ".join(ids),
+            "low_severity": int(low),
         })
 
     rows.sort(key=lambda r: (r["clean"], r["n"], str(r["repeat"])))
@@ -229,15 +367,26 @@ def main() -> int:
         for r, s in sym:
             print(f"  {r['workspace'] or Path(r['run']).name} r{r['repeat']}: {s}")
 
-    by_n = defaultdict(list)
+    near = [(r, s) for r in rows for s in r["near_misses"].split()]
+    if near:
+        print(f"\nunmatched findings within {NEAR} lines of a missed bug (check by hand whether they "
+              "describe it; they are counted as false positives above):")
+        for r, s in near:
+            print(f"  {r['run']}: {s}")
+
+    by_arm = defaultdict(lambda: defaultdict(list))
     for r in rows:
         if not r["clean"]:
-            by_n[r["n"]].append(r)
-    if by_n:
+            by_arm[(r["mode"], r["injected"], bool(r["low_severity"]))][r["n"]].append(r)
+    for arm in sorted(by_arm):
+        by_n = by_arm[arm]
+        # With one arm the output is what it always was; with several, each gets a heading.
+        title = (f" [{arm[0]}, {arm[1]} bug{'s' if arm[1] != 1 else ''} per pull request"
+                 f"{', low-severity bugs' if arm[2] else ''}]") if len(by_arm) > 1 else ""
         # Recall is reported with coverage: the share of bug lines the reviewer was shown, and
         # the share of reviews where OpenCode truncated a git diff. A drop in recall that tracks
         # a drop in coverage is a system-level effect (what the harness showed the agent).
-        print("\nmean recall by N, with coverage:")
+        print(f"\nmean recall by N, with coverage{title}:")
         print(f"  {'N':>5} {'recall':>7} {'tier 2':>7} {'bugs shown':>10} {'truncated':>10}  runs")
         for n in sorted(by_n):
             rs = by_n[n]
@@ -248,13 +397,22 @@ def main() -> int:
             cov_s = f"{sum(cov) / len(cov):.3f}" if cov else "-"
             trunc_s = f"{sum(trunc) / len(trunc):.0%}" if trunc else "-"
             print(f"  {n:>5} {recall:>7.3f} {recall2:>7.3f} {cov_s:>10} {trunc_s:>10}  {len(rs)}")
-        print("\nper-bug detection rate by N (tier 1):")
-        ns = sorted({n for d in per_bug.values() for n in d})
+        # Sizes run for only some of the bugs (the single-bug arm's middle sizes) have a mean
+        # over other bugs than the rest, so the means are not a curve.
+        sets = {n: {r["bug_ids"] for r in by_n[n]} for n in by_n}
+        if len({frozenset(v) for v in sets.values()}) > 1:
+            every = set().union(*sets.values())
+            part = ", ".join(f"N={n}: {len(sets[n])}" for n in sorted(sets) if sets[n] != every)
+            print(f"  note: not every size has the same bugs ({part} of {len(every)}). "
+                  "Compare sizes per bug, below, not by these means.")
+        print(f"\nper-bug detection rate by N (tier 1){title}:")
+        arm_bugs = per_bug[arm]
+        ns = sorted({n for d in arm_bugs.values() for n in d})
         print("  bug  " + " ".join(f"{n:>5}" for n in ns))
-        for i in sorted(per_bug):
+        for i in sorted(arm_bugs):
             cells = []
             for n in ns:
-                v = per_bug[i].get(n)
+                v = arm_bugs[i].get(n)
                 cells.append(f"{sum(v) / len(v):5.2f}" if v else "    -")
             print(f"  {i}  " + " ".join(cells))
 

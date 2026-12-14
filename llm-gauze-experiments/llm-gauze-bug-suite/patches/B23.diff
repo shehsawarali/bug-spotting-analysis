@@ -1,0 +1,13 @@
+diff --git a/source/app/analysis/reader.py b/source/app/analysis/reader.py
+index 2f14fc6..cbbd26b 100644
+--- a/source/app/analysis/reader.py
++++ b/source/app/analysis/reader.py
+@@ -84,7 +84,7 @@ def _parse_line(line: str) -> dict | None:
+         record = json.loads(cleaned)
+     except (json.JSONDecodeError, ValueError):
+         return None
+-    return record if isinstance(record, dict) else None
++    return record
+ 
+ 
+ def _timestamp(record: dict) -> float:

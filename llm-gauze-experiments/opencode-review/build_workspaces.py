@@ -14,6 +14,28 @@ Distractors come from one fixed-seed shuffle, so N=20 contains N=19's files
 plus one more. An index (--index) records what each workspace staged; it names
 the bug files, so keep it away from the workspaces (exp.sh puts it in state/).
 
+Single-bug pull requests: --ids B01 --ns 1 2 4 8 16 34 stages B01's file plus
+0, 1, 3, ... distractors, so N can start at 1. The index records, per bug, which
+of its context_files are staged (context_staged): a cross-file bug cannot be seen
+in a pull request that leaves its context file out.
+
+--context-first puts the selected bugs' context_files at the front of the distractor
+order, in the order the suite lists them, ahead of the shuffled rest. For a single bug
+that makes N=1 the bug file alone and N=2 the bug file plus its (first) context file,
+for every seed, instead of the context file arriving at whatever size the shuffle
+gives it. Files that are bug files themselves are already staged and are skipped.
+
+--control-first does the same with the bugs' control_files: for each bug, an unrelated
+file close in size to its first context file. It is the comparison run for
+--context-first: N=2 adds an unrelated file where the other adds a related one.
+
+--set all is the suite's core group (bugs built to be injected together). Extra and
+low-severity bugs are for single-bug pull requests: name them with --ids.
+
+--owner-clone and --run-name (exp.sh passes both) record who built the --out
+folder, and refuse a folder that another clone or RUN_NAME built. See
+workspace_owner.py.
+
 Normally run through ../exp.sh build. Direct use:
   python3 build_workspaces.py --repo ../llm-gauze-clean \
       --suite ../llm-gauze-bug-suite/bug_suite.json \
@@ -34,6 +56,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import workspace_owner  # noqa: E402
+
 HIDDEN = ["tests", "docs", ".github", "CONTRIBUTING.md", "DEVELOPING.md",
           "AGENTS.md", "CLAUDE.md", ".opencode", "opencode.json", "opencode.jsonc"]
 TEST_MARKERS = ("/tests/", "/test/", "test_", "_test.py", "conftest")
@@ -51,17 +76,74 @@ def git(args: list[str], cwd: Path) -> str:
 
 
 def select_bugs(suite: dict, set_name: str | None, ids: list[str] | None) -> list[dict]:
+    """The bugs to inject: the given IDs, or the core group for --set all.
+
+    Only core bugs are built to be injected together (one per file, no shared failing
+    test). Extra and low-severity bugs may share a file with a core bug, so `all` leaves
+    them out; name them with --ids to build single-bug pull requests.
+    """
     if ids:
         bugs = [b for b in suite["bugs"] if b["id"] in ids]
         missing = set(ids) - {b["id"] for b in bugs}
         if missing:
             sys.exit(f"unknown bug ids: {sorted(missing)}")
         return bugs
-    return list(suite["bugs"])
+    return [b for b in suite["bugs"] if b.get("group", "core") == "core"]
+
+
+def set_tag(set_name: str | None, ids: list[str] | None) -> str:
+    """The bug-set part of a workspace name: all, the bug IDs (up to three), or custom."""
+    if not ids:
+        return set_name or "all"
+    return "-".join(ids) if len(ids) <= 3 else "custom"
+
+
+def workspace_name(tag: str, set_name: str | None, ids: list[str] | None, n: int, clean: bool = False) -> str:
+    return f"{tag}_{set_tag(set_name, ids)}_N{n:02d}{'_clean' if clean else ''}"
+
+
+def stale_names(index: dict, tag: str, set_name: str | None, ids: list[str] | None,
+                ns: list[int], clean_ns: list[int]) -> list[str]:
+    """Index entries that a design (bug set, sizes, clean-control sizes) does not build.
+
+    run_reviews.py reviews every workspace in the index, so a leftover entry (say from a
+    version that named single-bug workspaces gauze_custom_N..) would be reviewed as well.
+    """
+    expected = ({workspace_name(tag, set_name, ids, n) for n in ns}
+                | {workspace_name(tag, set_name, ids, n, clean=True) for n in clean_ns})
+    return sorted(set(index) - expected)
+
+
+def context_staged(bugs: list[dict], staged: list[str]) -> dict:
+    """Per bug, the context_files that are in the pull request (staged)."""
+    staged_set = set(staged)
+    return {b["id"]: [f for f in b.get("context_files") or [] if f in staged_set] for b in bugs}
+
+
+def context_first(pool: list[str], bugs: list[dict],
+                  field: str = "context_files") -> tuple[list[str], int]:
+    """pool with the bugs' context files moved to the front, and how many were moved.
+
+    The context files come in the order the suite lists them (bug by bug, no repeats);
+    everything else keeps the order it had in pool, so the seeded shuffle still decides
+    the rest. A context file that is not in pool (it is one of the bug files, so it is
+    staged anyway) is left out.
+
+    field="control_files" moves the bugs' control files instead: the unrelated,
+    size-matched file that stands in for the first context file.
+    """
+    in_pool = set(pool)
+    front: list[str] = []
+    for b in bugs:
+        for f in b.get(field) or []:
+            if f in in_pool and f not in front:
+                front.append(f)
+    return front + [f for f in pool if f not in front], len(front)
 
 
 def build(repo: Path, suite: dict, bugs: list[dict], visible: list[str], pool: list[str],
-          n_total: int, clean: bool, out: Path, seed: int, tag: str) -> dict:
+          n_total: int, clean: bool, out: Path, seed: int, tag: str, forced: int = 0,
+          first_files: str = "") -> dict:
     bug_files = sorted(b["file"] for b in bugs)
     distractors = pool[: n_total - len(bug_files)]
     staged = bug_files + distractors
@@ -99,6 +181,11 @@ def build(repo: Path, suite: dict, bugs: list[dict], visible: list[str], pool: l
         "N": n_total, "K": len(bug_files), "distractor_count": len(distractors),
         "clean": clean, "bug_ids": [b["id"] for b in bugs], "seed": seed,
         "bug_files": bug_files, "distractors": distractors, "staged": staged,
+        # How many leading distractors were put there by --context-first or --control-first,
+        # not by the shuffle, and which of the two it was.
+        "context_first": min(forced, len(distractors)),
+        "first_files": first_files,
+        "context_staged": context_staged(bugs, staged),
         "staged_lines": staged_lines, "staged_tokens_est": staged_chars // 4,
     }
 
@@ -122,6 +209,14 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=630)
     ap.add_argument("--tag", default="gauze", help="prefix for workspace names")
     ap.add_argument("--force", action="store_true", help="replace workspaces that already exist")
+    ap.add_argument("--context-first", action="store_true",
+                    help="put the selected bugs' context_files first among the distractors")
+    ap.add_argument("--control-first", action="store_true",
+                    help="put the selected bugs' control_files first instead: the unrelated, size-matched "
+                         "comparison for --context-first")
+    ap.add_argument("--owner-clone", help="absolute path of the llm-gauze-experiments folder building "
+                    "these workspaces; with --run-name, refuses an --out another clone or RUN_NAME built")
+    ap.add_argument("--run-name", help="RUN_NAME of the experiment these workspaces belong to")
     args = ap.parse_args()
 
     repo, out = args.repo.expanduser().resolve(), args.out.expanduser().resolve()
@@ -142,6 +237,11 @@ def main() -> int:
         sys.exit(f"--out {out} is inside the git repo {top.stdout.strip()}. Put workspaces outside "
                  "every repository (e.g. a folder next to your repo) so the reviewer can't reach the bug suite.")
 
+    if args.owner_clone and args.run_name:
+        problem = workspace_owner.claim(out, args.owner_clone, args.run_name)
+        if problem:
+            sys.exit(f"STOP: {problem}")
+
     bugs = select_bugs(suite, args.set, args.ids)
     bug_files = {b["file"] for b in bugs}
     if len(bug_files) != len(bugs):
@@ -151,6 +251,16 @@ def main() -> int:
     pool = sorted(f for f in visible if f.endswith(".py") and f not in bug_files
                   and not any(m in "/" + f for m in TEST_MARKERS))
     random.Random(args.seed).shuffle(pool)
+    forced = 0
+    if args.context_first and args.control_first:
+        sys.exit("--context-first and --control-first are alternatives; give one")
+    if args.context_first or args.control_first:
+        field = "control_files" if args.control_first else "context_files"
+        missing = sorted({f for b in bugs for f in b.get(field) or []
+                          if f not in pool and f not in bug_files})
+        if missing:
+            sys.exit(f"these {field} are not reviewable source files: {missing}")
+        pool, forced = context_first(pool, bugs, field)
 
     k, n_max = len(bugs), len(bugs) + len(pool)
     ns = args.ns or list(range(args.n_from or k, (args.n_to or n_max) + 1, args.step))
@@ -163,7 +273,7 @@ def main() -> int:
     index_path.parent.mkdir(parents=True, exist_ok=True)
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
     for n in ns:
-        name = f"{args.tag}_{args.set if not args.ids else 'custom'}_N{n:02d}{'_clean' if args.clean else ''}"
+        name = workspace_name(args.tag, args.set, args.ids, n, args.clean)
         # The reviewer sees its working-directory path in its system prompt, so the
         # folder name must not reveal the size, the bug set or that it's a clean
         # control. The index maps the readable name to this neutral folder.
@@ -173,7 +283,9 @@ def main() -> int:
                 print(f"skip {name} (exists; use --force to rebuild)")
                 continue
             shutil.rmtree(ws)
-        meta = build(repo, suite, bugs, visible, pool, n, args.clean, ws, args.seed, args.tag)
+        first_files = "control" if args.control_first else "context" if args.context_first else ""
+        meta = build(repo, suite, bugs, visible, pool, n, args.clean, ws, args.seed, args.tag, forced,
+                     first_files)
         meta.update({"workspace": name, "dir": ws.name})
         index[name] = meta
         print(f"{name}: {meta['K']} bug + {meta['distractor_count']} distractor files, "
