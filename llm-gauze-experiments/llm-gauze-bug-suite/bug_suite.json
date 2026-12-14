@@ -2,7 +2,7 @@
  "repo": "https://github.com/ggeorgovassilis/llm-gauze",
  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
  "schema": 2,
- "validation": "Each bug applied alone to a clean checkout: ruff check and ruff format --check pass, mypy reports no errors, and at least one test fails (failing_tests). The 14 core bugs applied together fail exactly the union of their individual failures (26 tests), and no test is failed by more than one core bug. The clean repository passes 565/565 (557 upstream + 8 repro). Extra and low-severity bugs are validated alone only: they are never injected together with another bug.",
+ "validation": "Each bug applied alone to a clean checkout: ruff check and ruff format --check pass, mypy reports no errors, and at least one test fails (failing_tests). The 14 core bugs applied together fail exactly the union of their individual failures (33 tests), and no test is failed by more than one core bug. The clean repository passes 565/565 (557 upstream + 8 repro). Extra and low-severity bugs are validated alone only: they are never injected together with another bug.",
  "taxonomy": {
   "groups": {
    "core": "The 14 bugs, one per file, that are injected together (BUG_SET=all). Also used one at a time.",
@@ -312,7 +312,7 @@
   },
   {
    "id": "B14",
-   "group": "core",
+   "group": "extra",
    "file": "source/app/remediation/deadlines.py",
    "line": 62,
    "line_range": [
@@ -711,7 +711,7 @@
   },
   {
    "id": "B23",
-   "group": "core",
+   "group": "extra",
    "file": "source/app/analysis/reader.py",
    "line": 87,
    "line_range": [
@@ -752,7 +752,7 @@
   },
   {
    "id": "B24",
-   "group": "core",
+   "group": "extra",
    "file": "source/app/proxy.py",
    "line": 353,
    "line_range": [
@@ -934,7 +934,7 @@
   },
   {
    "id": "B28",
-   "group": "extra",
+   "group": "core",
    "file": "source/app/analysis/reader.py",
    "line": 62,
    "line_range": [
@@ -986,7 +986,7 @@
   },
   {
    "id": "B29",
-   "group": "extra",
+   "group": "core",
    "file": "source/app/pipeline.py",
    "line": 80,
    "line_range": [
@@ -1148,7 +1148,7 @@
   },
   {
    "id": "B32",
-   "group": "extra",
+   "group": "core",
    "file": "source/app/proxy.py",
    "line": 1171,
    "line_range": [

@@ -37,27 +37,27 @@ There is no difficulty label. `solo_detection` holds each bug's measured detecti
 | B08 | `remediation/context.py:64` | Value | file | medium | dropped `.lower()` | Context-overflow markers are matched case-sensitively, so overflows are retried | - |
 | B10 | `remediation/tool_call.py:97` | Order | function | medium | dropped `reversed` | Tool-call JSON truncated inside an array within an object is flagged instead of repaired | - |
 | B13 | `analysis/classify.py:153` | Order | function | medium | misplaced `return` (in `except`) | Raw-SSE bodies yield nothing in analysis; the current gateway records rebuilt JSON, so this affects records in the earlier format | - |
-| B14 | `remediation/deadlines.py:62` | Value | function | medium | wrong exception class (sibling class) | Total-deadline expiry is labelled `header_timeout` | - |
 | B16 | `remediation/think.py:78-79` | Order | function | medium | two statements swapped | A reply that is only a leaked `<think>` block reaches the client empty | - |
 | B17 | `remediation/runaway.py:73` | Value | file | high | dropped `* CHARS_PER_TOKEN` | The runaway detector trips at a quarter of its token budget | - |
 | B18 | `remediation/stall.py:167` | Missing step | file | medium | dropped "speed floor disabled" guard | The speed floor is enforced even when disabled in config | `config.py` |
 | B21 | `remediation/overflow.py:101` | Missing step | file | medium | dropped the cap on the truncated first line | A single-line oversized tool result is forwarded whole | `config.py` |
 | B22 | `telemetry.py:32` | Value | cross-file | medium | metric declared under the wrong name | The runaway-abort counter is never exported to Prometheus | `remediation/verdicts.py`, `proxy.py` |
-| B23 | `analysis/reader.py:87` | Missing step | file | medium | dropped `isinstance(record, dict)` check | A JSON line that is not an object aborts the whole read | - |
-| B24 | `proxy.py:353` | Condition | function | medium | `and` → `or` (De Morgan) | No header is stripped from upstream error responses; the status and body still arrive unless the upstream's length is wrong for the body | - |
+| B28 | `analysis/reader.py:62` | Value | file | high | `live.stem` → `live.name` | Rotated record files are never found; analysis sees only the live file | `recorder.py` |
+| B29 | `pipeline.py:80` | Missing step | function | high | dropped `if value is not None` | Later chunks erase `role`, `finish_reason` and `usage` | - |
+| B32 | `proxy.py:1171` | Condition | file | high | boundary (`>= 400` → `> 400`) | An upstream 400 is returned as 200 with an empty message | `pipeline.py` |
 
 ## Extra bugs
 
 | ID | File:line | Type | Evidence | Severity (proposed) | What's wrong | What breaks | Context files |
 |---|---|---|---|---|---|---|---|
+| B14 | `remediation/deadlines.py:62` | Value | function | medium | wrong exception class (sibling class) | Total-deadline expiry is labelled `header_timeout` | - |
+| B23 | `analysis/reader.py:87` | Missing step | file | medium | dropped `isinstance(record, dict)` check | A JSON line that is not an object aborts the whole read | - |
+| B24 | `proxy.py:353` | Condition | function | medium | `and` → `or` (De Morgan) | No header is stripped from upstream error responses; the status and body still arrive unless the upstream's length is wrong for the body | - |
 | B25 | `remediation/loop_retry.py:58` | Condition | cross-file | medium | `== LOOP` → `!= STALLED` | Loop retry also fires on a runaway-reasoning verdict | `remediation/base.py` |
 | B26 | `proxy.py:871` | Value | cross-file | high | tuple unpacked in the wrong order | The empty-stop re-prompt never fires | `remediation/empty_stop.py` |
 | B27 | `remediation/coast.py:120` | Missing step | file | medium | dropped `list(...)` copy | The caller's request body gains the appended messages | - |
-| B28 | `analysis/reader.py:62` | Value | file | high | `live.stem` → `live.name` | Rotated record files are never found; analysis sees only the live file | `recorder.py` |
-| B29 | `pipeline.py:80` | Missing step | function | high | dropped `if value is not None` | Later chunks erase `role`, `finish_reason` and `usage` | - |
 | B30 | `recorder.py:33-37` | Order | function | medium | `mkdir` moved above the `enabled` check | A disabled recorder still creates its directory | - |
 | B31 | `telemetry.py:122` | Condition | function | high | `and` → `or` | JSON `/metrics` raises `KeyError` once a counter has one labelled series | - |
-| B32 | `proxy.py:1171` | Condition | file | high | boundary (`>= 400` → `> 400`) | An upstream 400 is returned as 200 with an empty message | `pipeline.py` |
 
 ## Low-severity bugs
 
@@ -75,15 +75,16 @@ Core and extra bugs by type and evidence scope; the number in brackets is how ma
 
 | Type | Same function | Same file | Another file | Total |
 |---|---|---|---|---|
-| Condition | 3 (2) | 1 (0) | 2 (1) | 6 |
-| Value | 1 (1) | 3 (2) | 3 (2) | 7 |
+| Condition | 3 (1) | 1 (1) | 2 (1) | 6 |
+| Value | 1 (0) | 3 (3) | 3 (2) | 7 |
 | Order | 4 (3) | 0 (0) | 0 (0) | 4 |
-| Missing step | 1 (0) | 4 (3) | 0 (0) | 5 |
+| Missing step | 1 (1) | 4 (2) | 0 (0) | 5 |
 | **Total** | **9** | **8** | **5** | **22** |
 
+- **Severity (proposed) in core:** 6 high (B01, B06, B17, B28, B29, B32) and 8 medium, so the 14-bug pull requests can compare the two levels. Before this was balanced, core had 3 high and 11 medium. No low-severity bug is in core. The labels are still one author's proposal and may be revised after the runs; which bugs are core may not.
 - **Edit kinds:** 14 incorrect, 5 missing-token, 3 missing-statement.
 - **Position in file:** from 18% to 100% of the file; three bugs are in the first quarter.
-- **Large host file:** five bugs are in `proxy.py` (1,544 lines): B24 (core), B26 and B32 (extra), B20 and B33 (low severity).
+- **Large host file:** five bugs are in `proxy.py` (1,544 lines): B32 (core), B24 and B26 (extra), B20 and B33 (low severity).
 
 Where the mix is thin:
 
@@ -131,7 +132,7 @@ The clean repo passes all 565 tests (557 upstream plus 8 repro tests).
 
 - **Caught by the upstream suite:** B01, B03, B08, B13, B14, B15, B16, B18, B21, B22, B23, B24, B26, B27, B28, B29, B31.
 - **Caught only by the repro tests** in `test_zz_repro.py`: B06, B10, B17, B20, B25, B30, B32, B33. The upstream suite misses these, but each is a real behaviour change, and its repro test passes on clean code and fails with the bug. The repro tests were written by the same author as the bugs, so each one checks a contract **stated in the code itself**, recorded in the bug's `contract` field (e.g. B32: the same file treats 400 as an error in `_attempt_outcome` and in the buffered path). B20's contract comes from httpx, not the code, which is one reason it is in the low-severity group.
-- **The 14 core bugs applied together** fail exactly the union of their individual failing tests (26), and no test is failed by more than one core bug, so no core bug masks or interacts with another. Extra and low-severity bugs are validated alone only, because they are never injected with another bug (B31, for example, fails a test that B14 also fails).
+- **The 14 core bugs applied together** fail exactly the union of their individual failing tests (33), and no test is failed by more than one core bug, so no core bug masks or interacts with another. Extra and low-severity bugs are validated alone only, because they are never injected with another bug (B31, for example, fails two tests that B29 also fails).
 
 To re-run all of it:
 

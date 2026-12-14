@@ -58,10 +58,27 @@ The December 11 pilot (PR #12) and a code review of the suite (issue #13) found:
 
 ### What changed in the bugs
 
-- **Kept as core, unchanged:** B01, B03, B06, B10, B13, B14, B16, B17, B18, B21.
+- **Kept as core, unchanged:** B01, B03, B06, B10, B13, B16, B17, B18, B21. (B14 is unchanged too, and became an extra bug when core was balanced on severity; see below.)
 - **B08:** the edit no longer leaves an alias.
-- **New core bugs** in the three files that lost theirs: B22 (`telemetry.py`), B23 (`analysis/reader.py`), B24 (`proxy.py`). The 14 core files are the same as before, so the distractor pool and the seeded orders are unchanged.
-- **Extra:** B25 to B32. **Low severity:** B15, B20 (moved), B33 (new). **Retired:** B19.
+- **New core bugs** in the three files that lost theirs: B22 (`telemetry.py`), B28 (`analysis/reader.py`), B32 (`proxy.py`), and B29 in a file new to core, `pipeline.py`.
+- **Extra:** B14, B23 to B27, B30, B31. **Low severity:** B15, B20 (moved), B33 (new). **Retired:** B19.
+
+### Core balanced on proposed severity
+
+Severity is to be an analysis variable, and the first core set had 3 high bugs to 11 medium. Three swaps make it 6 to 8 without writing a bug:
+
+| In | Out, to extra | File |
+|---|---|---|
+| B32 (high) | B24 (medium) | `proxy.py` |
+| B28 (high) | B23 (medium) | `analysis/reader.py` |
+| B29 (high), `pipeline.py` | B14 (medium), `remediation/deadlines.py` | different files |
+
+- **Why B14 steps out for B29.** It keeps the types as they were (3 condition, 5 value, 3 order, 3 missing-step), and B14 was found in all six pilot reviews, so it is among the least informative to keep.
+- **Why not more high bugs.** B26's context file is not a bug file, and B31 fails two tests that B29 also fails; a core bug may do neither.
+- **No low-severity bug in core.** The 14-bug pull requests compare high with medium only. The three low bugs stay in single-bug pull requests.
+- **The core files changed by one**, so the pool of 20 files added to a 14-bug pull request has `remediation/deadlines.py` where it had `pipeline.py`. The seeds were re-checked against the new pool: 630, 632 and 637 still share 3 files across the five blocks, still the lowest of all trios from 621 to 640. For each seed, 4 of the 20 positions hold a different file than before. Nothing had been run with either core set.
+- **What is fixed and what is not.** Which bugs are core is fixed before the runs. The severity labels are one author's proposal and can be revised afterwards, so the 6 to 8 split is a starting point, not a guarantee.
+- **Checked:** every swapped bug alone, the 14 together (33 failing tests, exactly the union of the individual failures, none shared), and both ends of the 14-bug pull requests built and reviewed through the fulldiff path with a stand-in model (14 of 14 bug lines in the prompt).
 - **Two files, two right answers.** B03 and B22 are a name two files disagree on. For B22 both sides are code the program runs, and `accepted_locations` credits a finding on the other side. For B03 the other side is a constant nothing references, so a finding there is checked by hand (see "What the suite still lacks").
 
 ### A constraint that shaped the core group
@@ -79,7 +96,7 @@ Run it only where it can show something: for a bug whose N=1 and N=2 results dif
 - **Thin cells.** Type by evidence scope has 12 cells and 22 bugs; order bugs all have function-level evidence, and no missing-step bug is cross-file.
 - **Three cross-file bugs in core**, for the reason above.
 - **B03's cross-file evidence is an unused constant.** `ABORT_OUTCOMES` (`analysis/classify.py:23`) lists `"stalled"` and is referenced nowhere; no reviewed code reads the outcome label of an abort, and only hidden tests pin it. In the pilot the reviewer called the constant dead code in two of six reviews and reported nothing. B03 stays in core, because `remediation/verdicts.py` must stay a core bug file for B22's context, and because whether a reviewer reports a mismatch against a declared but unused value is itself worth seeing. But it is decided now, before the runs, that B03 is reported beside the cross-file bugs and not pooled with them: a miss on it does not separate "not noticed" from "noticed and discounted", and its N=1 to N=2 step adds evidence a careful reviewer may discount.
-- **Unmeasured difficulty.** Five of the kept core bugs (B06, B08, B10, B14, B18) were found 6 of 6 times in the pilot, among 13 others. If they are also found every time alone they can only act as anchors.
+- **Unmeasured difficulty.** Four of the kept core bugs (B06, B08, B10, B18) were found 6 of 6 times in the pilot, among 13 others (so was B14, now an extra bug). If they are also found every time alone they can only act as anchors.
 - **Severity is unrated**, and it overlaps with type: the three low-severity bugs are a missing step, a cleanup order and a timing value.
 - **One author, one codebase.** All bugs are injected by hand into one small Python project, and written by an LLM.
 
@@ -311,7 +328,7 @@ With step 4, each size adds the next block of 4 distractors. We reproduced the s
 
 The selection looked only at file order, never at results, so it does not bias the experiment. The seeds are fixed before any results exist, and should not be added to or swapped afterwards. Use the same seeds for every model so models are compared on identical workspaces.
 
-The check was done on the llm-gauze file pool. A second codebase has a different pool, so the same check has to be repeated there.
+The check was done on the llm-gauze file pool, and repeated when the core files changed (see [Core balanced on proposed severity](#core-balanced-on-proposed-severity)): the trio is still the best of the twenty seeds. A second codebase has a different pool, so the same check has to be repeated there.
 
 ## One experiment per seed, named from the seed (`RUN_NAME`)
 
@@ -335,7 +352,7 @@ Compute is limited. At one repeat a run is 8 reviews (6 buggy sizes plus 2 clean
 
 ## Keep OpenCode's default output cap
 
-OpenCode does not hand a long command output to the model in full: `git diff --cached` on a large pull request is cut down (the full diff is 143,266 characters at N=14 and 310,759 at N=34). The agent has to open the files it didn't get itself. We do not raise or work around this limit.
+OpenCode does not hand a long command output to the model in full: `git diff --cached` on a large pull request is cut down (the full diff is about 156,000 characters at N=14 and 310,000 at N=34). The agent has to open the files it didn't get itself. We do not raise or work around this limit.
 
 The reviewer here is an agent, and real agentic reviewers also decide what to open and run inside a tool harness with its own limits. Which files the agent chooses to look at, and what the harness shows it for free, is part of the system being measured, not noise to remove. Raising the cap would model a different kind of reviewer (one that gets the whole diff in its prompt).
 
@@ -370,7 +387,7 @@ The research question is what adding code to the reviewer's context does to dete
 | 2 | 14 | fulldiff |
 | 3 | 14 | agentic |
 
-- **One bug per pull request (arm 1)** lets N start at 1. With 14 bug files the smallest pull request is already about 34k tokens of the repository's 74k, a 2.2× range; a single bug file is between about 600 and 15,000 tokens. Detections are also independent, where 14 bugs in one review share its coverage and file order.
+- **One bug per pull request (arm 1)** lets N start at 1. With 14 bug files the smallest pull request is already about 37k tokens of the repository's 74k, a 2× range; a single bug file is between about 600 and 15,000 tokens. Detections are also independent, where 14 bugs in one review share its coverage and file order.
 - **The number of bugs never grows with N.** That would change context size and the number of bugs competing for the reviewer's attention at once.
 - **Arm 2 is the bridge.** Without it, arms 1 and 3 differ in two things (bugs per pull request, and mode). Arms 1 and 2 differ only in bug count; arms 2 and 3 only in mode, on identical pull requests and file orders.
 
@@ -472,9 +489,9 @@ Without shuffling, the reviewer's `git diff --cached` lists files **alphabetical
 
 | N | Bug file positions in the diff |
 |---|---|
-| 14 | B13 1st, B23 2nd, B24 3rd … B03 13th, B22 14th (last) |
-| 22 | B13 3rd, B23 6th, B24 8th … B03 21st, B22 22nd (last) |
-| 34 | B13 4th, B23 10th, B24 15th … B03 33rd, B22 34th (last) |
+| 14 | B13 1st, B28 2nd, B29 3rd, B32 4th … B03 13th, B22 14th (last) |
+| 22 | B13 3rd, B28 6th, B29 8th, B32 9th … B03 21st, B22 22nd (last) |
+| 34 | B13 4th, B28 10th, B29 14th, B32 15th … B03 33rd, B22 34th (last) |
 
 That causes three confounds:
 
