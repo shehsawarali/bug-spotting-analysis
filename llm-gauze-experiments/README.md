@@ -267,8 +267,10 @@ A symptom finding never credits its bug automatically. `score` lists the symptom
  "finding": "source/app/remediation/coast.py:119", "by": "your-name", "note": "why"}
 ```
 
-- **`credit`**: the finding named describes the bug. The bug counts as found at both tiers, and that finding is no longer a false positive or a symptom finding. A credit must name its finding as `<file>:<line>`.
-- **`miss`**: the flagged findings do not describe the bug. No score changes; the bug is no longer listed for a check.
+A ruling is the last word on its bug in its review. It overwrites whatever the script decided:
+
+- **`credit`**: the finding named describes the bug. The bug counts as found at both tiers, and that finding is no longer a false positive or a symptom finding. A credit must name its finding as `<file>:<line>`. It can be any finding of the review, not only one the script listed for a check.
+- **`miss`**: no finding of the review describes the bug. The bug counts as missed, even where the script had matched a finding to it (the right line for the wrong reason); that finding then counts as a false positive. A bug ruled a miss is no longer listed for a check.
 
 The script's own verdict is kept beside the ruled one, so both can be reported:
 
@@ -278,9 +280,17 @@ The script's own verdict is kept beside the ruled one, so both can be reported:
 | `scores.csv` | `detected`, `recall` | `detected_auto` | `hand_credited`, `hand_missed` (bug IDs) |
 | `findings.csv` | | `tier1_bug` | `hand_ruling` (`credit:B27` or `miss:B27`) |
 
-A ruling is matched on the end of the review's path (`<RUN_NAME>/<workspace>/r1.json`), so it applies wherever the results are scored from, and rulings on reviews outside the folders being scored are passed over. A credit whose finding the review does not have stops the scoring before anything is written. Only the person who read the finding adds a ruling; an agent never does on its own judgement.
+The printed summary lists every ruling applied, and marks the credits of findings the script had not listed and the misses that overruled a match.
 
-`score.py` re-reads each review's findings from its saved final message, so findings that span several lines are scored even in results made before the parser handled them. A finding that still can't be parsed is listed in the result file's `malformed_findings` and noted in the batch log. Result files also record cache reads and writes, the peak context of any step (`tokens.peak_context`) and the cost (`cost_usd`); `scores.csv` carries `peak_context` and `cost_usd` for the size analysis.
+**A ruling that cannot be applied stops the scoring** before anything is written, so a typing mistake cannot quietly leave a ruling out:
+
+- its review does not exist (a ruling on a review that exists and is outside the folders being scored is passed over);
+- its bug is not one that review holds;
+- its credit names a `<file>:<line>` where the review has no finding.
+
+Two things are reported and not refused: one finding counted for two bugs, and two scored reviews with the same name (`<RUN_NAME>/<workspace>/r1.json`, which is what a ruling is matched on), such as an archived copy scored together with the original.
+
+`HAND_RULINGS=<file>` scores with another rulings file, and `HAND_RULINGS=none` with none. Only the person who read the finding adds a ruling; an agent never does on its own judgement.
 
 ### Manual scoring
 

@@ -60,12 +60,15 @@ class HandRulings(unittest.TestCase):
         path.write_text(json.dumps(entries))
         return path
 
-    def score(self, rulings: Path | None = None, expect: int = 0):
-        """Score everything saved. Returns (review rows, bug rows, finding rows, stdout, stderr)."""
+    def score(self, rulings: Path | None = None, expect: int = 0, folders: list[Path] | None = None):
+        """Score everything saved, or only the folders given. Returns (review rows, bug rows,
+        finding rows, stdout, stderr)."""
         out = self.root / "out"
         out.mkdir(exist_ok=True)
+        for old in out.iterdir():
+            old.unlink()
         args = [sys.executable, str(SCRIPTS / "score.py"), str(SUITE_PATH), str(KNOWN_PATH),
-                *sorted(str(p) for p in (self.root / "results").iterdir()),
+                *sorted(str(p) for p in (folders or (self.root / "results").iterdir())),
                 "--csv", str(out / "scores.csv"), "--bug-csv", str(out / "bug_scores.csv"),
                 "--findings-csv", str(out / "findings.csv")]
         if rulings:
@@ -158,13 +161,14 @@ class HandRulings(unittest.TestCase):
 
     def test_a_ruling_touches_only_its_own_review_and_bug(self):
         near = finding("B27", 1)
-        self.save([near])
-        self.save([near], run=RUN.replace("s630", "s632"))
+        first = self.save([near]).parent.parent
+        second = self.save([near], run=RUN.replace("s630", "s632")).parent.parent
+        self.save([], bugs=("B06",), workspace="gauze_B06_N01", run="another-experiment")
         rulings = self.rulings([{"review": f"results/{RUN}/gauze_B27_N01/r1.json", "bug": "B27",
                                  "ruling": "credit", "finding": where(near)},
                                 {"review": "results/another-experiment/gauze_B06_N01/r1.json", "bug": "B06",
                                  "ruling": "miss"}])
-        _, bugs, _, text, _ = self.score(rulings)
+        _, bugs, _, text, _ = self.score(rulings, folders=[first, second])
         self.assertEqual(sorted((b["detected"], b["check_by_hand"]) for b in bugs), [("0", "1"), ("1", "0")])
         self.assertIn("1 more ruling(s) are on reviews not scored in this call", text)
 
@@ -173,20 +177,105 @@ class HandRulings(unittest.TestCase):
         rulings = self.rulings([{"review": str(review), "bug": "B27", "ruling": "credit",
                                  "finding": where(finding("B27", 2))}])
         rows, bugs, found, _, err = self.score(rulings, expect=1)
-        self.assertIn("the review has no unmatched finding there", err)
+        self.assertIn("the review has no finding there", err)
         self.assertIn("nothing was written", err)
         self.assertEqual((rows, bugs, found), ([], [], []))
 
-    def test_a_ruling_that_is_not_needed_is_noted_and_changes_nothing(self):
+    def test_a_credit_of_a_bug_the_script_found_is_noted_and_changes_nothing(self):
         hit = finding("B27", None)
         review = self.save([hit])
-        for entry in ({"ruling": "credit", "finding": where(hit)}, {"ruling": "miss"}):
-            rulings = self.rulings([{"review": str(review), "bug": "B27", **entry}])
-            (row,), (bug,), _, _, err = self.score(rulings)
-            self.assertIn("ruling not needed", err)
-            self.assertEqual((row["detected"], row["detected_auto"], row["hand_credited"], row["hand_missed"]),
-                             ("1", "1", "", ""))
-            self.assertEqual(bug["hand_ruling"], "")
+        rulings = self.rulings([{"review": str(review), "bug": "B27", "ruling": "credit", "finding": where(hit)}])
+        (row,), (bug,), _, _, err = self.score(rulings)
+        self.assertIn("B27 is found on its own lines", err)
+        self.assertEqual((row["detected"], row["detected_auto"], row["hand_credited"], row["hand_missed"]),
+                         ("1", "1", "", ""))
+        self.assertEqual(bug["hand_ruling"], "")
+
+    def test_a_miss_overrules_a_hit_the_script_gave(self):
+        # The right line for the wrong reason: the person's ruling is the last word.
+        hit = finding("B27", None)
+        review = self.save([hit])
+        rulings = self.rulings([{"review": str(review), "bug": "B27", "ruling": "miss"}])
+        (row,), (bug,), (found,), text, _ = self.score(rulings)
+        self.assertEqual((row["detected"], row["detected_t2"], row["detected_auto"], row["missed"]),
+                         ("0", "0", "1", "B27"))
+        self.assertEqual((row["false_positives"], row["false_positives_t2"], row["fp_locations"]),
+                         ("1", "1", where(hit)))
+        self.assertEqual((row["hand_missed"], row["hand_credited"]), ("B27", ""))
+        self.assertEqual((bug["detected"], bug["detected_t2"], bug["detected_auto"], bug["hand_ruling"],
+                          bug["check_by_hand"]), ("0", "0", "1", "miss", "0"))
+        self.assertEqual((found["tier1_bug"], found["hand_ruling"]), ("B27", "miss:B27"))
+        self.assertIn("(the script had matched a finding to it)", text)
+        self.assertRegex(text, r"B27\s+0\.00")
+
+    def test_a_finding_can_be_taken_from_the_bug_it_matched_and_credited_to_another(self):
+        hit = finding("B03", None)
+        review = self.save([hit], bugs=("B03", "B22"), workspace="gauze_all_N18", run="tester-fulldiff-s630")
+        rulings = self.rulings([{"review": str(review), "bug": "B22", "ruling": "credit", "finding": where(hit)},
+                                {"review": str(review), "bug": "B03", "ruling": "miss"}])
+        (row,), bugs, (found,), _, err = self.score(rulings)
+        self.assertEqual({b["bug"]: (b["detected"], b["detected_auto"], b["hand_ruling"]) for b in bugs},
+                         {"B03": ("0", "1", "miss"), "B22": ("1", "0", "credit")})
+        self.assertEqual((row["detected"], row["false_positives"], row["false_positives_t2"]), ("1", "0", "0"))
+        self.assertEqual(found["hand_ruling"], "miss:B03 credit:B22")
+        self.assertNotIn("also counts", err)
+
+    def test_a_credit_may_name_a_finding_the_script_did_not_list(self):
+        # A ruling is not held to the script's near-miss window: any finding of the review can
+        # be credited. The summary says which credits were of unlisted findings.
+        near, far = finding("B27", 1), {"file": "source/app/proxy.py", "line": 400, "explanation": "x"}
+        review = self.save([near, far])
+        rulings = self.rulings([{"review": str(review), "bug": "B27", "ruling": "credit", "finding": where(far)}])
+        (row,), (bug,), found, text, _ = self.score(rulings)
+        self.assertEqual((bug["detected"], bug["hand_ruling"], bug["check_by_hand"]), ("1", "credit", "0"))
+        self.assertEqual((row["false_positives"], row["fp_locations"]), ("1", where(near)))
+        self.assertEqual([f["hand_ruling"] for f in found], ["", "credit:B27"])
+        self.assertIn("(a finding the script had not listed for B27)", text)
+        # A credit of a listed finding is not marked.
+        rulings = self.rulings([{"review": str(review), "bug": "B27", "ruling": "credit", "finding": where(near)}])
+        self.assertNotIn("had not listed", self.score(rulings)[3])
+
+    def test_one_finding_credited_to_two_bugs_is_recorded_for_both_and_noted(self):
+        near = finding("B22", 1)
+        review = self.save([near], bugs=("B15", "B22"), workspace="gauze_x_N02", run="tester-two")
+        rulings = self.rulings([{"review": str(review), "bug": b, "ruling": "credit", "finding": where(near)}
+                                for b in ("B15", "B22")])
+        (row,), _, (found,), _, err = self.score(rulings)
+        self.assertEqual((row["detected"], row["hand_credited"], row["false_positives"]), ("2", "B15 B22", "0"))
+        self.assertEqual(found["hand_ruling"], "credit:B15 credit:B22")
+        self.assertIn(f"the finding at {where(near)} is credited to B22 and also counts for B15", err)
+
+    def test_a_ruling_that_cannot_be_applied_stops_the_scoring(self):
+        near = finding("B22", 1)
+        review = self.save([near], bugs=("B15", "B22"), workspace="gauze_x_N02", run="tester-two")
+        ok = {"ruling": "credit", "finding": where(near)}
+        for entry, message in (
+                ({"review": str(review), "bug": "B9", **ok}, "a ruling is on B9, and this review holds B15 B22"),
+                ({"review": str(review), "bug": "B27", **ok}, "a ruling is on B27, and this review holds B15 B22"),
+                ({"review": str(review).replace("N02", "N20"), "bug": "B22", **ok},
+                 "the ruling on B22 names a review that does not exist"),
+                ({"review": "results/tester-tow/gauze_x_N02/r1.json", "bug": "B22", **ok},
+                 "the ruling on B22 names a review that does not exist")):
+            rows, bugs, _, _, err = self.score(self.rulings([entry]), expect=1)
+            self.assertIn(message, err)
+            self.assertIn("nothing was written", err)
+            self.assertEqual((rows, bugs), ([], []))
+
+    def test_two_scored_reviews_with_one_name_are_reported(self):
+        # An archived copy of a run, or a re-run under the same RUN_NAME, has the same last
+        # three path parts, so a ruling made for one applies to both.
+        near = finding("B27", 1)
+        review = self.save([near])
+        copy = self.root / "results" / "archive" / RUN / "gauze_B27_N01"
+        copy.mkdir(parents=True)
+        (copy / "r1.json").write_text(review.read_text())
+        rulings = self.rulings([{"review": str(review), "bug": "B27", "ruling": "credit", "finding": where(near)}])
+        folders = [review.parent.parent, copy.parent]
+        _, bugs, _, _, err = self.score(rulings, folders=folders)
+        self.assertEqual([b["detected"] for b in bugs], ["1", "1"])
+        self.assertIn(f"2 reviews are named {RUN}/gauze_B27_N01/r1.json, and its rulings were applied to each", err)
+        # Without a ruling on them, two copies are nobody's concern here.
+        self.assertNotIn("reviews are named", self.score(self.rulings([]), folders=folders)[4])
 
     def test_a_rulings_file_with_a_mistake_is_refused(self):
         self.save([finding("B27", 1)])
@@ -213,13 +302,25 @@ class HandRulings(unittest.TestCase):
         self.assertIn("1 credited, 0 ruled a miss", text)
         (bug,) = csv.DictReader((folder / "bug_scores.csv").read_text().splitlines())
         self.assertEqual((bug["detected"], bug["detected_auto"], bug["hand_ruling"]), ("1", "0", "credit"))
-        # No rulings file: scored as before.
-        env["HAND_RULINGS"] = str(self.root / "none.json")
+        # HAND_RULINGS=none: scored without rulings.
+        env["HAND_RULINGS"] = "none"
         text = subprocess.run(["bash", str(EXP / "exp.sh"), "score", str(folder)], env=env, check=True,
                               capture_output=True, text=True).stdout
         self.assertNotIn("hand rulings applied", text)
         (bug,) = csv.DictReader((folder / "bug_scores.csv").read_text().splitlines())
         self.assertEqual((bug["detected"], bug["check_by_hand"]), ("0", "1"))
+
+    def test_exp_sh_score_refuses_a_rulings_file_that_is_not_there(self):
+        # A misspelled HAND_RULINGS once scored without the rulings and said nothing.
+        folder = self.save([finding("B27", 1)]).parent.parent
+        env = {k: v for k, v in os.environ.items() if k != "RUN_NAME"}
+        env.update({"USER": "tester", "WORKSPACES_ROOT": str(self.root),
+                    "HAND_RULINGS": str(self.root / "hand_ruling.json")})
+        done = subprocess.run(["bash", str(EXP / "exp.sh"), "score", str(folder)], env=env, check=False,
+                              capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("no such file", done.stderr)
+        self.assertFalse((folder / "bug_scores.csv").exists())
 
     def test_the_committed_rulings_file_is_well_formed(self):
         path = EXP / "hand_rulings.json"

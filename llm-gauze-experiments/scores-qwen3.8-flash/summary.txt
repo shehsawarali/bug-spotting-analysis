@@ -386,7 +386,7 @@ gauze_all_N34_clean           34   1  clean  clean      -   yes   0   0  -
 gauze_all_N34_clean           34   1  clean  clean      -   yes   1   1  -
 gauze_all_N34_clean           34   1  clean  clean      -   yes   0   0  -
 
-hand rulings applied (hand_rulings.json): 11 credited, 4 ruled a miss. The counts above and below include the credits; detected_auto in the tables is without them.
+hand rulings applied (hand_rulings.json): 11 credited, 4 ruled a miss. The counts above and below are with the rulings; detected_auto in the tables is without them.
   credit B27: results/shehsawarali-qwen3.8-flash-fulldiff-B27-n1_34-s637/gauze_B27_N01/r1.json
   credit B31: results/shehsawarali-qwen3.8-flash-fulldiff-B31-n1_34-s630/gauze_B31_N01/r1.json
   credit B03: results/shehsawarali-qwen3.8-flash-fulldiff-B03-n1_2_34-s630/gauze_B03_N02/r1.json
@@ -394,7 +394,7 @@ hand rulings applied (hand_rulings.json): 11 credited, 4 ruled a miss. The count
   credit B03: results/shehsawarali-qwen3.8-flash-fulldiff-B03-n4_8_16-s632/gauze_B03_N04/r1.json
   credit B03: results/shehsawarali-qwen3.8-flash-fulldiff-B03-n4_8_16-s637/gauze_B03_N08/r1.json
   credit B17: results/shehsawarali-qwen3.8-flash-fulldiff-B17-n4_8_16-s632/gauze_B17_N16/r1.json
-  credit B22: results/shehsawarali-qwen3.8-flash-fulldiff-s630/gauze_all_N18/r1.json
+  credit B22: results/shehsawarali-qwen3.8-flash-fulldiff-s630/gauze_all_N18/r1.json  (a finding the script had not listed for B22)
   credit B03: results/shehsawarali-qwen3.8-flash-fulldiff-s632/gauze_all_N22/r1.json
   credit B03: results/shehsawarali-qwen3.8-flash-fulldiff-s637/gauze_all_N22/r1.json
   credit B31: results/shehsawarali-qwen3.8-flash-fulldiff-B31-n1_34-s637/gauze_B31_N34/r1.json
