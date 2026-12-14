@@ -119,7 +119,12 @@ Pass the same settings to `status`, `stop`, `where` and `score` as to `run`, or 
 
 **Things to know about arm 1:**
 
-- **Cross-file bugs.** B01 and B03 can only be seen next to a file that states their contract (`context_files` in the bug suite). In a single-bug fulldiff pull request that file is in the prompt only once the distractor order adds it. Each result records which context files were staged (`context_staged`), and `bug_scores.csv` has the count, so the analysis can tell "context file present" from "absent".
+- **Context files come first.** Six bugs list `context_files` in the bug suite: the files that state the contract the bug breaks (B01, B03, B15, B18, B20, B21). For B01 and B03 the bug can't be seen without that file; for the other four it helps. In a single-bug experiment these files are the first ones added (`CONTEXT_FIRST`, on automatically for a single bug), ahead of the seeded order of the rest. So for every seed:
+  - **N=1** is the bug file alone.
+  - **N=2** adds the bug's context file (B03 has two: the second is in by N=4).
+  - **Larger sizes** add unrelated files in the seed's order.
+
+  For the eight bugs without context files, N=2 adds a random file, as before. So don't pool the N=1 to N=2 step across all 14 bugs: it is "related file added" for six and "unrelated file added" for eight. Each result records which context files were staged (`context_staged`); `bug_scores.csv` has the counts and a `context_first` column.
 - **Clean controls.** `CLEAN_NS="1"` gives each bug's own file without the bug. A clean control at N=34 is the same 34 files for every bug, and arm 2 already has it.
 - **Size is not N.** Bug files run from 62 to 1,542 lines, so two pull requests with the same N can differ many times over in size. Every result has `staged_tokens_est`; analyse against that.
 
@@ -142,6 +147,7 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 | `MODE` | `agentic` | How the reviewer gets the pull request: `agentic` (it runs `git diff` and opens files itself) or `fulldiff` (single-shot, every staged file in the prompt, no tools). See [The three arms](#the-three-arms). |
 | `RUN_NAME` | `<you>-<model>[-fulldiff][-<bug IDs>]-s<SEED>` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. The default is built from the settings, so each mode, bug set and seed is its own experiment; if you set one, include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
 | `BUG_SET` | `all` | Which bugs to inject: `all` (14), or IDs such as `"B01 B03 B15"`. A single ID gives one-bug pull requests. |
+| `CONTEXT_FIRST` | `auto` | Whether a bug's context files are the first files added: `auto` (yes for a single-bug `BUG_SET`, no otherwise), `1` or `0`. See [The three arms](#the-three-arms). |
 | `N_MIN`, `N_MAX`, `N_STEP` | `14`, `34`, `4` | Pull-request sizes, in files. `N_MIN` must be at least the number of bug files; `N_MAX` at most 34. |
 | `N_LIST` | empty | An explicit list of sizes, used instead of `N_MIN`/`N_MAX`/`N_STEP` when set, e.g. `"1 2 4 8 16 34"`. |
 | `CLEAN_NS` | `"14 34"` | Sizes that also get a bug-free control. Each must be one of the pull-request sizes. `""` for none. |
@@ -164,7 +170,7 @@ For a one-off change, set a variable on the command line, for example `REPEATS=3
 
 ### One `RUN_NAME` = one set of settings
 
-- **Fixed at build:** the design settings (`BUG_SET`, the N range or `N_LIST`, `CLEAN_NS`, `SEED`).
+- **Fixed at build:** the design settings (`BUG_SET`, `CONTEXT_FIRST`, the N range or `N_LIST`, `CLEAN_NS`, `SEED`).
 - **Fixed at the first review:** `MODE`, the reviewer config, the prompt, `ORDER` and `ORDER_KEY`. Experiments started before `ORDER` existed used alphabetical order; resume them with `ORDER=alpha`.
 - **Free to change at any time:** `REPEATS`, `TIMEOUT`, `RETRIES` and `PAUSE`. Raising `REPEATS` and running again just adds reviews.
 
@@ -196,6 +202,7 @@ Each review writes `results/<RUN_NAME>/<workspace>/r<repeat>.json`. Its main fie
 | `mode` | `agentic` or `fulldiff`. Results made before modes existed have no `mode` and are agentic. |
 | `prompt_chars`, `prompt_sha256` | Length and hash of the prompt sent. In fulldiff mode the prompt holds the whole pull request; it can be rebuilt from the workspace and `r<repeat>.order.txt`, and is in the session export. |
 | `context_staged` | For each injected bug, which of its `context_files` were in the pull request. |
+| `context_first` | How many of the pull request's leading added files were put there as context files (`CONTEXT_FIRST`), not by the seeded order. 0 when the setting is off. |
 | `findings` | The bugs the reviewer reported: file, line, explanation. |
 | `bug_lines_shown` | For each injected bug, whether its line was in anything the reviewer was shown. In fulldiff mode that is the prompt, so it is true for every bug. In agentic mode: a `git diff` output (the visible part), a `read` of a workspace file (exactly the lines returned), a `read` of OpenCode's saved copy of a truncated output, or a `grep` match. Exact, not per file. A line is not counted if the text cannot be placed exactly once in the staged diff, or if only part of the line was shown, so it can understate exposure but never overstate it. Empty for clean controls. |
 | `bug_line_mismatch` | Bugs whose line in the suite does not match the workspace. Must be empty. |

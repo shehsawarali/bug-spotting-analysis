@@ -213,6 +213,46 @@ class WorkspaceNames(unittest.TestCase):
                          {"B01": [], "B03": ["classify.py"], "B06": []})
 
 
+class ContextFirst(unittest.TestCase):
+    POOL = ["d.py", "ctx2.py", "a.py", "ctx1.py", "c.py"]            # as the seeded shuffle left it
+
+    def test_context_files_lead_in_suite_order_and_the_rest_keeps_its_order(self):
+        bugs = [{"id": "B1", "file": "bug.py", "context_files": ["ctx1.py", "ctx2.py"]}]
+        self.assertEqual(bw.context_first(self.POOL, bugs),
+                         (["ctx1.py", "ctx2.py", "d.py", "a.py", "c.py"], 2))
+
+    def test_a_bug_without_context_files_changes_nothing(self):
+        bugs = [{"id": "B1", "file": "bug.py", "context_files": []}, {"id": "B2", "file": "b2.py"}]
+        self.assertEqual(bw.context_first(self.POOL, bugs), (self.POOL, 0))
+
+    def test_a_context_file_that_is_a_bug_file_is_skipped(self):
+        # It is not in the pool: it is staged with the bugs at every size already.
+        bugs = [{"id": "B1", "file": "bug.py", "context_files": ["other_bug.py", "ctx1.py"]}]
+        self.assertEqual(bw.context_first(self.POOL, bugs),
+                         (["ctx1.py", "d.py", "ctx2.py", "a.py", "c.py"], 1))
+
+    def test_several_bugs_share_a_context_file_once(self):
+        bugs = [{"id": "B1", "file": "b1.py", "context_files": ["ctx2.py"]},
+                {"id": "B2", "file": "b2.py", "context_files": ["ctx2.py", "ctx1.py"]}]
+        self.assertEqual(bw.context_first(self.POOL, bugs),
+                         (["ctx2.py", "ctx1.py", "d.py", "a.py", "c.py"], 2))
+
+    def test_the_result_does_not_depend_on_where_the_shuffle_put_the_context_file(self):
+        bugs = [{"id": "B1", "file": "bug.py", "context_files": ["ctx1.py"]}]
+        first = {bw.context_first(pool, bugs)[0][0]
+                 for pool in (self.POOL, list(reversed(self.POOL)), sorted(self.POOL))}
+        self.assertEqual(first, {"ctx1.py"})
+
+    def test_every_context_file_in_the_suite_is_a_source_file_path(self):
+        suite = json.loads((EXP / "llm-gauze-bug-suite" / "bug_suite.json").read_text())
+        with_context = [b["id"] for b in suite["bugs"] if b.get("context_files")]
+        self.assertEqual(with_context, ["B01", "B03", "B15", "B18", "B20", "B21"])
+        for b in suite["bugs"]:
+            for f in b.get("context_files") or []:
+                self.assertTrue(f.startswith("source/app/") and f.endswith(".py"), (b["id"], f))
+                self.assertNotEqual(f, b["file"])
+
+
 class ArmsStayApart(unittest.TestCase):
     """./exp.sh settings for each arm: no two share a name, a workspaces folder or a results folder."""
 
@@ -227,7 +267,7 @@ class ArmsStayApart(unittest.TestCase):
     }
 
     def settings(self, overrides: dict) -> dict:
-        keys = ("MODEL MODE RUN_NAME BUG_SET N_MIN N_MAX N_STEP N_LIST CLEAN_NS SEED ORDER ORDER_KEY "
+        keys = ("MODEL MODE RUN_NAME BUG_SET CONTEXT_FIRST N_MIN N_MAX N_STEP N_LIST CLEAN_NS SEED ORDER ORDER_KEY "
                 "OUTPUT_TOKEN_MAX REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT").split()
         env = {k: v for k, v in os.environ.items() if k not in keys}
         env.update({"USER": "tester", "WORKSPACES_ROOT": self.root, **overrides})
@@ -274,6 +314,16 @@ class ArmsStayApart(unittest.TestCase):
     def test_n_list_replaces_the_range(self):
         self.assertIn("1 2 4 8 16 34  (N_LIST", self.settings({"N_LIST": "1 2 4 8 16 34"})["text"])
         self.assertIn("14 to 34, step 4", self.settings({})["text"])
+
+    def test_context_first_is_on_for_one_bug_and_off_otherwise(self):
+        on, off = "context files come first", "wherever the seeded order puts them"
+        self.assertIn(on, self.settings({"BUG_SET": "B01"})["text"])
+        self.assertIn(off, self.settings({})["text"])
+        self.assertIn(off, self.settings({"BUG_SET": "B01 B03"})["text"])
+        self.assertIn(off, self.settings({"BUG_SET": "B01", "CONTEXT_FIRST": "0"})["text"])
+        self.assertIn(on, self.settings({"CONTEXT_FIRST": "1"})["text"])
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.settings({"CONTEXT_FIRST": "yes"})
 
     def test_unknown_mode_is_refused(self):
         with self.assertRaises(subprocess.CalledProcessError):

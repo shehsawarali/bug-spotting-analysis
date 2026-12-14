@@ -14,7 +14,7 @@ Full references are at the end; in the text they appear as (Author Year).
 
 **Contents**
 - Bug suite: [Why varied bugs](#why-varied-bugs-not-mutations) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
-- Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [Review modes and arms](#two-review-modes-and-three-arms-mode) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
+- Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [Review modes and arms](#two-review-modes-and-three-arms-mode) · [Context files first](#context-files-first-in-single-bug-pull-requests-context_first) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
 - [Threats to validity](#threats-to-validity) · [References](#references)
 
 ---
@@ -314,10 +314,39 @@ The research question is what adding code to the reviewer's context does to dete
 
 ### What the modes do not fix
 
-- **Cross-file bugs in arm 1.** B01 and B03 need a contract stated in another file. In a single-bug fulldiff pull request that file is present only from the size at which the distractor order adds it, so for these two bugs added code can help. `context_staged` records it per review; analyse them separately or condition on it.
+- **Related and unrelated files are compared across different bugs.** See [Context files first](#context-files-first-in-single-bug-pull-requests-context_first): the six bugs that get a related file at N=2 are not the eight that get an unrelated one.
 - **N in files is a coarse size.** Bug files run from 62 to 1,542 lines. Use `staged_tokens_est`.
 - **The size range is still one small repository** (at most ~74k tokens).
 - **The fulldiff reviewer is a different system**, not a cleaner version of the agentic one: it cannot look anything up. Report the arms side by side; the gap between arms 2 and 3 at the same N is the harness effect.
+
+## Context files first in single-bug pull requests (`CONTEXT_FIRST`)
+
+**Status: Implemented** (on automatically when `BUG_SET` is a single bug).
+
+**The problem.** Six bugs list `context_files`: the files that state the contract the bug breaks. For B01 and B03 (scope `cross-file`) the bug cannot be seen without that file; for B15, B18, B20 and B21 it helps. In a 14-bug pull request this does not matter: B01's and B03's context files are bug files, so they are always staged. In a single-bug pull request the context file is a distractor like any other, and the seeded shuffle decides at which size it arrives: with seed 630 on the sizes 1, 2, 4, 8, 16, 34, `proxy.py` first appeared in B01's pull request at N=16 and `classify.py` in B03's at N=8. That skews the size curve two ways:
+
+- For these bugs detection *rises* when the file arrives, the opposite of the hypothesis, and in a pooled curve it cancels part of any real decline.
+- The rise lands at a different size for each seed, so averaged over seeds it reads as noise.
+
+**The rule.** In a single-bug experiment the bug's context files are the first files added, in the order the suite lists them; the seeded shuffle orders the rest. So N=1 is always the bug file alone, and N=2 always adds the context file.
+
+**Why all six bugs, not only the two cross-file ones.**
+
+- **The same skew, smaller.** If a context file helps at all, leaving it to the shuffle adds seed-dependent variation for the other four bugs too.
+- **A mechanical rule.** "If the suite lists context files, they come first" needs no judgement about which bugs are cross-file enough.
+- **More data on the proposal's related-versus-unrelated question.** N=1 against N=2 is a "related file added" step for six bugs, not two.
+
+**Why N still starts at 1 for these bugs.** N=1 is the buggy file alone, the proposal's minimal-context baseline, and for these six bugs N=1 against N=2 is the only place the design adds a related file on purpose.
+
+**What follows for the analysis.**
+
+- **Don't pool the N=1 to N=2 step across all 14 bugs.** It adds a related file for six bugs and an unrelated one for eight. Report the two groups side by side.
+- **From the point a bug's context files are staged, every further file is unrelated**, for all 14 bugs. That part of the curve can be pooled; for B01 and B03 it starts at N=2.
+- **The comparison is between different bugs**, so a difference between the six and the eight can come from the bugs, not from the file. It is suggestive, not a controlled test. A controlled one would run each of the six with its context file and with an unrelated file of similar size at N=2.
+- **For these bugs N=2 is identical in every seed**, since nothing in it is random. It gives true repeats, as N=1 does.
+- **Sizes at N=2 differ a lot**: `main.py` is 73 lines, `config.py` about 7,600 tokens, `proxy.py` about 15,300. Use `staged_tokens_est`.
+
+**Why it is off for `BUG_SET=all`.** B01's and B03's context files are already staged at every size, and forcing the other four bugs' context files to the front would change the pull requests of the 14-bug arms, which the December pilot and the seeds were set up for.
 
 ## File order in the pull request
 

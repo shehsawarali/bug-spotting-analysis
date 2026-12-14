@@ -12,6 +12,7 @@ review's mode (agentic or fulldiff) and staged_tokens_est, the size of the pull 
 in tokens: files differ a lot in length, so analyse size in tokens, not in files.
 The bug rows also say how many of the bug's context_files were in the pull request
 (context_staged of context_files): a cross-file bug can't be seen without them.
+context_first is 1 when the pull request was built with the context files placed first.
 --findings-csv writes every finding, one per row, for manual scoring.
 
 Recall has two automatic tiers (see bug_suite.json "taxonomy"):
@@ -197,6 +198,8 @@ def main() -> int:
                 # Blank for runs made before the index recorded context_staged.
                 "context_staged": len(ctx[i]) if (ctx := run.get("context_staged")) and i in ctx else "",
                 "context_files": len(bugs[i].get("context_files") or []),
+                # 1 if the pull request's leading distractors were the bugs' context files.
+                "context_first": int(bool(run.get("context_first"))),
             })
         rows.append({
             "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],

@@ -29,7 +29,7 @@ SCRIPTS="$EXP/opencode-review"
 CONF="$EXP/experiment.conf"
 
 # --- settings: experiment.conf, with environment variables taking precedence ---
-KEYS="MODEL MODE RUN_NAME BUG_SET N_MIN N_MAX N_STEP N_LIST CLEAN_NS SEED ORDER ORDER_KEY OUTPUT_TOKEN_MAX REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT"
+KEYS="MODEL MODE RUN_NAME BUG_SET CONTEXT_FIRST N_MIN N_MAX N_STEP N_LIST CLEAN_NS SEED ORDER ORDER_KEY OUTPUT_TOKEN_MAX REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT"
 for k in $KEYS; do eval "if [ -n \"\${$k+x}\" ]; then __env_$k=\"\${$k}\"; fi"; done
 # shellcheck disable=SC1090
 [ -f "$CONF" ] && . "$CONF"
@@ -54,6 +54,13 @@ CLEAN_NS="${CLEAN_NS-14 34}"; SEED="${SEED:-630}"; ORDER="${ORDER:-shuffle}"; OR
 # shellcheck disable=SC2086,SC2116
 BUG_SET="$(echo $BUG_SET)"; N_LIST="$(echo $N_LIST)"; CLEAN_NS="$(echo $CLEAN_NS)"   # single spaces
 case "$BUG_SET" in *[!A-Za-z0-9\ ]*|"") echo "error: BUG_SET must be all, or bug IDs separated by spaces" >&2; exit 1 ;; esac
+# Context files first among the distractors: auto = yes for a single-bug pull request, no otherwise.
+CONTEXT_FIRST="${CONTEXT_FIRST:-auto}"
+case "$CONTEXT_FIRST" in
+  auto) case "$BUG_SET" in all|*\ *) CONTEXT_FIRST=0 ;; *) CONTEXT_FIRST=1 ;; esac ;;
+  0|1) ;;
+  *) echo "error: CONTEXT_FIRST must be auto, 0 or 1" >&2; exit 1 ;;
+esac
 case "$N_LIST$CLEAN_NS" in *[!0-9\ ]*) echo "error: N_LIST and CLEAN_NS take numbers separated by spaces" >&2; exit 1 ;; esac
 
 # Default RUN_NAME: <you>-<model>[-fulldiff][-<bug IDs>]-s<seed>. Mode and bug set are part of
@@ -100,8 +107,10 @@ sha()  { python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"
 # What the workspaces depend on. Changing any of it needs a new RUN_NAME (or build --force).
 # With N_LIST the sizes are the list, so it replaces the N_MIN/N_MAX/N_STEP lines; without it
 # the text is what it was before N_LIST existed, so earlier experiments still match.
+# CONTEXT_FIRST adds a line only when it is on, for the same reason.
 design() {
   printf 'BUG_SET=%s\n' "$BUG_SET"
+  [ "$CONTEXT_FIRST" = 0 ] || printf 'CONTEXT_FIRST=1\n'
   if [ -n "$N_LIST" ]; then printf 'N_LIST=%s\n' "$N_LIST"
   else printf 'N_MIN=%s\nN_MAX=%s\nN_STEP=%s\n' "$N_MIN" "$N_MAX" "$N_STEP"; fi
   printf 'CLEAN_NS=%s\nSEED=%s\nCOMMIT=%s\nBUG_SUITE=%s\n' "$CLEAN_NS" "$SEED" "$COMMIT" "$(sha "$SUITE")"
@@ -149,6 +158,8 @@ cmd_settings() {
   say ""
   say "  Design (fixed once workspaces are built)"
   say "    BUG_SET     $BUG_SET"
+  if [ "$CONTEXT_FIRST" = 1 ]; then say "    CONTEXT     the bugs' context files come first among the added files (CONTEXT_FIRST)"
+  else say "    CONTEXT     context files are added wherever the seeded order puts them (CONTEXT_FIRST=0)"; fi
   if [ -n "$N_LIST" ]; then say "    N           $N_LIST  (N_LIST: files in the pull request)"
   else say "    N           $N_MIN to $N_MAX, step $N_STEP  (files in the pull request)"; fi
   say "    CLEAN_NS    ${CLEAN_NS:-none}"
@@ -291,6 +302,7 @@ cmd_build() {
   extra=(); [ "$force" = 1 ] && extra=(--force)
   common=(--repo "$CLEAN" --suite "$SUITE" --out "$WORKSPACES" --index "$INDEX" --seed "$SEED" --tag gauze
           --owner-clone "$EXP" --run-name "$RUN_NAME" "${sel[@]}")
+  [ "$CONTEXT_FIRST" = 0 ] || common+=(--context-first)
   ns=(); for n in $(sizes); do ns+=("$n"); done
   python3 "$SCRIPTS/build_workspaces.py" "${common[@]}" --ns "${ns[@]}" ${extra[@]+"${extra[@]}"}
   if [ -n "$CLEAN_NS" ]; then
