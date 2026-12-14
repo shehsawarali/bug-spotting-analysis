@@ -35,8 +35,8 @@ There is no difficulty label. `solo_detection` holds each bug's measured detecti
 | B03 | `remediation/verdicts.py:57` | Value | cross-file | medium | wrong constant (`"stalled"` → `"stall_aborted"`) | Stall aborts are recorded and counted under a new label; requests are unaffected and no code reads the label | `analysis/classify.py`, `proxy.py` |
 | B06 | `remediation/loop.py:90` | Condition | function | high | wrong slice (`[-w:]` → `[:w]`) | The loop detector measures the oldest window, so late loops are missed | - |
 | B08 | `remediation/context.py:64` | Value | file | medium | dropped `.lower()` | Context-overflow markers are matched case-sensitively, so overflows are retried | - |
-| B10 | `remediation/tool_call.py:97` | Order | function | medium | dropped `reversed` | Nested truncated tool-call JSON is flagged instead of repaired | - |
-| B13 | `analysis/classify.py:153` | Order | function | high | misplaced `return` (in `except`) | Raw-SSE bodies yield nothing; streamed records drop out of analysis | - |
+| B10 | `remediation/tool_call.py:97` | Order | function | medium | dropped `reversed` | Tool-call JSON truncated inside an array within an object is flagged instead of repaired | - |
+| B13 | `analysis/classify.py:153` | Order | function | medium | misplaced `return` (in `except`) | Raw-SSE bodies yield nothing in analysis; the current gateway records rebuilt JSON, so this affects records in the earlier format | - |
 | B14 | `remediation/deadlines.py:62` | Value | function | medium | wrong exception class (sibling class) | Total-deadline expiry is labelled `header_timeout` | - |
 | B16 | `remediation/think.py:78-79` | Order | function | medium | two statements swapped | A reply that is only a leaked `<think>` block reaches the client empty | - |
 | B17 | `remediation/runaway.py:73` | Value | file | high | dropped `* CHARS_PER_TOKEN` | The runaway detector trips at a quarter of its token budget | - |
@@ -44,7 +44,7 @@ There is no difficulty label. `solo_detection` holds each bug's measured detecti
 | B21 | `remediation/overflow.py:101` | Missing step | file | medium | dropped the cap on the truncated first line | A single-line oversized tool result is forwarded whole | `config.py` |
 | B22 | `telemetry.py:32` | Value | cross-file | medium | metric declared under the wrong name | The runaway-abort counter is never exported to Prometheus | `remediation/verdicts.py`, `proxy.py` |
 | B23 | `analysis/reader.py:87` | Missing step | file | medium | dropped `isinstance(record, dict)` check | A JSON line that is not an object aborts the whole read | - |
-| B24 | `proxy.py:353` | Condition | function | high | `and` → `or` (De Morgan) | No header is stripped from upstream error responses | - |
+| B24 | `proxy.py:353` | Condition | function | medium | `and` → `or` (De Morgan) | No header is stripped from upstream error responses; the status and body still arrive unless the upstream's length is wrong for the body | - |
 
 ## Extra bugs
 

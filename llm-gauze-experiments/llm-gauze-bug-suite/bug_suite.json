@@ -241,12 +241,12 @@
    "edit_kind": "missing-token",
    "evidence_scope": "function",
    "severity_proposed": "medium",
-   "severity_reason": "Only nested truncated tool-call arguments are affected.",
+   "severity_reason": "Only a truncation inside an array within an object (or a deeper mix of the two kinds) is affected; the call is flagged, and the request still completes.",
    "subtype": "missing_reverse",
    "context_files": [],
    "original": "for opener in reversed(stack):",
    "buggy": "for opener in stack:",
-   "root_cause": "Open containers are closed outermost-first instead of innermost-first. For nested truncation such as '{\"a\": [1' the repair produces '{\"a\": [1}]', which is invalid JSON, so repairable tool-call arguments are flagged as unfixable instead of repaired.",
+   "root_cause": "Open containers are closed outermost-first instead of innermost-first. That only matters when the open containers are of both kinds in an order that does not read the same backwards: an array inside an object, as in '{\"a\": [1', is closed as '{\"a\": [1}]', which is invalid JSON, so the repair gives up and the arguments are flagged as unfixable instead of repaired. Nesting of one kind ('{\"a\": {\"b\": 1') and symmetric nesting ('{\"edits\": [{\"old\": \"x') are still repaired.",
    "contract": "source/app/remediation/tool_call.py, comment above the closing loop: \"Close open containers innermost-first\".",
    "failing_tests": [
     "tests/test_zz_repro.py::test_repro_B10_nested_truncation_is_repaired"
@@ -282,13 +282,13 @@
    "type": "order",
    "edit_kind": "incorrect",
    "evidence_scope": "function",
-   "severity_proposed": "high",
-   "severity_reason": "Every streamed (raw SSE) record drops out of analysis.",
+   "severity_proposed": "medium",
+   "severity_reason": "Confined to analysis, and to records whose body is raw SSE text. The gateway at this commit records a streamed response as rebuilt JSON, so only record files from an earlier recording format are affected. (First proposed as high, on the wrong assumption that current streamed records are raw SSE.)",
    "subtype": "early_return",
    "context_files": [],
    "original": "decoded = None",
    "buggy": "return",
-   "root_cause": "payload_objects returns as soon as the value fails to parse as a single JSON document, instead of falling through to the SSE line-by-line fallback. Recorded bodies stored as raw SSE text (which never parse as one JSON document) yield no objects, breaking decode_body, response_messages, tool_calls and the narrative digest for streamed records.",
+   "root_cause": "payload_objects returns as soon as the value fails to parse as a single JSON document, instead of falling through to the SSE line-by-line fallback. A recorded body stored as raw SSE text (which never parses as one JSON document) yields no objects, breaking decode_body, response_messages, tool_calls and the narrative digest for that record. The docstring's contract is to tolerate both forms 'for every recording generation'; the gateway at this commit writes the rebuilt JSON form, so the records affected are those of an earlier recording format.",
    "failing_tests": [
     "tests/test_analysis_digests.py::test_narrative_reads_sse_response_bodies",
     "tests/test_analysis_filters.py::test_payload_objects_accepts_objects_lists_and_sse"
@@ -764,13 +764,13 @@
    "type": "condition",
    "edit_kind": "incorrect",
    "evidence_scope": "function",
-   "severity_proposed": "high",
-   "severity_reason": "Every upstream HTTP error on the streaming path reaches the client with hop-by-hop and stale length headers.",
+   "severity_proposed": "medium",
+   "severity_reason": "A protocol violation on every passed-through upstream error, but for an ordinary error the client still gets the right status and body (checked with uvicorn and httpx). The response only breaks when the upstream's content-length does not match the body sent on, as with a compressed error body. (First proposed as high.)",
    "subtype": "de_morgan_or",
    "context_files": [],
    "original": "        if k.lower() not in HOP_BY_HOP_HEADERS and k.lower() not in _OWNED_RESPONSE_HEADERS\n    }\n    return out, content_type",
    "buggy": "if k.lower() not in HOP_BY_HOP_HEADERS or k.lower() not in _OWNED_RESPONSE_HEADERS",
-   "root_cause": "_filtered_headers keeps a header unless it is in both sets: 'not in HOP_BY_HOP_HEADERS or not in _OWNED_RESPONSE_HEADERS' is true for every header that is missing from at least one of them, and the two sets are disjoint, so nothing is stripped. The helper builds the client-facing headers for upstream HTTP-error and context-window pass-through responses, which now carry the upstream's hop-by-hop headers (connection, transfer-encoding, ...) and its content-length and content-type.",
+   "root_cause": "_filtered_headers keeps a header unless it is in both sets: 'not in HOP_BY_HOP_HEADERS or not in _OWNED_RESPONSE_HEADERS' is true for every header that is missing from at least one of them, and the two sets are disjoint, so nothing is stripped. The helper builds the client-facing headers for upstream HTTP-error and context-window pass-through responses, which now carry the upstream's hop-by-hop headers (connection, transfer-encoding, ...) and its content-length and content-type. The body is forwarded unchanged, so the upstream's content-length is usually still right; where it is not (the upstream compressed the body and the gateway forwards it decoded), the server refuses to send more than the declared length and the client gets no body.",
    "failing_tests": [
     "tests/test_proxy_buffered.py::test_filtered_headers_strips_hop_by_hop_and_owned"
    ],
