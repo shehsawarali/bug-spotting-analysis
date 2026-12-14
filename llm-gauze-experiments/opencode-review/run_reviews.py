@@ -885,6 +885,7 @@ def main() -> int:
                     "staged_lines": meta["staged_lines"], "staged_tokens_est": meta["staged_tokens_est"],
                     "context_staged": {} if meta["clean"] else meta.get("context_staged", {}),
                     "context_first": meta.get("context_first", 0),
+                    "first_files": meta.get("first_files", ""),
                     "repeat": r, "attempt": attempt, "commit": meta["commit"],
                     "order_mode": args.order, "order_seed": seed, "presented_order": order,
                     "events_log": events_path.name,

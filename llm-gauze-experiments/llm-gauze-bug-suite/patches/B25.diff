@@ -1,0 +1,13 @@
+diff --git a/source/app/remediation/loop_retry.py b/source/app/remediation/loop_retry.py
+index d351840..c5f30fc 100644
+--- a/source/app/remediation/loop_retry.py
++++ b/source/app/remediation/loop_retry.py
+@@ -55,7 +55,7 @@ class LoopRetryPolicy(Remediation):
+ 
+     def applies(self, turn: Turn, request_body: dict) -> bool:
+         """The ladder's trigger: a ``loop`` verdict (not a stall)."""
+-        return turn.verdict is not None and turn.verdict.kind == VerdictKind.LOOP
++        return turn.verdict is not None and turn.verdict.kind != VerdictKind.STALLED
+ 
+     def apply(self, turn: Turn, request_body: dict) -> dict:
+         """Return a copy of the request body with varied sampling parameters.

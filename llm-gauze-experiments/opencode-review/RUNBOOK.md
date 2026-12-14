@@ -1,10 +1,12 @@
 # Runbook: running the study with a Claude Code agent
 
-Instructions for a Claude Code agent driving the experiment. Run every command from the `llm-gauze-experiments/` folder. Everything goes through `./exp.sh`; don't call the Python scripts directly unless asked.
+Instructions for a Claude Code agent driving the experiment. Run every command from the `llm-gauze-experiments/` folder. Everything goes through `./exp.sh`; don't call the Python scripts directly unless asked. The one exception is `single_bug_plan.py`, which only prints commands.
 
 The control variables are in `experiment.conf`, and the human supervisor sets them. Start by running `./exp.sh settings` and showing the output to the user. Don't edit `experiment.conf` unless the user asks.
 
 The study has three arms (README, "The three arms"), chosen with `MODE`, `BUG_SET` and `N_LIST`. Each arm, seed and bug is its own experiment with its own `RUN_NAME`, built from those settings. When the user gives settings on the command line (`MODE=fulldiff SEED=632 ./exp.sh run`), pass exactly the same ones to every later command for that experiment (`status`, `stop`, `where`, `score`), or the command looks at a different experiment. Several experiments can run at once from this one clone; never make a second clone to run in parallel.
+
+The single-bug arm (arm 1) is run in two steps from a printed plan: `python3 opencode-review/single_bug_plan.py step1` and, once step 1 has finished, `... step2 results/*`. Each printed line is one experiment. Show the plan to the user before running it, run only its lines, and never choose the step-2 bugs yourself: the script applies a rule fixed in advance (README, "Arm 1 in two steps"). If `step2` marks a bug `check`, show the user the review file and the finding's explanation and let them rule on it; don't pass `--credit` or `--miss` on your own judgement.
 
 ## Rules
 

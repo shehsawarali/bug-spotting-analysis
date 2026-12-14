@@ -1,0 +1,17 @@
+diff --git a/source/app/recorder.py b/source/app/recorder.py
+index 1e5c722..4828c35 100644
+--- a/source/app/recorder.py
++++ b/source/app/recorder.py
+@@ -30,11 +30,11 @@ class Recorder:
+         # Serialises the appends so concurrent records still land in call
+         # order (asyncio.Lock is FIFO-fair across waiters).
+         self._write_lock = asyncio.Lock()
++        self.path.parent.mkdir(parents=True, exist_ok=True)
+         if not self.enabled:
+             # Disabled recording must not touch the filesystem: no directory
+             # creation and no rotation. ``record`` is a no-op.
+             return
+-        self.path.parent.mkdir(parents=True, exist_ok=True)
+         self._rotate_existing()
+ 
+     def _rotate_existing(self) -> None:

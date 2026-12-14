@@ -265,7 +265,8 @@ class ContextFirst(unittest.TestCase):
     def test_every_context_file_in_the_suite_is_a_source_file_path(self):
         suite = json.loads((EXP / "llm-gauze-bug-suite" / "bug_suite.json").read_text())
         with_context = [b["id"] for b in suite["bugs"] if b.get("context_files")]
-        self.assertEqual(with_context, ["B01", "B03", "B15", "B18", "B20", "B21"])
+        self.assertEqual(with_context, ["B01", "B03", "B15", "B18", "B20", "B21",
+                                        "B22", "B25", "B26", "B28", "B32", "B33"])
         for b in suite["bugs"]:
             for f in b.get("context_files") or []:
                 self.assertTrue(f.startswith("source/app/") and f.endswith(".py"), (b["id"], f))
@@ -320,6 +321,19 @@ class ArmsStayApart(unittest.TestCase):
                          "tester-qwen3.8-flash-fulldiff-B01-s630")
         self.assertEqual(self.settings({"BUG_SET": "B01 B03"})["name"], "tester-qwen3.8-flash-B01_B03-s630")
 
+    def test_an_explicit_size_list_is_in_the_name(self):
+        # Sizes added later (the single-bug arm's step 2) are a new experiment beside the first.
+        first = self.settings({"MODE": "fulldiff", "BUG_SET": "B26", "N_LIST": "1 2 34"})
+        later = self.settings({"MODE": "fulldiff", "BUG_SET": "B26", "N_LIST": "4  8 16"})
+        self.assertEqual(first["name"], "tester-qwen3.8-flash-fulldiff-B26-n1_2_34-s630")
+        self.assertEqual(later["name"], "tester-qwen3.8-flash-fulldiff-B26-n4_8_16-s630")
+        for field in ("name", "workspaces", "results"):
+            self.assertNotEqual(first[field], later[field])
+        control = self.settings({"MODE": "fulldiff", "BUG_SET": "B26", "N_LIST": "2", "CONTEXT_FIRST": "control"})
+        self.assertEqual(control["name"], "tester-qwen3.8-flash-fulldiff-control-B26-n2-s630")
+        # The N_MIN/N_MAX/N_STEP range is not in the name.
+        self.assertEqual(self.settings({"N_MIN": "14", "N_MAX": "22"})["name"], "tester-qwen3.8-flash-s630")
+
     def test_an_explicit_run_name_is_kept(self):
         self.assertEqual(self.settings({"RUN_NAME": "mine", "MODE": "fulldiff"})["name"], "mine")
 
@@ -343,6 +357,14 @@ class ArmsStayApart(unittest.TestCase):
         self.assertIn(on, self.settings({"CONTEXT_FIRST": "1"})["text"])
         with self.assertRaises(subprocess.CalledProcessError):
             self.settings({"CONTEXT_FIRST": "yes"})
+
+    def test_control_files_first_is_its_own_experiment(self):
+        control = self.settings({"MODE": "fulldiff", "BUG_SET": "B26", "CONTEXT_FIRST": "control"})
+        context = self.settings({"MODE": "fulldiff", "BUG_SET": "B26"})
+        self.assertIn("control files come first", control["text"])
+        self.assertEqual(control["name"], "tester-qwen3.8-flash-fulldiff-control-B26-s630")
+        for field in ("name", "workspaces", "results"):
+            self.assertNotEqual(control[field], context[field])
 
     def test_unknown_mode_is_refused(self):
         with self.assertRaises(subprocess.CalledProcessError):

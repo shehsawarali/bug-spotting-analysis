@@ -1,0 +1,13 @@
+diff --git a/source/app/remediation/coast.py b/source/app/remediation/coast.py
+index cf72fc7..bd63dea 100644
+--- a/source/app/remediation/coast.py
++++ b/source/app/remediation/coast.py
+@@ -117,7 +117,7 @@ class CoastPolicy(Remediation):
+         said.
+         """
+         body = dict(request_body)
+-        messages = list(body.get("messages") or [])
++        messages = body.get("messages") or []
+         messages.append({"role": "assistant", "content": turn.content})
+         messages.append({"role": "user", "content": self.text})
+         body["messages"] = messages

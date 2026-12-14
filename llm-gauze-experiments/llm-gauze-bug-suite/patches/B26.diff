@@ -1,0 +1,13 @@
+diff --git a/source/app/proxy.py b/source/app/proxy.py
+index b59c0b6..eaacf5d 100644
+--- a/source/app/proxy.py
++++ b/source/app/proxy.py
+@@ -868,7 +868,7 @@ class Proxy:
+                 base_entry,
+             )
+ 
+-            reasoning_tokens, text_tokens = token_counts(result.meta)
++            text_tokens, reasoning_tokens = token_counts(result.meta)
+             turn = Turn(
+                 finish_reason=result.finish_reason,
+                 content=result.content,

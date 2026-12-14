@@ -55,26 +55,31 @@ CLEAN_NS="${CLEAN_NS-14 34}"; SEED="${SEED:-630}"; ORDER="${ORDER:-shuffle}"; OR
 BUG_SET="$(echo $BUG_SET)"; N_LIST="$(echo $N_LIST)"; CLEAN_NS="$(echo $CLEAN_NS)"   # single spaces
 case "$BUG_SET" in *[!A-Za-z0-9\ ]*|"") echo "error: BUG_SET must be all, or bug IDs separated by spaces" >&2; exit 1 ;; esac
 # Context files first among the distractors: auto = yes for a single-bug pull request, no otherwise.
+# control = the bugs' control files first instead (the unrelated, size-matched comparison).
 CONTEXT_FIRST="${CONTEXT_FIRST:-auto}"
 case "$CONTEXT_FIRST" in
   auto) case "$BUG_SET" in all|*\ *) CONTEXT_FIRST=0 ;; *) CONTEXT_FIRST=1 ;; esac ;;
-  0|1) ;;
-  *) echo "error: CONTEXT_FIRST must be auto, 0 or 1" >&2; exit 1 ;;
+  0|1|control) ;;
+  *) echo "error: CONTEXT_FIRST must be auto, 0, 1 or control" >&2; exit 1 ;;
 esac
 case "$N_LIST$CLEAN_NS" in *[!0-9\ ]*) echo "error: N_LIST and CLEAN_NS take numbers separated by spaces" >&2; exit 1 ;; esac
 
-# Default RUN_NAME: <you>-<model>[-fulldiff][-<bug IDs>]-s<seed>. Mode and bug set are part of
-# the name, so the study's arms never share workspaces, state or results. The default arm
-# (agentic, all bugs) keeps the name it had before the other arms existed.
+# Default RUN_NAME: <you>-<model>[-fulldiff][-control][-<bug IDs>][-n<sizes>]-s<seed>. Mode, bug
+# set and an explicit size list are part of the name, so the study's arms never share workspaces,
+# state or results, and sizes added later (N_LIST="4 8 16" after "1 2 34") are a new experiment
+# beside the first one, not a change to it. The default arm (agentic, all bugs, N_MIN..N_MAX)
+# keeps the name it had before the other arms existed.
 if [ -z "${RUN_NAME:-}" ]; then
   model_tag="${MODEL##*/}"; model_tag="$(printf '%s' "$model_tag" | tr -c 'A-Za-z0-9._-' '-')"
   arm_tag=""; [ "$MODE" = agentic ] || arm_tag="-$MODE"
+  [ "$CONTEXT_FIRST" != control ] || arm_tag="$arm_tag-control"
   if [ "$BUG_SET" != all ]; then
     n_ids=0; for _id in $BUG_SET; do n_ids=$((n_ids + 1)); done
     if [ "$n_ids" -le 3 ]; then arm_tag="$arm_tag-$(printf '%s' "$BUG_SET" | tr ' ' '_')"
     else arm_tag="$arm_tag-bugs$(printf '%s' "$BUG_SET" | python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:8])')"
     fi
   fi
+  [ -z "$N_LIST" ] || arm_tag="$arm_tag-n$(printf '%s' "$N_LIST" | tr ' ' '_')"
   RUN_NAME="${USER:-me}-${model_tag}${arm_tag}-s${SEED}"
 fi
 OUTPUT_TOKEN_MAX="${OUTPUT_TOKEN_MAX:-128000}"
@@ -110,7 +115,7 @@ sha()  { python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"
 # CONTEXT_FIRST adds a line only when it is on, for the same reason.
 design() {
   printf 'BUG_SET=%s\n' "$BUG_SET"
-  [ "$CONTEXT_FIRST" = 0 ] || printf 'CONTEXT_FIRST=1\n'
+  [ "$CONTEXT_FIRST" = 0 ] || printf 'CONTEXT_FIRST=%s\n' "$CONTEXT_FIRST"
   if [ -n "$N_LIST" ]; then printf 'N_LIST=%s\n' "$N_LIST"
   else printf 'N_MIN=%s\nN_MAX=%s\nN_STEP=%s\n' "$N_MIN" "$N_MAX" "$N_STEP"; fi
   printf 'CLEAN_NS=%s\nSEED=%s\nCOMMIT=%s\nBUG_SUITE=%s\n' "$CLEAN_NS" "$SEED" "$COMMIT" "$(sha "$SUITE")"
@@ -158,8 +163,11 @@ cmd_settings() {
   say ""
   say "  Design (fixed once workspaces are built)"
   say "    BUG_SET     $BUG_SET"
-  if [ "$CONTEXT_FIRST" = 1 ]; then say "    CONTEXT     the bugs' context files come first among the added files (CONTEXT_FIRST)"
-  else say "    CONTEXT     context files are added wherever the seeded order puts them (CONTEXT_FIRST=0)"; fi
+  case "$CONTEXT_FIRST" in
+    1) say "    CONTEXT     the bugs' context files come first among the added files (CONTEXT_FIRST)" ;;
+    control) say "    CONTEXT     the bugs' control files come first among the added files (CONTEXT_FIRST=control)" ;;
+    *) say "    CONTEXT     context files are added wherever the seeded order puts them (CONTEXT_FIRST=0)" ;;
+  esac
   if [ -n "$N_LIST" ]; then say "    N           $N_LIST  (N_LIST: files in the pull request)"
   else say "    N           $N_MIN to $N_MAX, step $N_STEP  (files in the pull request)"; fi
   say "    CLEAN_NS    ${CLEAN_NS:-none}"
@@ -311,7 +319,7 @@ cmd_build() {
   extra=(); [ "$force" = 1 ] && extra=(--force)
   common=(--repo "$CLEAN" --suite "$SUITE" --out "$WORKSPACES" --index "$INDEX" --seed "$SEED" --tag gauze
           --owner-clone "$EXP" --run-name "$RUN_NAME" "${sel[@]}")
-  [ "$CONTEXT_FIRST" = 0 ] || common+=(--context-first)
+  case "$CONTEXT_FIRST" in 1) common+=(--context-first) ;; control) common+=(--control-first) ;; esac
   ns=(); for n in $(sizes); do ns+=("$n"); done
   python3 "$SCRIPTS/build_workspaces.py" "${common[@]}" --ns "${ns[@]}" ${extra[@]+"${extra[@]}"}
   if [ -n "$CLEAN_NS" ]; then
