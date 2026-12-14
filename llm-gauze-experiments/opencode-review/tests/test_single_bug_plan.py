@@ -6,8 +6,10 @@ step-2 rule gives the middle sizes. Run from llm-gauze-experiments/:
 from __future__ import annotations
 
 import contextlib
+import csv
 import io
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -22,6 +24,7 @@ import single_bug_plan as plan  # noqa: E402
 SUITE_PATH = EXP / "llm-gauze-bug-suite" / "bug_suite.json"
 KNOWN_PATH = EXP / "opencode-review" / "known_issues.json"
 SUITE = json.loads(SUITE_PATH.read_text())["bugs"]
+KNOWN = json.loads(KNOWN_PATH.read_text())
 BUGS = {b["id"]: b for b in SUITE}
 SEEDS = [630, 632, 637]
 
@@ -35,9 +38,26 @@ def review(bug: str, n: int, found: bool, **extra) -> dict:
             "workspace": f"gauze_{bug}_N{n:02d}", "repeat": 1, **extra}
 
 
-def ends(bug: str, low: list[bool], high: list[bool]) -> list[dict]:
+def near(bug: str, n: int, offset: int = 1) -> dict:
+    """A review that names a line just below the bug's: missed at tier 1, to check by hand."""
+    b = BUGS[bug]
+    return review(bug, n, False, findings=[{"file": b["file"], "line": b["line_range"][1] + offset,
+                                            "explanation": "x"}])
+
+
+def ends(bug: str, low: list, high: list) -> list[dict]:
+    """Reviews at a bug's two ends: True = found, False = no finding, "near" = a near miss."""
+    def one(n, f):
+        return near(bug, n) if f == "near" else review(bug, n, f)
     n = plan.low_end(BUGS[bug])
-    return [review(bug, n, f) for f in low] + [review(bug, plan.N_ALL, f) for f in high]
+    return [one(n, f) for f in low] + [one(plan.N_ALL, f) for f in high]
+
+
+def seen(runs: list[dict], **rulings) -> dict:
+    """plan.detections over reviews saved as r0.json, r1.json, ... (--credit/--miss by index)."""
+    paths = [Path(f"/results/r{k}.json") for k in range(len(runs))]
+    sets = {k: frozenset(paths[i].resolve() for i in v) for k, v in rulings.items()}
+    return plan.detections(BUGS, KNOWN, list(zip(paths, runs)), **sets)
 
 
 class Step1(unittest.TestCase):
@@ -79,7 +99,7 @@ class Step1(unittest.TestCase):
 
 class Step2Rule(unittest.TestCase):
     def decide(self, bug: str, runs: list[dict], needed: int = 3) -> str:
-        return plan.decide(BUGS[bug], plan.detections(BUGS, runs).get(bug, {}), needed)[0]
+        return plan.decide(BUGS[bug], seen(runs).get(bug, {}), needed)[0]
 
     def test_the_low_end_is_n2_with_context_files_and_n1_without(self):
         self.assertEqual(plan.low_end(BUGS["B26"]), 2)
@@ -119,7 +139,7 @@ class Step2Rule(unittest.TestCase):
         hit = {"findings": [{"file": loc["file"], "line": loc["line"], "explanation": "x"}]}
         runs = [review("B03", n, False, **hit) for n in (2, 34) for _ in range(3)]
         self.assertEqual(self.decide("B03", runs), "no")
-        self.assertIn("every run", plan.decide(BUGS["B03"], plan.detections(BUGS, runs)["B03"], 3)[1])
+        self.assertIn("every run", plan.decide(BUGS["B03"], seen(runs)["B03"], 3)[1])
 
     def test_other_arms_controls_and_control_file_runs_are_ignored(self):
         good = ends("B26", [True] * 3, [True] * 3)
@@ -132,13 +152,69 @@ class Step2Rule(unittest.TestCase):
     def test_step2_plans_three_middle_sizes_per_picked_bug_and_seed(self):
         runs = (ends("B06", [True] * 3, [False] * 3) + ends("B08", [True] * 3, [True] * 3)
                 + ends("B15", [True] * 3, [False] * 3))
-        entries, decisions = plan.step2(SUITE, plan.detections(BUGS, runs), SEEDS, 3)
+        entries, decisions = plan.step2(SUITE, seen(runs), SEEDS, 3)
         self.assertEqual([(e["bug"], e["seed"], e["sizes"], e["clean_sizes"]) for e in entries],
                          [("B06", s, (4, 8, 16), ()) for s in SEEDS])
         self.assertEqual(plan.reviews(entries), 9)
         verdicts = {i: v for i, v, _ in decisions}
         self.assertEqual((verdicts["B06"], verdicts["B08"], verdicts["B15"], verdicts["B10"]),
                          ("yes", "no", "no", "undecided"))
+
+
+class NearMisses(unittest.TestCase):
+    """A review that missed the bug's lines but has a finding beside them may have found it."""
+
+    def decide(self, bug: str, runs: list[dict], **rulings) -> tuple[str, str]:
+        return plan.decide(BUGS[bug], seen(runs, **rulings).get(bug, {}), 3)
+
+    def states(self, bug: str, runs: list[dict]) -> list[str]:
+        return [state for by_n in [seen(runs).get(bug, {})] for n in sorted(by_n) for state, _, _ in by_n[n]]
+
+    def test_a_finding_just_below_the_bug_line_is_to_check_not_missed(self):
+        for bug in ("B06", "B27", "B28"):  # the wrong value is set on the bug line and used below it
+            self.assertEqual(self.states(bug, [near(bug, 1), review(bug, 1, False), review(bug, 1, True)]),
+                             ["check", "missed", "found"], bug)
+
+    def test_how_near(self):
+        self.assertEqual(self.states("B06", [near("B06", 1, score.NEAR), near("B06", 1, score.NEAR + 1),
+                                             near("B06", 1, -score.NEAR - 1)]), ["check", "missed", "missed"])
+        other_file = review("B06", 1, False, findings=[{"file": BUGS["B08"]["file"], "line": 90, "explanation": "x"}])
+        self.assertEqual(self.states("B06", [other_file]), ["missed"])
+
+    def test_a_finding_on_a_known_symptom_line_is_to_check(self):
+        symptom = next(k for k in KNOWN if k.get("kind") == "symptom" and k.get("of") == "B26")
+        line = (symptom.get("lines") or [symptom["line"]])[0]
+        run = review("B26", 34, False, findings=[{"file": symptom["file"], "line": line, "explanation": "x"}])
+        self.assertEqual(self.states("B26", [run]), ["check"])
+
+    def test_a_bug_whose_decision_hangs_on_a_near_miss_gets_no_commands(self):
+        # Found alone every time; among 34 files found twice and once named a line too low.
+        # Credited, the bug is found everywhere and left out; not credited, it moved.
+        runs = ends("B06", [True] * 3, [True, True, "near"])
+        verdict, reason = self.decide("B06", runs)
+        self.assertEqual(verdict, "check")
+        self.assertIn("/results/r5.json (loop.py:91)", reason)
+        entries, decisions = plan.step2(SUITE, seen(runs), SEEDS, 3)
+        self.assertEqual(entries, [])
+        self.assertEqual(self.decide("B06", runs, credit=[5])[0], "no")
+        self.assertEqual(self.decide("B06", runs, miss=[5])[0], "yes")
+
+    def test_a_near_miss_that_cannot_change_the_decision_is_only_noted(self):
+        verdict, reason = self.decide("B06", ends("B06", [True] * 3, ["near", False, False]))
+        self.assertEqual(verdict, "yes")
+        self.assertIn("1 unchecked near miss(es) would not change this", reason)
+        # Never found on its lines, but named nearby at both ends: could be "found every time".
+        self.assertEqual(self.decide("B06", ends("B06", ["near"] * 3, ["near"] * 3))[0], "check")
+        self.assertEqual(self.decide("B06", ends("B06", ["near", False, False], [False] * 3))[0], "check")
+
+    def test_score_and_the_picker_agree_on_what_to_check(self):
+        run = near("B27", 34)
+        found, check = score.outcome(BUGS, KNOWN, run)
+        self.assertEqual((found, check), (set(), {"B27": [f"{BUGS['B27']['file']}:121"]}))
+        # Found on its lines as well: the other finding is just another finding.
+        both = review("B27", 34, True)
+        both["findings"] += near("B27", 34)["findings"]
+        self.assertEqual(score.outcome(BUGS, KNOWN, both), ({"B27"}, {}))
 
 
 class CommandLine(unittest.TestCase):
@@ -152,6 +228,29 @@ class CommandLine(unittest.TestCase):
                                    "(186 with a bug, 18 clean controls)")
         self.assertEqual(len(lines), 76)
         self.assertTrue(all(line.startswith("(export MODE=fulldiff ") for line in lines[1:]))
+
+    def test_step2_marks_a_bug_to_check_and_takes_a_ruling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = []
+            for k, run in enumerate(ends("B06", [True] * 3, [True, True, "near"])):
+                folder = Path(tmp) / f"run{k}" / run["workspace"]
+                folder.mkdir(parents=True)
+                (folder / "r1.json").write_text(json.dumps(run))
+                paths.append(str(folder / "r1.json"))
+            folders = sorted(str(p) for p in Path(tmp).iterdir())
+            out = self.run_plan("step2", *folders)
+            self.assertIn(f"# B06  check      found 3/3 at N=1 and 2/3 at N=34; depends on {paths[5]} (loop.py:91)", out)
+            self.assertIn("1 bugs to check by hand", out)
+            self.assertNotIn("(export", out)
+            credited = self.run_plan("step2", *folders, "--credit", paths[5])
+            self.assertIn("# B06  no         found in every run at both ends (3/3 at N=1 and 3/3 at N=34)", credited)
+            self.assertIn(f"# credited by hand: {paths[5]}", credited)
+            ruled = self.run_plan("step2", *folders, "--miss", paths[5])
+            self.assertEqual(ruled.count('BUG_SET=B06 N_LIST="4 8 16"'), 3)
+            self.assertIn(f"# ruled a miss by hand: {paths[5]}", ruled)
+            # A ruling on a review that has nothing to check is refused.
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.run_plan("step2", *folders, "--credit", paths[0])
 
     def test_step2_reads_saved_results(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -175,20 +274,61 @@ class CommandLine(unittest.TestCase):
 class ScoreSummary(unittest.TestCase):
     """score.py keeps low-severity bugs apart and flags sizes that hold only some bugs."""
 
-    def score(self, runs: list[dict]) -> str:
+    def score(self, runs: list[dict], tables: dict | None = None) -> str:
+        """score.py's summary; with tables, also its three CSV files as lists of rows."""
         with tempfile.TemporaryDirectory() as tmp:
             for k, run in enumerate(runs):
                 folder = Path(tmp) / f"w{k}"
                 folder.mkdir()
                 (folder / "r1.json").write_text(json.dumps(run))
+            flags = {"reviews": "--csv", "bugs": "--bug-csv", "findings": "--findings-csv"}
             out, argv = io.StringIO(), sys.argv
             sys.argv = ["score.py", str(SUITE_PATH), str(KNOWN_PATH), tmp]
+            for name, flag in flags.items():
+                sys.argv += [flag, str(Path(tmp) / f"{name}.csv")]
             try:
                 with contextlib.redirect_stdout(out):
                     self.assertEqual(score.main(), 0)
             finally:
                 sys.argv = argv
+            if tables is not None:
+                for name in flags:
+                    file = Path(tmp) / f"{name}.csv"
+                    text = file.read_text() if file.exists() else ""
+                    tables[name] = list(csv.DictReader(text.splitlines()))
         return out.getvalue()
+
+    def test_a_finding_near_a_missed_bug_is_listed_for_a_check_by_hand(self):
+        tables: dict = {}
+        out = self.score([near("B27", 34), review("B06", 34, True), review("B08", 34, False)], tables)
+        where = f"B27:{BUGS['B27']['file']}:121"
+        self.assertIn("unmatched findings within 10 lines of a missed bug", out)
+        self.assertRegex(out, rf"\n  \S+/w0/r1\.json: {re.escape(where)}\n")
+        by_bug = {r["bug"]: r for r in tables["bugs"]}
+        self.assertEqual([by_bug[b]["check_by_hand"] for b in ("B27", "B06", "B08")], ["1", "0", "0"])
+        self.assertEqual(by_bug["B27"]["detected"], "0")  # nothing is credited automatically
+        review_row = next(r for r in tables["reviews"] if r["bug_ids"] == "B27")
+        self.assertEqual((review_row["near_misses"], review_row["false_positives"]), (where, "1"))
+        self.assertEqual([r["near_bug"] for r in tables["findings"] if r["line"] == "121"], ["B27"])
+
+    def test_a_finding_near_a_bug_that_was_found_is_not_listed(self):
+        both = review("B27", 34, True)
+        both["findings"] += near("B27", 34)["findings"]
+        tables: dict = {}
+        out = self.score([both], tables)
+        self.assertNotIn("unmatched findings", out)
+        self.assertEqual(tables["bugs"][0]["check_by_hand"], "0")
+        self.assertEqual({r["near_bug"] for r in tables["findings"]}, {""})
+
+    def test_a_symptom_line_of_a_missed_bug_is_also_to_check(self):
+        symptom = next(k for k in KNOWN if k.get("kind") == "symptom" and k.get("of") == "B26")
+        line = (symptom.get("lines") or [symptom["line"]])[0]
+        run = review("B26", 34, False, findings=[{"file": symptom["file"], "line": line, "explanation": "x"}])
+        tables: dict = {}
+        self.score([run], tables)
+        self.assertEqual(tables["bugs"][0]["check_by_hand"], "1")
+        self.assertEqual(tables["reviews"][0]["near_misses"], "")  # listed under symptom_hits instead
+        self.assertTrue(tables["reviews"][0]["symptom_hits"].startswith("B26:"))
 
     def test_low_severity_bugs_get_their_own_summary(self):
         out = self.score([review("B06", 1, True), review("B06", 34, True),

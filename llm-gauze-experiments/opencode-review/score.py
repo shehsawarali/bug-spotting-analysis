@@ -22,6 +22,14 @@ bug's group, type, evidence_scope, edit_kind and severity_proposed are copied fr
 suite.
 --findings-csv writes every finding, one per row, for manual scoring.
 
+A finding can describe a bug and still miss its lines: the reviewer names the line where
+the wrong value is used, a few lines below the one that sets it. Such a finding is scored
+as a false positive and the bug as missed, at both tiers. So every finding that hits
+nothing, in the file of a bug the review missed and within NEAR (10) lines of its
+line_range, is listed for a check by hand: near_misses in --csv, near_bug in
+--findings-csv, and check_by_hand in --bug-csv (1 for a missed bug with such a finding, or
+with a finding on one of its known symptom lines). Nothing is credited automatically.
+
 Recall has two automatic tiers (see bug_suite.json "taxonomy"):
   tier 1  the finding names the bug's file and a line inside line_range (or a line in the
           bug's accepted_locations, the other side of a two-file mismatch): the exact
@@ -147,16 +155,52 @@ def accepted_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
     return None
 
 
-def detected(bugs: dict, run: dict) -> set[str]:
-    """The injected bugs a review found at tier 1 (line_range or an accepted location)."""
-    ids = [] if run.get("clean") else (run.get("bug_ids") or list(bugs))
-    found = set()
-    for f in findings_of(run):
+NEAR = 10  # lines either side of a bug's line_range that count as "near" it
+
+
+def near_bug(bugs: dict, ids: list, file: str, line: int) -> str | None:
+    """The injected bug in this file whose line_range is at most NEAR lines away, if any."""
+    best = None
+    for i in ids:
+        b = bugs[i]
+        if b["file"] != file:
+            continue
+        lo, hi = b.get("line_range") or (b["line"], b["line"])
+        gap = max(lo - line, line - hi, 0)
+        if gap <= NEAR and (best is None or gap < best[0]):
+            best = (gap, i)
+    return best[1] if best else None
+
+
+def classified(bugs: dict, known: list, ids: list, findings: list[dict]):
+    """Each finding with what it hits: (finding, (file, line), tier-1 bug, tier-2 bug,
+    known-issue entry, near bug). A finding on the other side of a two-file mismatch
+    (accepted_locations) is the bug at both tiers. near is only looked for when the finding
+    hits nothing else: no bug at tier 1 and no known issue.
+    """
+    for f in findings:
         key = (f["file"], int(f["line"]))
-        hit = bug_at(bugs, ids, *key) or accepted_at(bugs, ids, *key)
-        if hit:
-            found.add(hit)
-    return found
+        hit, hit2 = bug_at(bugs, ids, *key), bug_at(bugs, ids, *key, tier=2)
+        accepted = accepted_at(bugs, ids, *key)
+        hit, hit2 = hit or accepted, hit2 or accepted
+        entry = known_at(known, *key)
+        near = None if hit or entry else near_bug(bugs, ids, *key)
+        yield f, key, hit, hit2, entry, near
+
+
+def outcome(bugs: dict, known_list: list, run: dict) -> tuple[set[str], dict[str, list[str]]]:
+    """One review's tier-1 detections, and for each bug it missed the findings to check
+    by hand ("file:line"): those on a known symptom line of the bug or near its lines.
+    """
+    ids = [] if run.get("clean") else (run.get("bug_ids") or list(bugs))
+    items = list(classified(bugs, known_for(known_list, bugs, ids), ids, findings_of(run)))
+    found = {hit for _, _, hit, _, _, _ in items if hit}
+    check: dict[str, list[str]] = {}
+    for _, key, hit, _, entry, near in items:
+        of = entry.get("of") if entry and entry["kind"] == "symptom" else near
+        if not hit and of in ids and of not in found:
+            check.setdefault(of, []).append(f"{key[0]}:{key[1]}")
+    return found, check
 
 
 def known_at(known: list, file: str, line: int) -> dict | None:
@@ -200,14 +244,9 @@ def main() -> int:
         low = bool(ids) and all(bugs[i].get("group") == "low-severity" for i in ids)
         arm = (run.get("mode", "agentic"), len(ids), low)
         known = known_for(known_list, bugs, ids)
-        found, found2, fps, fps2, other, symptoms = set(), set(), [], [], [], []
-        for f in findings_of(run):
-            key = (f["file"], int(f["line"]))
-            hit, hit2 = bug_at(bugs, ids, *key), bug_at(bugs, ids, *key, tier=2)
-            # A finding on the other side of a two-file mismatch is the same bug.
-            accepted = accepted_at(bugs, ids, *key)
-            hit, hit2 = hit or accepted, hit2 or accepted
-            entry = known_at(known, *key)
+        found, found2, fps, fps2, other, symptoms, nears = set(), set(), [], [], [], [], []
+        first_row = len(finding_rows)
+        for f, key, hit, hit2, entry, near in classified(bugs, known, ids, findings_of(run)):
             kind = entry["kind"] if entry else ""
             known_of = (entry or {}).get("of", "")
             if hit is not None:
@@ -218,6 +257,8 @@ def main() -> int:
                     symptoms.append(f"{known_of}:{key[0]}:{key[1]}")
             else:
                 fps.append(f"{key[0]}:{key[1]}")
+                if near:
+                    nears.append(f"{near}:{key[0]}:{key[1]}")
             if hit2 is not None:
                 found2.add(hit2)
             elif not kind:
@@ -228,8 +269,16 @@ def main() -> int:
                 "explanation": f.get("explanation", ""),
                 "tier1_bug": hit or "", "tier2_bug": hit2 or "", "known_kind": kind,
                 "known_of": known_of if hit is None else "",
+                "near_bug": near or "",
             })
         missed = [i for i in ids if i not in found]
+        # Near a bug the review found elsewhere is just another finding; near a missed one
+        # is worth a look.
+        nears = [x for x in nears if x.split(":")[0] in missed]
+        for row in finding_rows[first_row:]:
+            if row["near_bug"] not in missed:
+                row["near_bug"] = ""
+        check = {x.split(":")[0] for x in nears} | {x.split(":")[0] for x in symptoms if x.split(":")[0] in missed}
         # Per bug: was its line in anything the reviewer was shown? (recorded by run_reviews.py;
         # results made before that was recorded leave these columns blank)
         shown = run.get("bug_lines_shown")
@@ -243,6 +292,9 @@ def main() -> int:
                 "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
                 "repeat": run.get("repeat", ""), "order_mode": run.get("order_mode", "alpha"),
                 "bug": i, "detected": int(i in found), "detected_t2": int(i in found2),
+                # Missed at tier 1, with a finding near its lines or on one of its symptom
+                # lines: read that finding before counting the bug as missed.
+                "check_by_hand": int(i in check),
                 "line_shown": int(bool(shown.get(i))) if has_shown else "",
                 "presented_pos": pos,
                 "presented_pos_pct": round(pos / len(order), 3) if pos else "",
@@ -284,6 +336,9 @@ def main() -> int:
             # Symptom findings of bugs that were missed: check by hand whether the explanation
             # names the root cause (if it does, manual scoring credits the bug).
             "symptom_hits": " ".join(s for s in symptoms if s.split(":")[0] not in found),
+            # Unmatched findings within NEAR lines of a missed bug, as bug:file:line. They are
+            # counted in false_positives until someone has read them.
+            "near_misses": " ".join(nears),
             # Cost and context, for the size analysis (blank for runs made before they were recorded).
             "peak_context": (run.get("tokens") or {}).get("peak_context", ""),
             "cost_usd": run.get("cost_usd", ""),
@@ -311,6 +366,13 @@ def main() -> int:
         print("\nsymptom findings of missed bugs (check by hand whether they name the root cause):")
         for r, s in sym:
             print(f"  {r['workspace'] or Path(r['run']).name} r{r['repeat']}: {s}")
+
+    near = [(r, s) for r in rows for s in r["near_misses"].split()]
+    if near:
+        print(f"\nunmatched findings within {NEAR} lines of a missed bug (check by hand whether they "
+              "describe it; they are counted as false positives above):")
+        for r, s in near:
+            print(f"  {r['run']}: {s}")
 
     by_arm = defaultdict(lambda: defaultdict(list))
     for r in rows:
