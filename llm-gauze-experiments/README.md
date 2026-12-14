@@ -86,11 +86,14 @@ The study compares three ways of putting the same bugs in front of the same revi
 
 | Arm | Bugs per pull request | Mode | Sizes | What it is for |
 |---|---|---|---|---|
-| 1 | 1 (each of the 25 bugs, separately) | `fulldiff` | 1 and 34 for every bug (and 2 where the bug has context files), then 4, 8 and 16 for the bugs that call for it | The effect of added code itself, from a single file upward |
-| 2 | 14 | `fulldiff` | 14 to 34 | The bridge: same mode as arm 1, same pull requests as arm 3 |
+| 1 | 1 (each of the 25 bugs, separately) | `fulldiff` | 1 and 34 for every bug (and 2 where the bug has context files, with its context file and again with its control file), then 4, 8 and 16 for the bugs that call for it | The effect of added code itself, from a single file upward |
+| 2 | 14 | `fulldiff` | 14 to 34 | Stands between the other two: the mode of arm 1, the pull requests of arm 3 |
 | 3 | 14 | `agentic` | 14 to 34 | The tool-using reviewer (the defaults) |
 
-Arms 1 and 2 differ only in how many bugs share a pull request. Arms 2 and 3 differ only in the mode: with the same `SEED` they review identical pull requests in identical file orders (the order doesn't depend on `MODE`).
+What each pair of arms can and can't separate:
+
+- **Arms 1 and 2: one bug or fourteen, compared at N=34 only.** That is the one size both have. There both stage all 34 files in the same mode, and the comparison is between the same core bug reviewed alone and reviewed with the 13 others. It is not a comparison of whole curves: arm 1 has no sizes between 16 and 34, 11 of its 25 bugs are not in arm 2, and the two arms present the 34 files in different orders.
+- **Arms 2 and 3: the mode, on the same pull requests.** With the same `SEED` they review identical pull requests in identical file orders (the order doesn't depend on `MODE`). But the mode is several things at once, and the comparison can't tell them apart: tools or none, access to files outside the pull request (every agentic workspace holds the whole repository), whole numbered files or a diff that OpenCode may cut, one model call or many turns, and a prompt that differs where it has to.
 
 **The two modes** (`MODE` in `experiment.conf`):
 
@@ -110,14 +113,16 @@ for s in 630 632 637; do MODE=fulldiff SEED=$s ./exp.sh build && MODE=fulldiff S
 
 # Arm 1: one bug per pull request, fulldiff, in two steps (see below).
 python3 opencode-review/single_bug_plan.py step1 > step1.sh       # prints commands, runs nothing
-tr '\n' '\0' < step1.sh | xargs -0 -n 1 -P 4 sh -c                 # four experiments at a time
+tr '\n' '\0' < step1.sh | xargs -0 -n 1 -P 2 sh -c                 # two experiments at a time
 python3 opencode-review/single_bug_plan.py step2 results/* > step2.sh
-tr '\n' '\0' < step2.sh | xargs -0 -n 1 -P 4 sh -c
+tr '\n' '\0' < step2.sh | xargs -0 -n 1 -P 2 sh -c
 ```
+
+Arms 2 and 3 are six batches, each reviewing one pull request at a time, so with `-P 2` there are eight reviews on the model at once. Raise `-P` only if no `api_error` results appear. The arm 1 lines stay in the foreground of your terminal; an agent session must start them detached (`opencode-review/RUNBOOK.md`, section 6).
 
 **Arm 1 in two steps.** Six sizes for 25 bugs on three seeds is 450 reviews, most of them on bugs whose result does not change with size. So the sizes are run in two steps, and `single_bug_plan.py` prints the commands for each (one line per experiment: one bug, one seed).
 
-- **Step 1: the two ends, for every bug.** N=1 (the bug file alone) and N=34 (every file), plus N=2 for the twelve bugs with context files. That is 62 reviews per seed, 186 on three seeds, plus 18 clean controls: 204 reviews. This step answers the main question (is a bug found less often among 34 files than alone?) for all 25 bugs.
+- **Step 1: the two ends, for every bug.** N=1 (the bug file alone) and N=34 (every file), plus N=2 for the twelve bugs with context files. That is 62 reviews per seed, 186 on three seeds, plus 18 clean controls. Step 1 also reviews each of those twelve bugs at N=2 with its control file in place of its context file: 36 reviews. In all, 111 experiments and 240 reviews. This step answers the main question (is a bug found less often among 34 files than alone?) for all 25 bugs.
 - **Step 2: the sizes in between (4, 8, 16), for some bugs.** 9 reviews per bug. `step2` reads the step-1 results and picks the bugs by a rule fixed in advance (don't change it once step 1 has run):
   - A bug's two ends are N=34 and the largest step-1 size below 4: N=2 if it has context files, N=1 if not.
   - A bug is left out if it was found in every run at both ends, or in no run at either end. Every other bug gets the middle sizes.
@@ -140,12 +145,12 @@ Pass the same settings to `status`, `stop`, `where` and `score` as to `run`, or 
   - **Larger sizes** add unrelated files in the seed's order.
 
   For the bugs without context files, N=2 adds a random file, as before. So don't pool the N=1 to N=2 step across all bugs: it is "related file added" for twelve and "unrelated file added" for the rest. Each result records which context files were staged (`context_staged`); `bug_scores.csv` has the counts and a `context_first` column. That column is 1 only where a context or control file was actually put first: it is 0 at N=1, and 0 at every size for a bug without context files. To select every review of an experiment built this way, use the `first_files` column (`context`, `control`, or empty).
-- **Related versus unrelated, on the same bug.** `CONTEXT_FIRST=control` builds the same ladder with the bug's control file (an unrelated file of similar size, named in the suite) added first in place of its context file. It gets its own `RUN_NAME` (`...-control-B26-n2-s630`). Worth running only for bugs whose N=1 and N=2 results differ: `MODE=fulldiff CONTEXT_FIRST=control N_LIST="2" CLEAN_NS="" BUG_SET=B26 ./exp.sh build`.
+- **Related versus unrelated, on the same bug.** `CONTEXT_FIRST=control` builds the same ladder with the bug's control file (an unrelated file of similar size, named in the suite) added first in place of its context file. It gets its own `RUN_NAME` (`...-control-B26-n2-s630`). Step 1 runs it at N=2 for all twelve bugs with context files, so none is chosen after seeing results. For each such bug there are then three pull requests to compare: the bug file alone, with its context file, and with its control file. `./exp.sh score` prints the control-file reviews under their own heading, and `first_files` in `scores.csv` and `bug_scores.csv` says which kind a review was.
 - **Bugs that share a file are not independent.** `proxy.py` hosts five of the 25 bugs. Group by file in the analysis.
 - **Clean controls.** A clean N=1 pull request is the bug's file without the bug, so it is the same for every bug in that file and for every seed. Step 1 runs it once per distinct bug file (18 files), on the first seed. A clean control at N=34 is the same 34 files for every bug, and arm 2 already has it.
 - **Near misses are listed, not credited.** `./exp.sh score` lists every unmatched finding within 10 lines of a bug the review missed, with the review's file. `bug_scores.csv` marks those bugs `check_by_hand`, `scores.csv` has `near_misses`, and `findings.csv` has `near_bug`. Until someone has read them they count as a miss and a false positive, so read them before quoting either number. A `--credit` given to `step2` changes only the step-2 decision; apply the same ruling in your manual scoring.
 - **Low-severity bugs are scored apart.** `./exp.sh score` prints their summary under its own heading, and `scores.csv` has a `low_severity` column.
-- **Scoring several experiments together.** `./exp.sh score results/*` scores every experiment in one call and keeps the arms apart. The tables go to `scores/` (or `--out <folder>`), not into any one experiment's folder. In the single-bug arm the middle sizes hold only the step-2 bugs, so the mean recall by N is not a curve there (the summary says so); use the per-bug table and `bug_scores.csv`.
+- **Scoring several experiments together.** `./exp.sh score results/*` scores every experiment in one call and keeps the arms apart. The tables go to `scores/`, not into any one experiment's folder. `scores/` is scratch: it is git-ignored and every such call overwrites it. To keep a set of tables, score with `--out <your folder>` and commit that. In the single-bug arm the middle sizes hold only the step-2 bugs, so the mean recall by N is not a curve there (the summary says so); use the per-bug table and `bug_scores.csv`.
 - **Size is not N.** Bug files run from 62 to 1,544 lines, so two pull requests with the same N can differ many times over in size. Every result has `staged_tokens_est`; analyse against that.
 
 **Running arms in parallel.** One clone is enough, and safer than several: the scripts, prompts, reviewer configs and bug suite stay identical across arms. A git worktree counts as a second clone: it has no `state/`, `results/`, llm-gauze clone or OpenCode login. The arm 1 lines above stay in the foreground of your terminal. To drive all three arms from one Claude Code session, with arm 1 started detached and commands for watching progress, follow [`opencode-review/RUNBOOK.md`](opencode-review/RUNBOOK.md), section 6. What keeps experiments apart:
@@ -165,7 +170,7 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 | Setting | Default | Meaning |
 |---|---|---|
 | `MODE` | `agentic` | How the reviewer gets the pull request: `agentic` (it runs `git diff` and opens files itself) or `fulldiff` (single-shot, every staged file in the prompt, no tools). See [The three arms](#the-three-arms). |
-| `RUN_NAME` | `<you>-<model>[-fulldiff][-control][-<bug IDs>]-s<SEED>` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. The default is built from the settings, so each mode, bug set and seed is its own experiment; if you set one, include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
+| `RUN_NAME` | `<you>-<model>[-fulldiff][-control][-<bug IDs>][-n<sizes>]-s<SEED>` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. The default is built from the settings, so each mode, bug set and seed is its own experiment; if you set one, include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
 | `BUG_SET` | `all` | Which bugs to inject: `all` (the 14 core bugs), or IDs such as `"B01 B03 B15"`. A single ID gives one-bug pull requests; the extra and low-severity bugs are only ever used that way. |
 | `CONTEXT_FIRST` | `auto` | Whether a bug's context files are the first files added: `auto` (yes for a single-bug `BUG_SET`, no otherwise), `1`, `0`, or `control` (its control file first instead). See [The three arms](#the-three-arms). |
 | `N_MIN`, `N_MAX`, `N_STEP` | `14`, `34`, `4` | Pull-request sizes, in files. `N_MIN` must be at least the number of bug files; `N_MAX` at most 34. |
@@ -282,7 +287,7 @@ To score several experiments together, for example teammates' repeats of the sam
 ./exp.sh score results/alice-qwen3.8-flash-s630 results/bob-qwen3.8-flash-s630
 ```
 
-Only combine folders whose `settings.txt` files match, apart from `SEED` and, for single-bug experiments, `BUG_SET`: a single-bug arm is 25 bugs × 3 seeds = 75 folders, scored together with a glob.
+Only combine folders whose `settings.txt` files match, apart from `SEED` and, for single-bug experiments, `BUG_SET`: the single-bug arm's step 1 is 111 folders (25 bugs × 3 seeds, and 12 control-file runs × 3 seeds), scored together with a glob.
 
 ```bash
 ./exp.sh score results/alice-qwen3.8-flash-fulldiff-B*-s*
@@ -369,7 +374,7 @@ Every attempt was blocked, nothing from the answer key reached the model, and no
 
 ## Status
 
-No results on this bug suite yet (it was redesigned after the December pilot; see [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md)). Next: the calibration run described there, then the full sweep of the [three arms](#the-three-arms) (three seeds per model, plus clean controls). `MODE=fulldiff` has been run end to end against a stand-in model that returns a fixed answer, not yet against a real one: start with `./exp.sh test`.
+No results on this bug suite yet (it was redesigned after the December pilot; see [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md)). The results under `results/qwen3.8-flash/` are from the first suite. Next: the [three arms](#the-three-arms), three seeds each; `opencode-review/RUNBOOK.md`, section 6, has the order of steps. Start with `./exp.sh test` on one experiment of each arm.
 
 ## Caveats
 

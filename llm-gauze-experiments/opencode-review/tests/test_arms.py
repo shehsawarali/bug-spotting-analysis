@@ -393,8 +393,17 @@ class ArmsStayApart(unittest.TestCase):
         score(str(first))
         self.assertTrue((first / "scores.csv").exists())
         self.assertEqual(len((first / "scores.csv").read_text().splitlines()), 2)
-        with self.assertRaises(subprocess.CalledProcessError):
-            score("--out")
+        # --out works after the folders too, and a wrong argument is an error message, not a traceback.
+        late = Path(self.root) / "late"
+        score(str(first), str(second), "--out", str(late))
+        self.assertTrue((late / "scores.csv").exists())
+        for bad, message in ((["--out"], "--out needs a folder"),
+                             ([str(first), str(Path(self.root) / "missing")], "no such results folder"),
+                             (["--outt", str(first)], "unknown option")):
+            failed = subprocess.run(["bash", str(EXP / "exp.sh"), "score", *bad], env=env, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0, bad)
+            self.assertIn(message, failed.stderr)
+            self.assertNotIn("Traceback", failed.stderr)
 
     def test_unknown_mode_is_refused(self):
         with self.assertRaises(subprocess.CalledProcessError):

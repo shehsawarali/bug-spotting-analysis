@@ -89,7 +89,7 @@ A cross-file bug can only be seen next to its context file. In single-bug pull r
 
 Each bug with context files names one unrelated file of similar size (`control_files`). `CONTEXT_FIRST=control` adds it at N=2 in place of the context file. This is what makes "a related file helps" testable on the same bug: without it, the comparison is between the bugs that have context files and the bugs that don't.
 
-Run it only where it can show something: for a bug whose N=1 and N=2 results differ and are not both at 0% or 100%.
+It is run for every bug that has a control file, at N=2, as part of step 1: 12 bugs on three seeds, 36 reviews of two-file pull requests. The first plan was to run it only for bugs whose N=1 and N=2 results differed. That would have chosen the bugs after seeing results, with "differed" undefined for three reviews per size, and running all twelve costs less than writing a defensible rule.
 
 ### What the suite still lacks
 
@@ -389,7 +389,9 @@ The research question is what adding code to the reviewer's context does to dete
 
 - **One bug per pull request (arm 1)** lets N start at 1. With 14 bug files the smallest pull request is already about 37k tokens of the repository's 74k, a 2× range; a single bug file is between about 600 and 15,000 tokens. Detections are also independent, where 14 bugs in one review share its coverage and file order.
 - **The number of bugs never grows with N.** That would change context size and the number of bugs competing for the reviewer's attention at once.
-- **Arm 2 is the bridge.** Without it, arms 1 and 3 differ in two things (bugs per pull request, and mode). Arms 1 and 2 differ only in bug count; arms 2 and 3 only in mode, on identical pull requests and file orders.
+- **Arm 2 stands between the other two.** Without it, arms 1 and 3 differ in bugs per pull request and in mode at once. With it, each difference has a pair of arms, but neither pair is as clean as "differ only in" would suggest:
+  - **Arms 1 and 2 meet at N=34 only.** That is the one size both have. Both stage all 34 files there, in the same mode, so a core bug reviewed alone can be compared with the same bug among 13 others. The two arms order the 34 files differently, 11 of arm 1's 25 bugs are not in arm 2, and arm 1 has no size between 16 and 34, so this is a comparison at one point, not of two curves.
+  - **Arms 2 and 3 differ in the mode, on identical pull requests and file orders, and the mode is a bundle.** Tools or none; access to files outside the pull request; whole numbered files or a diff OpenCode may cut; one model call or many turns; and the parts of the prompt that have to differ. A difference between arms 2 and 3 is a difference between two reviewers, and can't be assigned to any one of these.
 
 ### Choices in the fulldiff mode
 
@@ -401,7 +403,7 @@ The research question is what adding code to the reviewer's context does to dete
 
 ### What the modes do not fix
 
-- **Related and unrelated files are compared across different bugs.** See [Context files first](#context-files-first-in-single-bug-pull-requests-context_first): the six bugs that get a related file at N=2 are not the eight that get an unrelated one.
+- **Related and unrelated files, on the same bug, at one size only.** The twelve bugs with context files are each reviewed at N=2 with the context file and with the control file (see [Control files](#control-files)). Beyond N=2 there is no such pair, and the thirteen bugs without context files have no related file to add.
 - **N in files is a coarse size.** Bug files run from 62 to 1,542 lines. Use `staged_tokens_est`.
 - **The size range is still one small repository** (at most ~74k tokens).
 - **The fulldiff reviewer is a different system**, not a cleaner version of the agentic one: it cannot look anything up. Report the arms side by side; the gap between arms 2 and 3 at the same N is the harness effect.
@@ -443,7 +445,7 @@ The research question is what adding code to the reviewer's context does to dete
 
 **The plan.**
 
-- **Step 1: the two ends, for every bug.** N=1 and N=34, plus N=2 for the twelve bugs with context files. 62 reviews per seed, 186 on three seeds, plus 18 clean controls: 204 reviews.
+- **Step 1: the two ends, for every bug.** N=1 and N=34, plus N=2 for the twelve bugs with context files. 62 reviews per seed, 186 on three seeds, plus 18 clean controls, plus the 36 control-file reviews at N=2 (see [Control files](#control-files)): 240 reviews in 111 experiments.
 - **Step 2: the sizes in between (4, 8, 16), for the bugs the rule picks.** 9 reviews per bug, so at most 198 if all 22 core and extra bugs were picked.
 
 **Why the ends first.** The research question is whether a bug is found less often in a large pull request than in a small one. The two ends measure that directly, for every bug. The middle sizes say *where* between the ends a change happens, which is only a question for a bug that changes.
@@ -477,7 +479,7 @@ The research question is what adding code to the reviewer's context does to dete
 
 **Why the sizes are in the run name.** Step 2 is the same bug, seed and mode with other sizes. `exp.sh` locks the sizes of a `RUN_NAME`, so step 2 must be its own experiment; an `N_LIST` is therefore part of the default name (`...-B26-n1_2_34-s630`, `...-B26-n4_8_16-s630`). The pull requests are the same ones a single six-size experiment would build: the files at each size are the first N of one seeded order, and the review order is seeded from `ORDER_KEY`, the workspace name and the repeat. None of these depends on which sizes are built together. Checked for one bug by building it both ways: same staged files, same order seeds.
 
-**Clean controls.** A clean N=1 pull request is one file, the same for every bug in it and every seed, so step 1 runs it once per distinct bug file: 18 reviews. One review per file gives a count of false positives, not a rate. The clean control at N=34 is arm 2's.
+**Clean controls.** A clean N=1 pull request is one file, the same for every bug in it and every seed, so step 1 runs it once per distinct bug file: 18 reviews. One review per file gives a count of false positives, not a rate. The clean control at N=34 is arm 2's. ("Clean controls" are pull requests without a bug; "control files" are the unrelated files added in place of a context file. They are different things.)
 
 ## File order in the pull request
 

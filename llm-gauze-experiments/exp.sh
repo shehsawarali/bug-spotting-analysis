@@ -487,12 +487,18 @@ PY
 }
 
 cmd_score() {
-  out=""
-  if [ "${1:-}" = "--out" ]; then
-    [ $# -ge 2 ] || die "--out needs a folder"
-    out="$2"; shift 2
-  fi
-  dirs=("$@"); [ ${#dirs[@]} -eq 0 ] && dirs=("$RESULTS")
+  out=""; dirs=()
+  while [ $# -gt 0 ]; do   # --out may come before or after the folders
+    case "$1" in
+      --out) [ $# -ge 2 ] || die "--out needs a folder"; out="$2"; shift 2 ;;
+      -*)    die "score: unknown option $1 (usage: ./exp.sh score [--out dir] [results-dir ...])" ;;
+      *)     dirs+=("$1"); shift ;;
+    esac
+  done
+  [ ${#dirs[@]} -eq 0 ] && dirs=("$RESULTS")
+  for d in "${dirs[@]}"; do
+    [ -e "$d" ] || die "score: no such results folder: $d"
+  done
   # One experiment's tables go in its own results folder. Tables over several experiments go in
   # scores/ (or --out): written into the first folder named, they would replace that experiment's
   # own tables, and with results/* the first folder is whichever sorts first.

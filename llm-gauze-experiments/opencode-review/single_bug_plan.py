@@ -17,6 +17,9 @@ step1  The two ends of the size range, for every bug in the suite: N=1 (the bug 
        added). One clean N=1 control per distinct bug file, on the first seed only: a clean
        N=1 pull request is that one file, so it is the same for every bug in the file and
        for every seed.
+       Then, for every bug with context files, the same N=2 pull request with its control
+       file (an unrelated file of similar size) in place of the context file. All of
+       them are run, so nothing about these is chosen after seeing results.
 
 step2  The sizes in between (4, 8, 16), only for the bugs whose step-1 results leave
        something to measure. The rule is fixed in advance (rationale.md, "The single-bug
@@ -78,7 +81,8 @@ def step1_sizes(bug: dict) -> tuple[int, ...]:
 
 
 def step1(bugs: list[dict], seeds: list[int]) -> list[dict]:
-    """One experiment per bug and seed; the clean N=1 control once per distinct bug file."""
+    """One experiment per bug and seed, with the clean N=1 control once per distinct bug file;
+    then one control-file experiment (N=2) per seed for every bug with context files."""
     plan, clean_done = [], set()
     for seed in seeds:
         for bug in bugs:
@@ -87,6 +91,11 @@ def step1(bugs: list[dict], seeds: list[int]) -> list[dict]:
                 clean_done.add(bug["file"])
             plan.append({"seed": seed, "bug": bug["id"], "sizes": step1_sizes(bug),
                          "clean_sizes": (N_ALONE,) if clean else ()})
+    for seed in seeds:
+        for bug in bugs:
+            if bug.get("context_files"):
+                plan.append({"seed": seed, "bug": bug["id"], "sizes": (N_WITH_CONTEXT,),
+                             "clean_sizes": (), "first": "control"})
     return plan
 
 
@@ -218,8 +227,11 @@ def reviews(plan: list[dict]) -> int:
 def command(entry: dict) -> str:
     """One experiment as one shell line. REPEATS is pinned: the step-2 rule counts reviews."""
     sizes, clean = (" ".join(map(str, entry[k])) for k in ("sizes", "clean_sizes"))
+    # CONTEXT_FIRST is spelled out too: a value left in the caller's shell would build other
+    # pull requests under the same plan.
+    first = entry.get("first") or "auto"
     return (f'(export MODE=fulldiff REPEATS=1 SEED={entry["seed"]} BUG_SET={entry["bug"]} '
-            f'N_LIST="{sizes}" CLEAN_NS="{clean}"; ./exp.sh build && ./exp.sh run --wait)')
+            f'CONTEXT_FIRST={first} N_LIST="{sizes}" CLEAN_NS="{clean}"; ./exp.sh build && ./exp.sh run --wait)')
 
 
 def main() -> int:
@@ -244,8 +256,10 @@ def main() -> int:
             ap.error("step1 takes no results folders")
         plan = step1(bugs, args.seeds)
         clean = sum(len(e["clean_sizes"]) for e in plan)
-        print(f"# step 1: {len(bugs)} bugs x {len(args.seeds)} seeds = {len(plan)} experiments, "
-              f"{reviews(plan)} reviews ({reviews(plan) - clean} with a bug, {clean} clean controls)")
+        control = [e for e in plan if e.get("first") == "control"]
+        print(f"# step 1: {len(plan)} experiments, {reviews(plan)} reviews "
+              f"({reviews(plan) - clean - reviews(control)} of a bug at its sizes, {clean} clean controls, "
+              f"{reviews(control)} with the control file at N={N_WITH_CONTEXT})")
     else:
         if not args.results:
             ap.error("step2 needs the results folders of step 1, e.g. results/*")

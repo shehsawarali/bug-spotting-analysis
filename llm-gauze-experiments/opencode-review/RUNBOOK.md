@@ -8,7 +8,7 @@ The study has three arms (README, "The three arms"), chosen with `MODE`, `BUG_SE
 
 | Arm | Bugs per pull request | Settings | Experiments |
 |---|---|---|---|
-| 1 | 1 (each of the 25 bugs) | `MODE=fulldiff BUG_SET=<one ID> N_LIST=...`, from the printed plan | one per bug and seed: 75 in step 1 |
+| 1 | 1 (each of the 25 bugs) | `MODE=fulldiff BUG_SET=<one ID> N_LIST=...`, from the printed plan | 111 in step 1: one per bug and seed, and one control-file run per seed for the 12 bugs with context files |
 | 2 | 14 | `MODE=fulldiff` | one per seed: 3 |
 | 3 | 14 | the defaults (agentic) | one per seed: 3 |
 
@@ -101,8 +101,9 @@ To score several experiments together, pass their folders:
 ./exp.sh score results/*
 ```
 
-- The tables then go to `scores/` (or `--out <folder>`), not into any experiment's folder. Arms are kept apart in the printed summary, and low-severity bugs get their own.
-- Folders with nothing to score are passed over. A review of a bug the current suite does not have is skipped with a message: it was made with another version of the suite (the results under `results/qwen3.8-flash/` are from the first one).
+- The tables then go to `scores/`, not into any experiment's folder. `scores/` is scratch: git-ignored, and overwritten by every such call. If the user wants a set of tables kept, score with `--out <folder>` (before or after the folders) and tell them where it is.
+- The printed summary keeps the arms apart, and gives low-severity bugs and control-file runs (arm 1, an unrelated file at N=2) their own headings.
+- Only reviews directly inside a folder you pass are read (`<folder>/<workspace>/r1.json`). The old results under `results/qwen3.8-flash/` lie three folders deeper, so `results/*` does not reach them and nothing is printed about them. They were made with the first bug suite; if their folders are passed directly, each review of a bug the current suite does not have is skipped with a message.
 - In the single-bug arm the mean recall by N is not a curve once step 2 has run, because the middle sizes hold only some bugs. The summary says so; use the per-bug grid.
 
 Three things in the output are for the user to judge, not for you:
@@ -138,7 +139,8 @@ For arm 1, take the first command line of `step1.sh` and run it with `./exp.sh r
 for s in 630 632 637; do SEED=$s ./exp.sh build && SEED=$s ./exp.sh run; done
 for s in 630 632 637; do MODE=fulldiff SEED=$s ./exp.sh build && MODE=fulldiff SEED=$s ./exp.sh run; done
 
-# Arm 1, step 1: 75 experiments, 204 reviews, two experiments at a time, detached.
+# Arm 1, step 1: 111 experiments, 240 reviews, two experiments at a time, detached.
+# With the six batches above that is eight reviews on the model at once.
 nohup sh -c "tr '\n' '\0' < step1.sh | xargs -0 -n 1 -P 2 sh -c" > step1.log 2>&1 &
 ```
 
@@ -149,15 +151,17 @@ SEED=630 ./exp.sh status                 # arm 3; repeat for 632 and 637
 MODE=fulldiff SEED=630 ./exp.sh status   # arm 2; repeat for 632 and 637
 
 # Arm 1
-grep -c '^results in' step1.log                                        # experiments finished, of 75
-grep -l '"status": "ok"' results/*-fulldiff-B*/*/r1.json | wc -l       # reviews finished, of 204
-grep -L '"status": "ok"' results/*-fulldiff-B*/*/r1.json               # reviews that did not end ok
+grep -c '^results in' step1.log                                          # experiments finished, of 111
+grep -l '"status": "ok"' results/*-fulldiff-*-n*/*/r1.json | wc -l       # reviews finished, of 240
+grep -L '"status": "ok"' results/*-fulldiff-*-n*/*/r1.json               # reviews that did not end ok
 grep -n 'STOP\|error:' step1.log                                       # anything that stopped
 ```
 
 - An experiment that failed can be run again by repeating its line from `step1.sh`. The whole file can be run again too: workspaces that exist and reviews that finished are skipped.
 - To stop arm 1, end the `xargs` process, then `./exp.sh stop` with the settings of each experiment still running.
 - The user must keep the computer awake and online for as long as the batches run.
+
+The arm 1 folders are the ones with `-n<sizes>` in their name; the 36 control-file runs have `-control-` as well (`...-fulldiff-control-B26-n2-s630`).
 
 **e. When all of it has finished,** score everything (`./exp.sh score results/*`), show the user the summary and the two hand-check lists, and go on to section 7.
 
@@ -174,7 +178,7 @@ Show the user every line of `step2.sh` that starts with `#`. Each bug has a deci
 - **`yes` / `no`**: decided by the rule.
 - **`undecided`**: the bug does not have exactly three step-1 reviews at each end. With fewer, finish step 1 (rerun `step1.sh`) and print the plan again. With more, something else is being counted; report it.
 - **`check`**: a review missed the bug's lines but has a finding close by, and the decision depends on whether that finding describes the bug. Show the user the review file named on the line and the finding's explanation in it. They rule on it; you then print the plan again with `--credit <that r1.json>` or `--miss <that r1.json>`. Never pass either on your own judgement.
-- **`not counted`** lines name results folders left out: for their seed, suite version or model, or because they are not an experiment's folder. The last is expected for the old results under `results/qwen3.8-flash/`. If `step2` stops because the folders hold more than one reviewer setup, ask the user which model to count and pass `--model`.
+- **`not counted`** lines name results folders left out: for their seed, suite version or model, or because they are not an experiment's folder. The last is expected for the old results under `results/qwen3.8-flash/`. Control-file runs are not part of the rule and are passed over without a line. If `step2` stops because the folders hold more than one reviewer setup, ask the user which model to count and pass `--model`.
 
 Run `step2.sh` only when no bug is `undecided` or `check` and the user has said to go ahead. Start it detached, as in section 6:
 
