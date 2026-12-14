@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B13_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B13"
+  ],
+  "staged_lines": 1086,
+  "staged_tokens_est": 9759,
+  "context_staged": {
+    "B13": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 5038444466086530898,
+  "presented_order": [
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/projection.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/base.py",
+    "source/app/main.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:17:20+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 56.8,
+  "prompt_chars": 45554,
+  "prompt_sha256": "cca341e0ce4b77fdc3975f54375b6a983e6b059f812a09c6d3056ad326a7efe5",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "explanation": "payload_objects returns on json.JSONDecodeError before reaching the SSE-parsing fallback at lines 162-174, so raw SSE streams (which are not valid JSON) yield no objects at all; the SSE branch is effectively dead code (only reachable when the string parses to JSON null). This makes decode_body return {}, response_messages return [], and tool_calls miss tool calls for streamed recordings."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B13": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 5064,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 15804,
+    "peak_context": 20874
+  },
+  "cost_usd": 0.005542,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 153, \"explanation\": \"payload_objects returns on json.JSONDecodeError before reaching the SSE-parsing fallback at lines 162-174, so raw SSE streams (which are not valid JSON) yield no objects at all; the SSE branch is effectively dead code (only reachable when the string parses to JSON null). This makes decode_body return {}, response_messages return [], and tool_calls miss tool calls for streamed recordings.\"}\nDONE"
+}

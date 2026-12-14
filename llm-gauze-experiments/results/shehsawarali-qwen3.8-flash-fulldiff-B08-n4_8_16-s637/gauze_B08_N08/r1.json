@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B08_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B08"
+  ],
+  "staged_lines": 1635,
+  "staged_tokens_est": 15406,
+  "context_staged": {
+    "B08": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 1889567990659694458,
+  "presented_order": [
+    "source/app/analysis/filters.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/config.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/base.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:15:22+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 65.6,
+  "prompt_chars": 70862,
+  "prompt_sha256": "4b3c0642c13730425b9caa909a46ba031bbb196db5905b53e58f6dc2f1b9db15",
+  "findings": [
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 64,
+      "explanation": "Context-window matching is not case-insensitive despite the docs/comments promising it. self.markers are stored lowercased (line 56), but matches() does `marker in text` against the raw, un-lowered text passed from diagnose_exception (`str(exc)`) and diagnose_status (`_decode(body)`). Any upstream message whose casing differs from the lowercase markers (e.g. 'Maximum Context Length' or 'Context Window Exceeded') will not be detected, so the overflow is misrouted to the retry path instead of failing fast."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B08": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 5576,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 23614,
+    "peak_context": 29196
+  },
+  "cost_usd": 0.007344,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/context.py\", \"line\": 64, \"explanation\": \"Context-window matching is not case-insensitive despite the docs/comments promising it. self.markers are stored lowercased (line 56), but matches() does `marker in text` against the raw, un-lowered text passed from diagnose_exception (`str(exc)`) and diagnose_status (`_decode(body)`). Any upstream message whose casing differs from the lowercase markers (e.g. 'Maximum Context Length' or 'Context Window Exceeded') will not be detected, so the overflow is misrouted to the retry path instead of failing fast.\"}\nDONE"
+}

@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B29_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B29"
+  ],
+  "staged_lines": 1174,
+  "staged_tokens_est": 11301,
+  "context_staged": {
+    "B29": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7528767705915117705,
+  "presented_order": [
+    "source/app/remediation/retry.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/loop.py",
+    "source/app/analysis/classify.py",
+    "source/app/__init__.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:39:04+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 118.2,
+  "prompt_chars": 52215,
+  "prompt_sha256": "f20a1de4398c5cd4beaf63d96a33a92b836717db33dd711e7fc60df07c237d7c",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta unconditionally writes every field from chunk_meta, including None values, despite its docstring stating it merges 'non-None metadata fields'. Since _extract_stream_chunk always emits all keys (e.g. 'role' is only set on the first delta and None on later chunks; 'id'/'model'/'created'/'usage' can be None on some chunks), later chunks clobber previously accumulated metadata with None, so outcome.meta['role'] ends up None instead of 'assistant', producing an incorrect assembled turn."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B29": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 12233,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 17172,
+    "peak_context": 29411
+  },
+  "cost_usd": 0.009185,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta unconditionally writes every field from chunk_meta, including None values, despite its docstring stating it merges 'non-None metadata fields'. Since _extract_stream_chunk always emits all keys (e.g. 'role' is only set on the first delta and None on later chunks; 'id'/'model'/'created'/'usage' can be None on some chunks), later chunks clobber previously accumulated metadata with None, so outcome.meta['role'] ends up None instead of 'assistant', producing an incorrect assembled turn.\"}\nDONE"
+}

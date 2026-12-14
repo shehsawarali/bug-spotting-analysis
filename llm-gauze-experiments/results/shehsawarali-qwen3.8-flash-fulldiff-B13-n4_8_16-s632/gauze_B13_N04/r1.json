@@ -1,0 +1,84 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B13_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B13"
+  ],
+  "staged_lines": 1916,
+  "staged_tokens_est": 17500,
+  "context_staged": {
+    "B13": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2649270009499790207,
+  "presented_order": [
+    "source/app/analysis/classify.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/prompt_trim.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:47:56+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 357.7,
+  "prompt_chars": 80762,
+  "prompt_sha256": "ac3b74743a2fa8eea2154c485dca0800b9a3e22d5e4ee2ed622b0d1b6cb882ae",
+  "findings": [
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 317,
+      "explanation": "upstream_failures.by_error_type reports errors_by_type, which is accumulated over every non-success attempt (http_error and context_window_exceeded included at lines 254-256), not just outcome == \"upstream_failure\". Transport error types from non-upstream failures are therefore misattributed to upstream_failures, while the sibling count/by_reason keys are correctly upstream-only."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 434,
+      "explanation": "The else branch labels any request with no error attempts, no passes and no final record as \"clean\", so a run that ended in a watchdog abort (e.g. loop_aborted with no remediation fired and never delivered) is counted in totals[\"resolved\"] instead of being flagged unresolved \u2014 a request that never delivered a response is reported as resolved."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B13": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 35825,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 26472,
+    "peak_context": 62303
+  },
+  "cost_usd": 0.022133,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/digests.py\", \"line\": 317, \"explanation\": \"upstream_failures.by_error_type reports errors_by_type, which is accumulated over every non-success attempt (http_error and context_window_exceeded included at lines 254-256), not just outcome == \\\"upstream_failure\\\". Transport error types from non-upstream failures are therefore misattributed to upstream_failures, while the sibling count/by_reason keys are correctly upstream-only.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 434, \"explanation\": \"The else branch labels any request with no error attempts, no passes and no final record as \\\"clean\\\", so a run that ended in a watchdog abort (e.g. loop_aborted with no remediation fired and never delivered) is counted in totals[\\\"resolved\\\"] instead of being flagged unresolved \u2014 a request that never delivered a response is reported as resolved.\"}\nDONE"
+}

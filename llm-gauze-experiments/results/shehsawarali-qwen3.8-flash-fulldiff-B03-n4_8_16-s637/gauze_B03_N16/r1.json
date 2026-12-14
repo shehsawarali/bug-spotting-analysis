@@ -1,0 +1,94 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 4746,
+  "staged_tokens_est": 45358,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 17988742398612141163,
+  "presented_order": [
+    "source/app/analysis/pipeline.py",
+    "source/app/config_docs.py",
+    "source/app/config.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/analysis/filters.py",
+    "source/app/proxy.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/coast.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:20:24+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 365.4,
+  "prompt_chars": 206480,
+  "prompt_sha256": "6e704986ca56e4a83f050339e378b5061aa96b8f3e8076a2225bebb6fecff6d0",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`request_payload = json.loads(current_body)` runs without try/except in the streaming path, which is entered for any chat-completion request when a streaming feature is enabled. An empty or non-JSON body (which the buffered path forwards gracefully, and which `_apply_prompt_trim`/`_apply_overflow_guard` already tolerate) raises an uncaught JSONDecodeError \u2192 500 instead of a proper upstream/error response. Valid JSON that is not an object (e.g. `[]`) parses fine but is then handed to `_first_applicable_step`, whose steps call `request_body.get(...)` (see coast.py:106), crashing with AttributeError."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 2,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 32714,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 63584,
+    "peak_context": 96304
+  },
+  "cost_usd": 0.028093,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "Looking at each file for runtime correctness issues.\n\nTracing the streaming path in `proxy.py`: `forward` routes any chat-completion request into `_forward_streaming` when a streaming feature is on, but the body is never validated to be a JSON object. In `_apply_prompt_trim` and `_apply_overflow_guard`, non-JSON bodies are caught and returned untouched, but at line 860 `request_payload = json.loads(current_body)` is unguarded, and the resulting value is then passed to ladder steps (e.g. `CoastPolicy.applies` at `coast.py:106`, which calls `request_body.get(\"tools\")`).\n\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`request_payload = json.loads(current_body)` runs without try/except in the streaming path, which is entered for any chat-completion request when a streaming feature is enabled. An empty or non-JSON body (which the buffered path forwards gracefully, and which `_apply_prompt_trim`/`_apply_overflow_guard` already tolerate) raises an uncaught JSONDecodeError \u2192 500 instead of a proper upstream/error response. Valid JSON that is not an object (e.g. `[]`) parses fine but is then handed to `_first_applicable_step`, whose steps call `request_body.get(...)` (see coast.py:106), crashing with AttributeError.\"}\nDONE"
+}

@@ -1,0 +1,101 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B29_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B29"
+  ],
+  "staged_lines": 4415,
+  "staged_tokens_est": 42954,
+  "context_staged": {
+    "B29": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7097378010831314629,
+  "presented_order": [
+    "source/app/config_docs.py",
+    "source/app/pipeline.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/proxy.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/context.py",
+    "source/app/config.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/classify.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:43:49+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 173.8,
+  "prompt_chars": 195176,
+  "prompt_sha256": "779427584eb5bca8f9d6bc6c2062c6e86b78e9fde63934ea38822a62c36204f1",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta overwrites accumulator fields with None despite its docstring saying it merges only non-None values (last non-None wins). Chunks whose delta has no role/finish_reason, and especially the trailing usage-only chunk that OpenAI/LiteLLM emit with stream_options include_usage (empty choices => finish_reason None), reset meta['finish_reason'] and meta['role'] to None after a real value was set. This defeats _classify_length (finish_reason=='length' lost), makes proxy default a truncated turn's finish_reason to 'stop', and breaks the coast/empty-stop triggers that require finish_reason=='stop'."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "_streaming_feature_enabled() omits settings.empty_stop_detection_enabled, but EmptyStopPolicy is a ladder rung only consulted in _forward_streaming. If empty-stop detection is the only streaming feature enabled, the streaming path is never entered and the feature silently does nothing, contradicting its own docstring that the path must be entered whenever any streaming feature is on."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) crashes with an unhandled JSONDecodeError when a client POSTs an empty or malformed body to /chat/completions while any streaming feature is enabled (the default). _ensure_stream/_client_wants_stream/_apply_overflow_guard all deliberately tolerate non-JSON bodies and the buffered path proxies them, so instead of forwarding to the upstream the gateway raises a 500 without recording; a valid-JSON-but-non-dict body (e.g. a list) likewise crashes later in step.applies via request_body.get()."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B29": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 16831,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 59601,
+    "peak_context": 76438
+  },
+  "cost_usd": 0.019832,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta overwrites accumulator fields with None despite its docstring saying it merges only non-None values (last non-None wins). Chunks whose delta has no role/finish_reason, and especially the trailing usage-only chunk that OpenAI/LiteLLM emit with stream_options include_usage (empty choices => finish_reason None), reset meta['finish_reason'] and meta['role'] to None after a real value was set. This defeats _classify_length (finish_reason=='length' lost), makes proxy default a truncated turn's finish_reason to 'stop', and breaks the coast/empty-stop triggers that require finish_reason=='stop'.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"_streaming_feature_enabled() omits settings.empty_stop_detection_enabled, but EmptyStopPolicy is a ladder rung only consulted in _forward_streaming. If empty-stop detection is the only streaming feature enabled, the streaming path is never entered and the feature silently does nothing, contradicting its own docstring that the path must be entered whenever any streaming feature is on.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) crashes with an unhandled JSONDecodeError when a client POSTs an empty or malformed body to /chat/completions while any streaming feature is enabled (the default). _ensure_stream/_client_wants_stream/_apply_overflow_guard all deliberately tolerate non-JSON bodies and the buffered path proxies them, so instead of forwarding to the upstream the gateway raises a 500 without recording; a valid-JSON-but-non-dict body (e.g. a list) likewise crashes later in step.applies via request_body.get().\"}\nDONE"
+}

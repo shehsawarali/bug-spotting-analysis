@@ -1,0 +1,93 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 3384,
+  "staged_tokens_est": 32607,
+  "context_staged": {
+    "B21": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 10948998022914883719,
+  "presented_order": [
+    "source/app/recorder.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/__init__.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/extract.py",
+    "source/app/analysis/classify.py",
+    "source/app/main.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/config.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/stall.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:06:13+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 201.6,
+  "prompt_chars": 148151,
+  "prompt_sha256": "f08cf5a076f93cf4a854f02b81c0338349eb5586e06b58dbb546c7baba20d8d4",
+  "findings": [
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns the entire first line of the tool content with no cap at self.threshold. The truncation path is supposed to produce a result bounded by the threshold (config/class docs say 'the first line, capped at the threshold' / 'bounded prefix'), but when a tool result is a single oversized line (e.g. a large base64 or one-line JSON) the first line exceeds threshold, so the rewritten content is never reduced and the context is not reclaimed, defeating the feature."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 16136,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 46374,
+    "peak_context": 62516
+  },
+  "cost_usd": 0.01686,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns the entire first line of the tool content with no cap at self.threshold. The truncation path is supposed to produce a result bounded by the threshold (config/class docs say 'the first line, capped at the threshold' / 'bounded prefix'), but when a tool result is a single oversized line (e.g. a large base64 or one-line JSON) the first line exceeds threshold, so the rewritten content is never reduced and the context is not reclaimed, defeating the feature.\"}\nDONE"
+}

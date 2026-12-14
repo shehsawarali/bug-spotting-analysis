@@ -1,0 +1,87 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 2036,
+  "staged_tokens_est": 19585,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 9991120685935172360,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/verdicts.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:12:36+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 263.1,
+  "prompt_chars": 90252,
+  "prompt_sha256": "f0cb645367c7197a746823f627668dabf4ca3f95033cb49eb4473659c5d35549",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`request_payload = json.loads(current_body)` runs with no try/except on the very first iteration, where `current_body` is the client's raw request body. The streaming path is entered for any chat-completion path (`_is_chat_completion` is purely string-based), and the upstream transforms (`_apply_prompt_trim`, `_apply_overflow_guard`, `_ensure_stream`) all deliberately tolerate non-JSON bodies and forward them untouched. An empty or non-JSON body therefore reaches this line and raises an unhandled `json.JSONDecodeError`, crashing the request (500) instead of forwarding it, whereas the buffered path handles the same body fine."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1521,
+      "explanation": "`mutated = bool(cleanup_changes or tool_changes)` decides whether the SSE is rebuilt from cleaned values or the raw upstream lines are passed through. When `extract_outcome == \"exhausted\"` the code drops the internal read-tool calls (`tool_calls = None`, line 1446), but if the final turn also carries non-empty content no placeholder is appended to `cleanup_changes` and no `tool_changes` are produced, so `mutated` stays False. A streaming client then receives `result.sse_lines` verbatim (line 1528), which still contain the tool-call deltas that were supposed to be suppressed \u2014 the internal tool calls leak to the client."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 22417,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 28580,
+    "peak_context": 51003
+  },
+  "cost_usd": 0.016253,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`request_payload = json.loads(current_body)` runs with no try/except on the very first iteration, where `current_body` is the client's raw request body. The streaming path is entered for any chat-completion path (`_is_chat_completion` is purely string-based), and the upstream transforms (`_apply_prompt_trim`, `_apply_overflow_guard`, `_ensure_stream`) all deliberately tolerate non-JSON bodies and forward them untouched. An empty or non-JSON body therefore reaches this line and raises an unhandled `json.JSONDecodeError`, crashing the request (500) instead of forwarding it, whereas the buffered path handles the same body fine.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1521, \"explanation\": \"`mutated = bool(cleanup_changes or tool_changes)` decides whether the SSE is rebuilt from cleaned values or the raw upstream lines are passed through. When `extract_outcome == \\\"exhausted\\\"` the code drops the internal read-tool calls (`tool_calls = None`, line 1446), but if the final turn also carries non-empty content no placeholder is appended to `cleanup_changes` and no `tool_changes` are produced, so `mutated` stays False. A streaming client then receives `result.sse_lines` verbatim (line 1528), which still contain the tool-call deltas that were supposed to be suppressed \u2014 the internal tool calls leak to the client.\"}\nDONE"
+}

@@ -1,0 +1,99 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 4262,
+  "staged_tokens_est": 41534,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7206610444295964738,
+  "presented_order": [
+    "source/app/analysis/classify.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/__init__.py",
+    "source/app/recorder.py",
+    "source/app/analysis/cli.py",
+    "source/app/main.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/proxy.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/config.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/runaway.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:08:05+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 196.6,
+  "prompt_chars": 188782,
+  "prompt_sha256": "538169bf6a3e551858c3787b087ec407a97d7a869f4dd640065bc82149d0526a",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1118,
+      "explanation": "The _StreamResult returned for a content verdict populates only response/loop_verdict/loop_stream/outcome, so its attempt/status/duration/max_attempts/meta fall back to the dataclass defaults. _record_runaway_pass and _record_loop_retry_pass (called from _forward_streaming for such a verdict) then record status=None, duration=0.0 and max_attempts=1 regardless of the real values, producing incorrect records."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1106,
+      "explanation": "telemetry.incr(\"requests_total\", {\"outcome\": route.outcome}) fires inside _stream_once for every loop/stall/runaway verdict, but the ladder in _forward_streaming may then remediate the loop and eventually call _finalize_success, which increments requests_total again with outcome \"success\". A single request that looped-then-succeeded is thus double counted, contradicting the metric's documented meaning (final outcome)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 21140,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 57936,
+    "peak_context": 79082
+  },
+  "cost_usd": 0.021524,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1118, \"explanation\": \"The _StreamResult returned for a content verdict populates only response/loop_verdict/loop_stream/outcome, so its attempt/status/duration/max_attempts/meta fall back to the dataclass defaults. _record_runaway_pass and _record_loop_retry_pass (called from _forward_streaming for such a verdict) then record status=None, duration=0.0 and max_attempts=1 regardless of the real values, producing incorrect records.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1106, \"explanation\": \"telemetry.incr(\\\"requests_total\\\", {\\\"outcome\\\": route.outcome}) fires inside _stream_once for every loop/stall/runaway verdict, but the ladder in _forward_streaming may then remediate the loop and eventually call _finalize_success, which increments requests_total again with outcome \\\"success\\\". A single request that looped-then-succeeded is thus double counted, contradicting the metric's documented meaning (final outcome).\"}\nDONE"
+}

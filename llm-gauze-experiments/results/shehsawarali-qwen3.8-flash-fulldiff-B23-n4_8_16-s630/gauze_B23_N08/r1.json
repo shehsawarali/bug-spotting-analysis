@@ -1,0 +1,93 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B23_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B23"
+  ],
+  "staged_lines": 948,
+  "staged_tokens_est": 8660,
+  "context_staged": {
+    "B23": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 8174892201614595201,
+  "presented_order": [
+    "source/app/analysis/classify.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/__init__.py",
+    "source/app/remediation/loop.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/retry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:37:40+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 408.6,
+  "prompt_chars": 40530,
+  "prompt_sha256": "3eca99ff12a728fea8230efaacf01c474b95a187010b9513355439f17c603471",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 197,
+      "explanation": "_message_lists extracts choices[].message but ignores choices[].delta, so raw SSE streamed responses do not yield assistant messages or tool calls, producing empty or incomplete results."
+    },
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 87,
+      "explanation": "_parse_line returns any parsed JSON value, including lists/strings/numbers; _iter_file then calls _timestamp on it and record.get raises AttributeError even though non-object lines should be skipped."
+    },
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 76,
+      "explanation": "The byte gate uses len(self._buffer), which counts characters rather than UTF-8 bytes; non-ASCII streams arm and window at the wrong byte volume, causing missed or incorrect loop detection."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B23": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 39804,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 14192,
+    "peak_context": 54002
+  },
+  "cost_usd": 0.021547,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 197, \"explanation\": \"_message_lists extracts choices[].message but ignores choices[].delta, so raw SSE streamed responses do not yield assistant messages or tool calls, producing empty or incomplete results.\"}\n{\"file\": \"source/app/analysis/reader.py\", \"line\": 87, \"explanation\": \"_parse_line returns any parsed JSON value, including lists/strings/numbers; _iter_file then calls _timestamp on it and record.get raises AttributeError even though non-object lines should be skipped.\"}\n{\"file\": \"source/app/remediation/loop.py\", \"line\": 76, \"explanation\": \"The byte gate uses len(self._buffer), which counts characters rather than UTF-8 bytes; non-ASCII streams arm and window at the wrong byte volume, causing missed or incorrect loop detection.\"}\nDONE"
+}

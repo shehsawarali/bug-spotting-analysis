@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B14_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B14"
+  ],
+  "staged_lines": 876,
+  "staged_tokens_est": 8055,
+  "context_staged": {
+    "B14": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15026921052310839397,
+  "presented_order": [
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/__init__.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:15:47+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 109.0,
+  "prompt_chars": 37792,
+  "prompt_sha256": "b39809e713c914c2438bb7c9c1291e44bcb90cb47e616d45cac028e4dc265a7c",
+  "findings": [
+    {
+      "file": "source/app/remediation/deadlines.py",
+      "line": 62,
+      "explanation": "wait_for_total raises HeaderTimeoutError instead of TotalDeadlineError when a total-deadline timeout occurs, so callers that distinguish header vs total deadline failures (per the module docstring) receive the wrong exception type and the wrong reason attribute"
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B14": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 11576,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 13300,
+    "peak_context": 24882
+  },
+  "cost_usd": 0.008102,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/deadlines.py\", \"line\": 62, \"explanation\": \"wait_for_total raises HeaderTimeoutError instead of TotalDeadlineError when a total-deadline timeout occurs, so callers that distinguish header vs total deadline failures (per the module docstring) receive the wrong exception type and the wrong reason attribute\"}\nDONE"
+}

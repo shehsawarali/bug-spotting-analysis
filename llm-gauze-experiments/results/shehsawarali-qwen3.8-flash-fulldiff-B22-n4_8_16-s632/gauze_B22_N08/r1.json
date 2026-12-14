@@ -1,0 +1,86 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 2442,
+  "staged_tokens_est": 23838,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6220774978373801752,
+  "presented_order": [
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/__init__.py",
+    "source/app/telemetry.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:04:43+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 85.0,
+  "prompt_chars": 109202,
+  "prompt_sha256": "633bc8b436e6f36042294b7b43f736e3520f126db3a1f495011a4ec0518cb824",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 32,
+      "explanation": "The metric name registered here is 'runaway_aborts_total', but the runaway route in verdicts.py increments 'runaway_reasoning_aborts_total' (the name that matches the other routes' stem convention: loop_aborted\u2192loop_aborts_total, stalled\u2192stall_aborts_total). render_prometheus only emits counters whose name appears in _METRICS, so runaway aborts never appear in the /metrics output even though they are recorded in memory."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 8261,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 33997,
+    "peak_context": 42264
+  },
+  "cost_usd": 0.010683,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 32, \"explanation\": \"The metric name registered here is 'runaway_aborts_total', but the runaway route in verdicts.py increments 'runaway_reasoning_aborts_total' (the name that matches the other routes' stem convention: loop_aborted\u2192loop_aborts_total, stalled\u2192stall_aborts_total). render_prometheus only emits counters whose name appears in _METRICS, so runaway aborts never appear in the /metrics output even though they are recorded in memory.\"}\nDONE"
+}

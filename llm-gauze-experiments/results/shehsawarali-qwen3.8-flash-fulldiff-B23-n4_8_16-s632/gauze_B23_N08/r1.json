@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B23_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B23"
+  ],
+  "staged_lines": 1912,
+  "staged_tokens_est": 18090,
+  "context_staged": {
+    "B23": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 13950694437861114360,
+  "presented_order": [
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/extract.py",
+    "source/app/config_docs.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/base.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/empty_stop.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:08:47+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 139.2,
+  "prompt_chars": 82925,
+  "prompt_sha256": "f2f0f0d96e1b0dae84375aa01e6a8477aad60eb3df8402d3fe0db7c21d44216a",
+  "findings": [
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 153,
+      "explanation": "BRANCH token handling is wrong: in the re parser a BRANCH node's value is a list of alternatives (each a list of tokens), so the first alternative is value[0]. The code uses value[1][0], which selects a single token tuple (the first token of the *second* alternative) instead of a token list. Iterating that tuple raises TypeError inside _generate_witness, which _witness_for swallows, so witness generation silently fails for every pattern containing alternation (|). Such rules then skip the load-time idempotence check via the fallback path, allowing a non-idempotent sub/replace rule with an alternation pattern to pass validation and break the byte-identical prompt-prefix guarantee."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B23": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 13700,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 26838,
+    "peak_context": 40544
+  },
+  "cost_usd": 0.011808,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 153, \"explanation\": \"BRANCH token handling is wrong: in the re parser a BRANCH node's value is a list of alternatives (each a list of tokens), so the first alternative is value[0]. The code uses value[1][0], which selects a single token tuple (the first token of the *second* alternative) instead of a token list. Iterating that tuple raises TypeError inside _generate_witness, which _witness_for swallows, so witness generation silently fails for every pattern containing alternation (|). Such rules then skip the load-time idempotence check via the fallback path, allowing a non-idempotent sub/replace rule with an alternation pattern to pass validation and break the byte-identical prompt-prefix guarantee.\"}\nDONE"
+}
