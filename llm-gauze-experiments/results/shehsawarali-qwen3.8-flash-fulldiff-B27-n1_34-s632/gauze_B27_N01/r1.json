@@ -1,0 +1,76 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B27_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B27"
+  ],
+  "staged_lines": 124,
+  "staged_tokens_est": 1280,
+  "context_staged": {
+    "B27": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 5118913085040352002,
+  "presented_order": [
+    "source/app/remediation/coast.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T11:37:18+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 19.0,
+  "prompt_chars": 7038,
+  "prompt_sha256": "9b26160a5a9f5f863a7d2abbddb4ba23dd8fa66aba7e78a102fbef8ee69ba3b6",
+  "findings": [
+    {
+      "file": "source/app/remediation/coast.py",
+      "line": 120,
+      "explanation": "dict(request_body) is a shallow copy, so body.get(\"messages\") returns the SAME list object referenced by the caller's request_body. The subsequent messages.append(...) calls mutate that original list in place, directly contradicting the method/docstring contract ('without mutating the input') and corrupting the caller's request body (e.g. across retry iterations or logging that reuses the body). The list must be copied, e.g. messages = list(body.get(\"messages\") or [])."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B27": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 1502,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 3996,
+    "peak_context": 5504
+  },
+  "cost_usd": 0.001506,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/coast.py\", \"line\": 120, \"explanation\": \"dict(request_body) is a shallow copy, so body.get(\\\"messages\\\") returns the SAME list object referenced by the caller's request_body. The subsequent messages.append(...) calls mutate that original list in place, directly contradicting the method/docstring contract ('without mutating the input') and corrupting the caller's request body (e.g. across retry iterations or logging that reuses the body). The list must be copied, e.g. messages = list(body.get(\\\"messages\\\") or []).\"}\nDONE"
+}

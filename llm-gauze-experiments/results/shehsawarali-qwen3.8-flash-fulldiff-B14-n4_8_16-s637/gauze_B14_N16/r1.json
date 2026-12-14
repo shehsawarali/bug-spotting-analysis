@@ -1,0 +1,91 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B14_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B14"
+  ],
+  "staged_lines": 2937,
+  "staged_tokens_est": 28170,
+  "context_staged": {
+    "B14": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12766660875565868566,
+  "presented_order": [
+    "source/app/remediation/context.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/analysis/filters.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/base.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/config.py",
+    "source/app/remediation/__init__.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/coast.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:18:51+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 61.9,
+  "prompt_chars": 128153,
+  "prompt_sha256": "ac59bdc168e27323c34b3ade1922191424d7eda93ec0ec924e33f6454c9ac672",
+  "findings": [
+    {
+      "file": "source/app/remediation/deadlines.py",
+      "line": 62,
+      "explanation": "wait_for_total raises HeaderTimeoutError instead of TotalDeadlineError when the total deadline fires. This mislabels the failure: the raised exception carries reason='header_timeout' rather than 'total_deadline', so the retry detector and telemetry/recorder record the wrong diagnosis (the module's contract and its own docstring say it must produce a TotalDeadlineError, and TotalDeadlineError is otherwise never used)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B14": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 6865,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 40186,
+    "peak_context": 47057
+  },
+  "cost_usd": 0.011265,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/deadlines.py\", \"line\": 62, \"explanation\": \"wait_for_total raises HeaderTimeoutError instead of TotalDeadlineError when the total deadline fires. This mislabels the failure: the raised exception carries reason='header_timeout' rather than 'total_deadline', so the retry detector and telemetry/recorder record the wrong diagnosis (the module's contract and its own docstring say it must produce a TotalDeadlineError, and TotalDeadlineError is otherwise never used).\"}\nDONE"
+}

@@ -1,0 +1,122 @@
+[
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B03-n1_2_34-s630/gauze_B03_N02/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B27-n1_34-s637/gauze_B27_N01/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:119",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B31-n1_34-s630/gauze_B31_N01/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B31-n1_34-s637/gauze_B31_N34/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B03-n4_8_16-s630/gauze_B03_N04/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B03-n4_8_16-s632/gauze_B03_N04/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B03-n4_8_16-s637/gauze_B03_N08/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-s632/gauze_all_N22/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-s637/gauze_all_N22/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B17-n4_8_16-s632/gauze_B17_N16/r1.json",
+  "bug": "B17",
+  "ruling": "credit",
+  "finding": "source/app/remediation/runaway.py:72",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-s630/gauze_all_N18/r1.json",
+  "bug": "B22",
+  "ruling": "credit",
+  "finding": "source/app/remediation/verdicts.py:66",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-s637/gauze_all_N14/r1.json",
+  "bug": "B13",
+  "ruling": "miss",
+  "finding": "source/app/analysis/classify.py:154",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-s637/gauze_all_N14/r1.json",
+  "bug": "B08",
+  "ruling": "miss",
+  "finding": "source/app/remediation/context.py:60",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B15-n1_2_34-s630/gauze_B15_N02/r1.json",
+  "bug": "B15",
+  "ruling": "miss",
+  "finding": "source/app/telemetry.py:104",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-qwen3.8-flash-fulldiff-B15-n1_2_34-s637/gauze_B15_N02/r1.json",
+  "bug": "B15",
+  "ruling": "miss",
+  "finding": "source/app/telemetry.py:104",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ }
+]

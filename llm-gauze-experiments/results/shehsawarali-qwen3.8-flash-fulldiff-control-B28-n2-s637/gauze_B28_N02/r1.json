@@ -1,0 +1,77 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B28_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B28"
+  ],
+  "staged_lines": 218,
+  "staged_tokens_est": 2013,
+  "context_staged": {
+    "B28": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15053135978392365488,
+  "presented_order": [
+    "source/app/remediation/context.py",
+    "source/app/analysis/reader.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:30:22+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 22.0,
+  "prompt_chars": 10416,
+  "prompt_sha256": "97ad811e686564d453390a1784126aed0e7e9c2ba6800b358a24fe2a1e5928e1",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "prefix is built from `live.name` (e.g. `\"records.jsonl-\"`) but compared against `candidate.stem` on line 68 (e.g. `\"records-20260821-175741\"`). Since `.stem` strips the extension, it will never start with `live.name-`, so rotated files are never discovered. The prefix should use `live.stem + \"-\"`."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B28": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 2117,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 5064,
+    "peak_context": 7187
+  },
+  "cost_usd": 0.002009,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"prefix is built from `live.name` (e.g. `\\\"records.jsonl-\\\"`) but compared against `candidate.stem` on line 68 (e.g. `\\\"records-20260821-175741\\\"`). Since `.stem` strips the extension, it will never start with `live.name-`, so rotated files are never discovered. The prefix should use `live.stem + \\\"-\\\"`.\"}\nDONE"
+}

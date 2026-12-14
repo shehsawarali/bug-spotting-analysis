@@ -1,0 +1,97 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 2377,
+  "staged_tokens_est": 23152,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12273269662898577043,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/prompt_trim.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:27:51+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 192.1,
+  "prompt_chars": 106224,
+  "prompt_sha256": "716970a79030efce9f5a7b8052f4cea4768b133e2daec783921d5cb08efbc9b8",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "_streaming_feature_enabled() omits settings.empty_stop_detection_enabled even though EmptyStopPolicy is a streaming-path ladder rung (added at line 985). If empty-stop detection is the only enabled streaming feature, requests go through the buffered path, which never builds a Turn, so empty-stop detection/re-prompting silently never runs."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is unguarded, unlike every other body parse in this module (_ensure_stream, _client_wants_stream, _apply_prompt_trim all catch JSONDecodeError). An empty or malformed body on a chat-completions URL enters the streaming path and raises an unhandled JSONDecodeError, yielding a 500 instead of being forwarded as the buffered path would."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1521,
+      "explanation": "mutated ignores the tool_calls dropped by the extract/empty-stop exhausted branches. When the exhausted turn carries non-empty content, cleanup_changes and tool_changes stay empty, so a streaming client receives the raw upstream SSE lines, which still contain the internal read-tool-call deltas the code at lines 1442-1446 states must never reach the client."
+    },
+    {
+      "file": "source/app/telemetry.py",
+      "line": 32,
+      "explanation": "The metadata key is runaway_aborts_total, but verdicts.py routes runaway aborts to abort_metric \"runaway_reasoning_aborts_total\" (verdicts.py:67). render_prometheus iterates over _METRICS, so the counter that is actually incremented is never exposed at /metrics, while a phantom runaway_aborts_total 0 is always emitted."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 18567,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 33181,
+    "peak_context": 51754
+  },
+  "cost_usd": 0.015364,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"_streaming_feature_enabled() omits settings.empty_stop_detection_enabled even though EmptyStopPolicy is a streaming-path ladder rung (added at line 985). If empty-stop detection is the only enabled streaming feature, requests go through the buffered path, which never builds a Turn, so empty-stop detection/re-prompting silently never runs.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is unguarded, unlike every other body parse in this module (_ensure_stream, _client_wants_stream, _apply_prompt_trim all catch JSONDecodeError). An empty or malformed body on a chat-completions URL enters the streaming path and raises an unhandled JSONDecodeError, yielding a 500 instead of being forwarded as the buffered path would.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1521, \"explanation\": \"mutated ignores the tool_calls dropped by the extract/empty-stop exhausted branches. When the exhausted turn carries non-empty content, cleanup_changes and tool_changes stay empty, so a streaming client receives the raw upstream SSE lines, which still contain the internal read-tool-call deltas the code at lines 1442-1446 states must never reach the client.\"}\n{\"file\": \"source/app/telemetry.py\", \"line\": 32, \"explanation\": \"The metadata key is runaway_aborts_total, but verdicts.py routes runaway aborts to abort_metric \\\"runaway_reasoning_aborts_total\\\" (verdicts.py:67). render_prometheus iterates over _METRICS, so the counter that is actually incremented is never exposed at /metrics, while a phantom runaway_aborts_total 0 is always emitted.\"}\nDONE"
+}

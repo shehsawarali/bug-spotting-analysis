@@ -1,0 +1,240 @@
+{
+  "mode": "agentic",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N22",
+  "n": 22,
+  "K": 14,
+  "distractor_count": 8,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B16",
+    "B17",
+    "B18",
+    "B21",
+    "B22",
+    "B28",
+    "B29",
+    "B32"
+  ],
+  "staged_lines": 5057,
+  "staged_tokens_est": 49010,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B16": [],
+    "B17": [],
+    "B18": [],
+    "B21": [],
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ],
+    "B28": [
+      "source/app/recorder.py"
+    ],
+    "B29": [],
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 0,
+  "first_files": "",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16562832688562298500,
+  "presented_order": [
+    "source/app/remediation/context.py",
+    "source/app/remediation/coast.py",
+    "source/app/proxy.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/recorder.py",
+    "source/app/remediation/think.py",
+    "source/app/pipeline.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/loop.py",
+    "source/app/analysis/cli.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/extract.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T10:15:32+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 386.0,
+  "prompt_chars": 1130,
+  "prompt_sha256": "87045a0ac6f188c5aeb46054070a08052ecf0f5802e14a74564817001dba1fd3",
+  "findings": [
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 64,
+      "explanation": "matches() lowercases the configured markers but compares them against the raw (un-lowercased) text, so the documented case-insensitive detection silently misses any uppercase variant of a context-window marker and fails to short-circuit such overflows."
+    },
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "The discovery prefix is built from live.name (e.g. 'records.jsonl-') but compared against candidate.stem (e.g. 'records-20260821-175741'), which never starts with that prefix; rotated files are therefore never discovered, so iter_records only reads the live file instead of the whole history."
+    },
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "should_retry uses 'attempt <= self.max_attempts', so on the final attempt (attempt == max_attempts) a retryable failure still returns True and _retry_decision returns 'retry'; in the buffered forward() loop that 'continue' falls past the last iteration without ever assigning final_status/final_headers/final_body, causing an UnboundLocalError at proxy.py:781 instead of a 502. Should be 'attempt < self.max_attempts'."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The HTTP-error branch uses 'status > 400', which excludes status 400, so an upstream 400 (whose error_body was read because pipeline treats >=400 as an error) falls through to the success branch and is recorded and returned to the client as a 200 success instead of an error. Should be '>= 400'."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() returns min(gap_deadline, self._speed_floor_deadline()) unconditionally, ignoring self.speed_floor_enabled, so the speed-floor deadline is applied even when the floor is disabled; the pipeline bounds reads with this deadline and aborts a slow-but-alive stream prematurely, and verdict() then reports a gap-style stall before the gap actually elapsed."
+    },
+    {
+      "file": "source/app/telemetry.py",
+      "line": 32,
+      "explanation": "The metric registry declares 'runaway_aborts_total', but the RUNAWAY verdict route (verdicts.py) increments 'runaway_reasoning_aborts_total'. Since render_prometheus iterates over _METRICS names, the actual runaway abort counter is never emitted in the Prometheus /metrics output."
+    },
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta writes every chunk field unconditionally (no None guard despite the docstring 'Merge non-None metadata fields'), so a trailing usage-only chunk (no choices) resets the accumulated finish_reason/role back to None; this defeats the terminal finish_reason=='length' runaway/loop classification in _classify_length and masks the real finish reason in the reconstructed turn."
+    },
+    {
+      "file": "source/app/remediation/runaway.py",
+      "line": 73,
+      "explanation": "check() compares the character count self._reasoning_chars against self.token_threshold, which is configured in tokens (~4 chars/token, see the reasoning_tokens property and config description); the proactive watchdog therefore aborts at roughly a quarter of the intended reasoning-token budget."
+    },
+    {
+      "file": "source/app/remediation/think.py",
+      "line": 78,
+      "explanation": "clean()/apply() call guard_empty() BEFORE relocate(), so a turn whose content is only a leaked thinking tag is not empty when guard_empty runs, the placeholder is skipped, and after relocate() empties the content the client receives an empty visible reply \u2014 the reverse of the documented (and proxy) relocate-then-guard_empty order."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [
+    "/var/folders/zm/44gdb_q54j72r5zwvmdcg4dh0000gn/T/oc-9aljof3z/opencode/tool-output/tool_274070a1a001mWC4AG2bEAIyid",
+    "source/app/pipeline.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/proxy.py",
+    "source/app/remediation/retry.py",
+    "source/app/config.py",
+    "source/app/remediation/context.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/cli.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/runaway.py"
+  ],
+  "diff_output_truncated": true,
+  "diff_order_calls": [
+    [
+      "source/app/remediation/tool_call.py",
+      "source/app/analysis/filters.py",
+      "source/app/remediation/runaway.py",
+      "source/app/remediation/verdicts.py",
+      "source/app/telemetry.py",
+      "source/app/remediation/deadlines.py",
+      "source/app/recorder.py",
+      "source/app/remediation/think.py",
+      "source/app/pipeline.py"
+    ]
+  ],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B21": true,
+    "B22": true,
+    "B28": true,
+    "B29": true,
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [
+    "source/app/analysis/classify.py",
+    "source/app/analysis/reader.py",
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/runaway.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/extract.py"
+  ],
+  "bug_files_read": [
+    "source/app/analysis/classify.py",
+    "source/app/analysis/reader.py",
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/runaway.py"
+  ],
+  "ran_git_diff": true,
+  "tool_calls": 37,
+  "denied_tool_calls": 1,
+  "tokens": {
+    "input": 228,
+    "output": 33380,
+    "reasoning": 0,
+    "cache_read": 3737916,
+    "cache_write": 149605,
+    "peak_context": 152331
+  },
+  "cost_usd": 0.10545,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/context.py\", \"line\": 64, \"explanation\": \"matches() lowercases the configured markers but compares them against the raw (un-lowercased) text, so the documented case-insensitive detection silently misses any uppercase variant of a context-window marker and fails to short-circuit such overflows.\"}\n{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"The discovery prefix is built from live.name (e.g. 'records.jsonl-') but compared against candidate.stem (e.g. 'records-20260821-175741'), which never starts with that prefix; rotated files are therefore never discovered, so iter_records only reads the live file instead of the whole history.\"}\n{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"should_retry uses 'attempt <= self.max_attempts', so on the final attempt (attempt == max_attempts) a retryable failure still returns True and _retry_decision returns 'retry'; in the buffered forward() loop that 'continue' falls past the last iteration without ever assigning final_status/final_headers/final_body, causing an UnboundLocalError at proxy.py:781 instead of a 502. Should be 'attempt < self.max_attempts'.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The HTTP-error branch uses 'status > 400', which excludes status 400, so an upstream 400 (whose error_body was read because pipeline treats >=400 as an error) falls through to the success branch and is recorded and returned to the client as a 200 success instead of an error. Should be '>= 400'.\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() returns min(gap_deadline, self._speed_floor_deadline()) unconditionally, ignoring self.speed_floor_enabled, so the speed-floor deadline is applied even when the floor is disabled; the pipeline bounds reads with this deadline and aborts a slow-but-alive stream prematurely, and verdict() then reports a gap-style stall before the gap actually elapsed.\"}\n{\"file\": \"source/app/telemetry.py\", \"line\": 32, \"explanation\": \"The metric registry declares 'runaway_aborts_total', but the RUNAWAY verdict route (verdicts.py) increments 'runaway_reasoning_aborts_total'. Since render_prometheus iterates over _METRICS names, the actual runaway abort counter is never emitted in the Prometheus /metrics output.\"}\n{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta writes every chunk field unconditionally (no None guard despite the docstring 'Merge non-None metadata fields'), so a trailing usage-only chunk (no choices) resets the accumulated finish_reason/role back to None; this defeats the terminal finish_reason=='length' runaway/loop classification in _classify_length and masks the real finish reason in the reconstructed turn.\"}\n{\"file\": \"source/app/remediation/runaway.py\", \"line\": 73, \"explanation\": \"check() compares the character count self._reasoning_chars against self.token_threshold, which is configured in tokens (~4 chars/token, see the reasoning_tokens property and config description); the proactive watchdog therefore aborts at roughly a quarter of the intended reasoning-token budget.\"}\n{\"file\": \"source/app/remediation/think.py\", \"line\": 78, \"explanation\": \"clean()/apply() call guard_empty() BEFORE relocate(), so a turn whose content is only a leaked thinking tag is not empty when guard_empty runs, the placeholder is skipped, and after relocate() empties the content the client receives an empty visible reply \u2014 the reverse of the documented (and proxy) relocate-then-guard_empty order.\"}\nDONE"
+}

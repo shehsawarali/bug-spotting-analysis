@@ -1,0 +1,84 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B18_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B18"
+  ],
+  "staged_lines": 982,
+  "staged_tokens_est": 9902,
+  "context_staged": {
+    "B18": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12981929241600506491,
+  "presented_order": [
+    "source/app/remediation/stall.py",
+    "source/app/config.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T11:19:39+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 226.3,
+  "prompt_chars": 45766,
+  "prompt_sha256": "a121274f505b86f6f253fa10277e58468150b1682352454f9f5dd9dc671a9c8b",
+  "findings": [
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "`deadline()` unconditionally computes `min(gap_deadline, self._speed_floor_deadline())` without checking `self.speed_floor_enabled`. When the speed floor is disabled via config, `_speed_floor_deadline()` still returns a finite deadline (e.g. `first_token + speed_window_seconds` when the window total is below target), and `min()` can select that premature value over the gap deadline, causing the stream to be declared stalled even though the speed floor is supposed to be turned off. `check()` and `remaining()` then act on the wrong deadline. Fix: skip the speed-floor term (or return `gap_deadline` directly) when `self.speed_floor_enabled` is False."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 215,
+      "explanation": "`self._first_token or now` uses a truthiness check on a float. When the injectable clock (or `time.monotonic` on some platforms/early boot) returns `0.0` as the first-token timestamp, `0.0` is falsy, so the expression evaluates to `now` instead of `0.0`, and `elapsed_seconds` is reported as `0` rather than the real elapsed time. This produces a wrong value in the verdict details. Fix: use `self._first_token if self._first_token is not None else now`, or since `saw_first_token` is guaranteed True in this branch, simply `now - self._first_token`."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B18": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 22194,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 15904,
+    "peak_context": 38104
+  },
+  "cost_usd": 0.013613,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"`deadline()` unconditionally computes `min(gap_deadline, self._speed_floor_deadline())` without checking `self.speed_floor_enabled`. When the speed floor is disabled via config, `_speed_floor_deadline()` still returns a finite deadline (e.g. `first_token + speed_window_seconds` when the window total is below target), and `min()` can select that premature value over the gap deadline, causing the stream to be declared stalled even though the speed floor is supposed to be turned off. `check()` and `remaining()` then act on the wrong deadline. Fix: skip the speed-floor term (or return `gap_deadline` directly) when `self.speed_floor_enabled` is False.\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 215, \"explanation\": \"`self._first_token or now` uses a truthiness check on a float. When the injectable clock (or `time.monotonic` on some platforms/early boot) returns `0.0` as the first-token timestamp, `0.0` is falsy, so the expression evaluates to `now` instead of `0.0`, and `elapsed_seconds` is reported as `0` rather than the real elapsed time. This produces a wrong value in the verdict details. Fix: use `self._first_token if self._first_token is not None else now`, or since `saw_first_token` is guaranteed True in this branch, simply `now - self._first_token`.\"}\nDONE"
+}

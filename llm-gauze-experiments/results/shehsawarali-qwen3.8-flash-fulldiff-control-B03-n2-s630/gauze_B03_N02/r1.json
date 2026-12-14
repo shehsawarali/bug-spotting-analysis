@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 356,
+  "staged_tokens_est": 3346,
+  "context_staged": {
+    "B03": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16257462942580605772,
+  "presented_order": [
+    "source/app/remediation/verdicts.py",
+    "source/app/analysis/cli.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:03:35+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 218.5,
+  "prompt_chars": 16437,
+  "prompt_sha256": "d22ec68d557813c4a0cf815066ad7ae42ce44a93f5510970832720ea778e97c5",
+  "findings": [
+    {
+      "file": "source/app/analysis/cli.py",
+      "line": 147,
+      "explanation": "For boolean filter keys, values are passed through bool() without validating that _parse_value actually recognized a boolean. _parse_value only maps 'true'/'false' to bools; any other string (e.g. has_tool_calls=no, retryable=off) remains a non-empty string, and bool('no') is True, so the filter silently inverts the user's intent instead of rejecting the value like _validate_option does for digest options."
+    },
+    {
+      "file": "source/app/analysis/cli.py",
+      "line": 127,
+      "explanation": "The read option include_rotated is set via bool(_parse_value(value)); any unrecognized string such as 'no' or 'off' is non-empty and evaluates to True, so a user trying to disable rotated files silently gets rotated files included (wrong results) instead of an error."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 17790,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 6953,
+    "peak_context": 24749
+  },
+  "cost_usd": 0.009753,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/cli.py\", \"line\": 147, \"explanation\": \"For boolean filter keys, values are passed through bool() without validating that _parse_value actually recognized a boolean. _parse_value only maps 'true'/'false' to bools; any other string (e.g. has_tool_calls=no, retryable=off) remains a non-empty string, and bool('no') is True, so the filter silently inverts the user's intent instead of rejecting the value like _validate_option does for digest options.\"}\n{\"file\": \"source/app/analysis/cli.py\", \"line\": 127, \"explanation\": \"The read option include_rotated is set via bool(_parse_value(value)); any unrecognized string such as 'no' or 'off' is non-empty and evaluates to True, so a user trying to disable rotated files silently gets rotated files included (wrong results) instead of an error.\"}\nDONE"
+}

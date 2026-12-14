@@ -1,0 +1,76 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B29_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B29"
+  ],
+  "staged_lines": 360,
+  "staged_tokens_est": 3824,
+  "context_staged": {
+    "B29": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 8952453871645876431,
+  "presented_order": [
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T10:29:38+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 123.2,
+  "prompt_chars": 18385,
+  "prompt_sha256": "9202207e68befbac6506e312c9c76b0af3ca6c7db917149e1941586b3a278cba",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta overwrites every key on each chunk (chunk_meta always contains all 7 keys, with None for absent fields), despite the docstring saying it merges non-None fields. Later frames clobber earlier non-None metadata with None: e.g. the first chunk's 'role' is erased by every subsequent chunk, and a trailing usage-only chunk (choices: []) sets 'finish_reason' back to None, so _classify_length never sees 'length' and downstream consumers get null id/model/created/role. Should skip None values (if value is not None: meta[key] = value)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B29": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 9964,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 6990,
+    "peak_context": 16960
+  },
+  "cost_usd": 0.006082,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta overwrites every key on each chunk (chunk_meta always contains all 7 keys, with None for absent fields), despite the docstring saying it merges non-None fields. Later frames clobber earlier non-None metadata with None: e.g. the first chunk's 'role' is erased by every subsequent chunk, and a trailing usage-only chunk (choices: []) sets 'finish_reason' back to None, so _classify_length never sees 'length' and downstream consumers get null id/model/created/role. Should skip None values (if value is not None: meta[key] = value).\"}\nDONE"
+}

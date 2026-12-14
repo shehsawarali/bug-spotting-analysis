@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B08_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B08"
+  ],
+  "staged_lines": 1075,
+  "staged_tokens_est": 10507,
+  "context_staged": {
+    "B08": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16661786885674749927,
+  "presented_order": [
+    "source/app/config.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/context.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:14:11+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 37.7,
+  "prompt_chars": 48580,
+  "prompt_sha256": "5e44b8c52b17dcae8078c1d0a1bbd0edb914ea1da55c3f3f2baa0d4477393232",
+  "findings": [
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 64,
+      "explanation": "matches() lowercases the markers (line 56) but never lowercases the input text, so the documented case-insensitive matching is broken: an upstream body or exception message with any capitalization (e.g. \"Exceeded the Context Window\") will not match and the overflow is missed, causing doomed retries instead of a fail-fast."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B08": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 3801,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 16815,
+    "peak_context": 20622
+  },
+  "cost_usd": 0.00515,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/context.py\", \"line\": 64, \"explanation\": \"matches() lowercases the markers (line 56) but never lowercases the input text, so the documented case-insensitive matching is broken: an upstream body or exception message with any capitalization (e.g. \\\"Exceeded the Context Window\\\") will not match and the overflow is missed, causing doomed retries instead of a fail-fast.\"}\nDONE"
+}

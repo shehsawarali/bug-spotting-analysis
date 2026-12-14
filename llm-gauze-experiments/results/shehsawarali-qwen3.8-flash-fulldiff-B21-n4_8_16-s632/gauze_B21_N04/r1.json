@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 1703,
+  "staged_tokens_est": 16513,
+  "context_staged": {
+    "B21": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 13521613700859323904,
+  "presented_order": [
+    "source/app/analysis/cli.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/overflow.py",
+    "source/app/config.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:59:03+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 161.5,
+  "prompt_chars": 75736,
+  "prompt_sha256": "085f0b206940d7697aaa89ee79228ba78bf6dc2687793e6792f774385c9825ed",
+  "findings": [
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns the entire first line without capping it at self.threshold, contradicting the documented 'first line, capped at the threshold' behavior. For a tool result whose first line exceeds the threshold (a common case such as a single-line JSON blob, base64 image, or one-line log), truncation keeps the whole oversized line, so the content is not actually bounded: the guard fails to reclaim context and can still cause the overflow it is meant to prevent, while the change record falsely reports truncated=True."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 13095,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 24934,
+    "peak_context": 38035
+  },
+  "cost_usd": 0.011142,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns the entire first line without capping it at self.threshold, contradicting the documented 'first line, capped at the threshold' behavior. For a tool result whose first line exceeds the threshold (a common case such as a single-line JSON blob, base64 image, or one-line log), truncation keeps the whole oversized line, so the content is not actually bounded: the guard fails to reclaim context and can still cause the overflow it is meant to prevent, while the change record falsely reports truncated=True.\"}\nDONE"
+}

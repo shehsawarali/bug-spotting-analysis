@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B26_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B26"
+  ],
+  "staged_lines": 1678,
+  "staged_tokens_est": 16466,
+  "context_staged": {
+    "B26": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 18423299621030072772,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/analysis/reader.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:13:21+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 150.4,
+  "prompt_chars": 76045,
+  "prompt_sha256": "690bc6e35d21603dbe7dd0a3b2fa5cfdc59a3ff1914df6b25107fca694f768c6",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) raises an unhandled json.JSONDecodeError when the request body is empty or not valid JSON. The streaming path is entered solely based on the URL and feature flags (_is_chat_completion + _streaming_feature_enabled) without verifying the body parses as JSON, so a malformed POST to /v1/chat/completions crashes the handler."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 410,
+      "explanation": "DiagnosisCode.CONTEXT_WINDOW_EXCEEDED (the enum member) is placed directly into a dict passed to json.dumps(). Everywhere else in this file (lines 142, 585) the string is obtained via .value. If DiagnosisCode is a standard Enum (not str-mixin), json.dumps raises TypeError: Object of type DiagnosisCode is not JSON serializable, crashing the synthesized-error path of _context_window_error_response."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B26": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 15711,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 24168,
+    "peak_context": 39885
+  },
+  "cost_usd": 0.012219,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) raises an unhandled json.JSONDecodeError when the request body is empty or not valid JSON. The streaming path is entered solely based on the URL and feature flags (_is_chat_completion + _streaming_feature_enabled) without verifying the body parses as JSON, so a malformed POST to /v1/chat/completions crashes the handler.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 410, \"explanation\": \"DiagnosisCode.CONTEXT_WINDOW_EXCEEDED (the enum member) is placed directly into a dict passed to json.dumps(). Everywhere else in this file (lines 142, 585) the string is obtained via .value. If DiagnosisCode is a standard Enum (not str-mixin), json.dumps raises TypeError: Object of type DiagnosisCode is not JSON serializable, crashing the synthesized-error path of _context_window_error_response.\"}\nDONE"
+}

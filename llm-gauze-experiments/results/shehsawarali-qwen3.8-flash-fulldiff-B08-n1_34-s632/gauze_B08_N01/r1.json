@@ -1,0 +1,76 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B08_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B08"
+  ],
+  "staged_lines": 83,
+  "staged_tokens_est": 811,
+  "context_staged": {
+    "B08": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15870224112611659918,
+  "presented_order": [
+    "source/app/remediation/context.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T10:53:55+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 26.3,
+  "prompt_chars": 4977,
+  "prompt_sha256": "093b9d0b54bf55620ef5a9a355861343cbf9a673b340571896450d7b9847ed4f",
+  "findings": [
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 64,
+      "explanation": "matches() is meant to be case-insensitive (the constructor lowercases the markers and the comments on lines 15-16 say so), but it tests `marker in text` without lowercasing `text`. Any upstream error message that contains uppercase letters (e.g. \"Context Window Exceeded\", \"Maximum Context Length\", \"Prompt is Too Long\") will fail to match the lowercase markers, so the detector silently misses real overflows and returns the fallback diagnosis instead of the fast-fail verdict."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B08": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 2135,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 3394,
+    "peak_context": 5535
+  },
+  "cost_usd": 0.001683,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/context.py\", \"line\": 64, \"explanation\": \"matches() is meant to be case-insensitive (the constructor lowercases the markers and the comments on lines 15-16 say so), but it tests `marker in text` without lowercasing `text`. Any upstream error message that contains uppercase letters (e.g. \\\"Context Window Exceeded\\\", \\\"Maximum Context Length\\\", \\\"Prompt is Too Long\\\") will fail to match the lowercase markers, so the detector silently misses real overflows and returns the fallback diagnosis instead of the fast-fail verdict.\"}\nDONE"
+}

@@ -1,0 +1,90 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B26_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B26"
+  ],
+  "staged_lines": 3099,
+  "staged_tokens_est": 30386,
+  "context_staged": {
+    "B26": [
+      "source/app/remediation/empty_stop.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 14946025640612874960,
+  "presented_order": [
+    "source/app/config.py",
+    "source/app/remediation/base.py",
+    "source/app/config_docs.py",
+    "source/app/proxy.py",
+    "source/app/remediation/coast.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/empty_stop.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:41:23+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 300.7,
+  "prompt_chars": 138591,
+  "prompt_sha256": "cd04a98ec305e5e1cc326ebb5e4d31e99f30a4f1c3e9f0365772f442d80a34f8",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) runs unguarded inside the streaming remediation loop, unlike every other json.loads in this module which is wrapped in try/except (json.JSONDecodeError, UnicodeDecodeError). If a POST to /chat/completions arrives with an empty or malformed body and any streaming feature is enabled, json.loads raises JSONDecodeError, crashing _forward_streaming into a 500 instead of being handled. The buffered path never json.loads the body, so it forwards such a request without crashing; this is an inconsistent, unhandled edge case."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 644,
+      "explanation": "base_entry records _decode(body), but by this point `body` may have been rewritten by _apply_prompt_trim/_apply_overflow_guard (original_body was captured at line 628 for exactly this reason). So when a request-side transform changes the body, the recorded request_body is the post-transform bytes, not the client's original. This contradicts the stated invariant in _record_runaway_pass/_record_loop_retry_pass (lines 1365/1397) that the resubmitted body is auditable against the client's ORIGINAL request_body already in the entry, producing wrong/lossy recorder data."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B26": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 25753,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 43114,
+    "peak_context": 68873
+  },
+  "cost_usd": 0.020728,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) runs unguarded inside the streaming remediation loop, unlike every other json.loads in this module which is wrapped in try/except (json.JSONDecodeError, UnicodeDecodeError). If a POST to /chat/completions arrives with an empty or malformed body and any streaming feature is enabled, json.loads raises JSONDecodeError, crashing _forward_streaming into a 500 instead of being handled. The buffered path never json.loads the body, so it forwards such a request without crashing; this is an inconsistent, unhandled edge case.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 644, \"explanation\": \"base_entry records _decode(body), but by this point `body` may have been rewritten by _apply_prompt_trim/_apply_overflow_guard (original_body was captured at line 628 for exactly this reason). So when a request-side transform changes the body, the recorded request_body is the post-transform bytes, not the client's original. This contradicts the stated invariant in _record_runaway_pass/_record_loop_retry_pass (lines 1365/1397) that the resubmitted body is auditable against the client's ORIGINAL request_body already in the entry, producing wrong/lossy recorder data.\"}\nDONE"
+}

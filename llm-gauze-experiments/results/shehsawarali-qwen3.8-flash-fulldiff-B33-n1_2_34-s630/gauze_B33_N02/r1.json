@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B33_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B33"
+  ],
+  "staged_lines": 1772,
+  "staged_tokens_est": 17352,
+  "context_staged": {
+    "B33": [
+      "source/app/remediation/base.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6149383568788572383,
+  "presented_order": [
+    "source/app/remediation/base.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T10:45:35+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 131.3,
+  "prompt_chars": 80059,
+  "prompt_sha256": "e9e14cb1b78370e438fdc7db68bbe318bb0fa6414a63c4f708fb7df19fd8b29c",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 590,
+      "explanation": "Off-by-one in the backoff delay. Backoff.delay's contract (see base.py:79-83) states the parameter is the 1-based retry ordinal where the first retry is attempt 1. At this point `attempt` is the failed attempt number, so the first retry (after attempt 1 fails) calls delay(1 + 1) = delay(2), i.e. the second-retry delay, instead of delay(1). Every retry therefore waits one step too long (the configured initial delay is skipped), diverging from the documented backoff schedule for both the buffered and streaming paths that share this helper."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B33": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 12178,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 25363,
+    "peak_context": 37547
+  },
+  "cost_usd": 0.010797,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 590, \"explanation\": \"Off-by-one in the backoff delay. Backoff.delay's contract (see base.py:79-83) states the parameter is the 1-based retry ordinal where the first retry is attempt 1. At this point `attempt` is the failed attempt number, so the first retry (after attempt 1 fails) calls delay(1 + 1) = delay(2), i.e. the second-retry delay, instead of delay(1). Every retry therefore waits one step too long (the configured initial delay is skipped), diverging from the documented backoff schedule for both the buffered and streaming paths that share this helper.\"}\nDONE"
+}

@@ -1,0 +1,6 @@
+agent 'reviewer' from /Users/shehsawarali/Downloads/bug-spotting-analysis/llm-gauze-experiments/env-setup/opencode.fulldiff.json; model opencode/qwen3.8-flash
+[1/2] gauze_B14_N01 r1 attempt 1 ...
+    ok: 1 findings, bug lines shown 1/1, 18.5s
+[2/2] gauze_B14_N34 r1 attempt 1 ...
+    ok: 4 findings, bug lines shown 1/1, 149.3s
+results in /Users/shehsawarali/Downloads/bug-spotting-analysis/llm-gauze-experiments/results/shehsawarali-qwen3.8-flash-fulldiff-B14-n1_34-s637

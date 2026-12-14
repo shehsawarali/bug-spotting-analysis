@@ -1,0 +1,103 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 3091,
+  "staged_tokens_est": 29657,
+  "context_staged": {
+    "B21": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15814413702810799803,
+  "presented_order": [
+    "source/app/analysis/reader.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/base.py",
+    "source/app/config.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/retry.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/coast.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/filters.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/extract.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:34:11+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 563.6,
+  "prompt_chars": 134852,
+  "prompt_sha256": "c4ace5b6845b9f02565fc0c71596b21d2af8606b120b805b5772b0b26256fbab",
+  "findings": [
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 99,
+      "explanation": "_bounded_prefix returns the entire first line with no cap at self.threshold, contradicting the documented 'bounded prefix (the first line, capped at the threshold)'. A single-line oversized tool result is rewritten as warning + the full oversized content, so the 'truncated: true' change record is wrong and the oversized context is never reclaimed, defeating the guard's purpose."
+    },
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "The detector is documented as byte-level (window_bytes/min_output_bytes are bytes), but self._buffer[-self.window_bytes:] and the len() comparisons in check()/_check_window count characters. For multi-byte UTF-8 output the analyzed window far exceeds loop_window_bytes and the arming point diverges from loop_min_output_fraction * bytes, producing wrong detection timing/results for non-ASCII streams."
+    },
+    {
+      "file": "source/app/pipeline.py",
+      "line": 203,
+      "explanation": "On a stall read timeout the stream is aborted by returning, but outcome.verdict = stall.check() or stall.verdict() can still be None (per the ContentWatchdog contract check() returns None when not tripped). The code then sets verdict_stream='stalled' and returns with verdict None, so the proxy sees an aborted-without-verdict result (partial content, status 200, stalled stream marker) instead of a guaranteed StreamVerdict."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 61088,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 42105,
+    "peak_context": 103199
+  },
+  "cost_usd": 0.037133,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/overflow.py\", \"line\": 99, \"explanation\": \"_bounded_prefix returns the entire first line with no cap at self.threshold, contradicting the documented 'bounded prefix (the first line, capped at the threshold)'. A single-line oversized tool result is rewritten as warning + the full oversized content, so the 'truncated: true' change record is wrong and the oversized context is never reclaimed, defeating the guard's purpose.\"}\n{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"The detector is documented as byte-level (window_bytes/min_output_bytes are bytes), but self._buffer[-self.window_bytes:] and the len() comparisons in check()/_check_window count characters. For multi-byte UTF-8 output the analyzed window far exceeds loop_window_bytes and the arming point diverges from loop_min_output_fraction * bytes, producing wrong detection timing/results for non-ASCII streams.\"}\n{\"file\": \"source/app/pipeline.py\", \"line\": 203, \"explanation\": \"On a stall read timeout the stream is aborted by returning, but outcome.verdict = stall.check() or stall.verdict() can still be None (per the ContentWatchdog contract check() returns None when not tripped). The code then sets verdict_stream='stalled' and returns with verdict None, so the proxy sees an aborted-without-verdict result (partial content, status 200, stalled stream marker) instead of a guaranteed StreamVerdict.\"}\nDONE"
+}

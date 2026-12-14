@@ -1,0 +1,86 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B24_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B24"
+  ],
+  "staged_lines": 1544,
+  "staged_tokens_est": 15273,
+  "context_staged": {
+    "B24": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15579975911188297574,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T10:19:52+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 59.1,
+  "prompt_chars": 70645,
+  "prompt_sha256": "2264806cecbad7ee1951c639354c76d4437ece6a0b30cc67dbc8c733919a21a5",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 353,
+      "explanation": "The keep-condition uses `or` (`k.lower() not in HOP_BY_HOP_HEADERS or k.lower() not in _OWNED_RESPONSE_HEADERS`) where it must use `and` (compare the correct condition at line 785). Because the two sets are disjoint, every header satisfies at least one `not in` clause, so the filter is a no-op: hop-by-hop headers like `transfer-encoding`/`connection` and self-managed headers like `content-length` are passed through into the client response from `_context_window_error_response` (line 399) and the HTTP-error path (line 1205). A stale upstream `content-length` conflicts with the body FastAPI computes (or leaks hop-by-hop framing headers), causing malformed responses or h11 errors."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 177,
+      "explanation": "`_streaming_feature_enabled()` omits `settings.empty_stop_detection_enabled`, but `EmptyStopPolicy` is a remediation rung built by `_build_remediation_ladder` (line 985-986) that only runs inside `_forward_streaming`. If empty-stop detection is the only streaming feature enabled, this helper returns False, the request goes through the buffered path, and the feature silently never runs \u2014 contradicting the documented invariant that the streaming path is entered whenever any of its features is on."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 410,
+      "explanation": "`json.dumps(...)` is given the raw enum member `DiagnosisCode.CONTEXT_WINDOW_EXCEEDED` instead of its `.value` string (line 142 and line 585 use `.value`, showing the enum is not treated as a str elsewhere). If DiagnosisCode is a plain Enum, json.dumps raises TypeError: Object of type DiagnosisCode is not JSON serializable, crashing the no-body context-window error path."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B24": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 6195,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 22510,
+    "peak_context": 28711
+  },
+  "cost_usd": 0.007415,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 353, \"explanation\": \"The keep-condition uses `or` (`k.lower() not in HOP_BY_HOP_HEADERS or k.lower() not in _OWNED_RESPONSE_HEADERS`) where it must use `and` (compare the correct condition at line 785). Because the two sets are disjoint, every header satisfies at least one `not in` clause, so the filter is a no-op: hop-by-hop headers like `transfer-encoding`/`connection` and self-managed headers like `content-length` are passed through into the client response from `_context_window_error_response` (line 399) and the HTTP-error path (line 1205). A stale upstream `content-length` conflicts with the body FastAPI computes (or leaks hop-by-hop framing headers), causing malformed responses or h11 errors.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 177, \"explanation\": \"`_streaming_feature_enabled()` omits `settings.empty_stop_detection_enabled`, but `EmptyStopPolicy` is a remediation rung built by `_build_remediation_ladder` (line 985-986) that only runs inside `_forward_streaming`. If empty-stop detection is the only streaming feature enabled, this helper returns False, the request goes through the buffered path, and the feature silently never runs \u2014 contradicting the documented invariant that the streaming path is entered whenever any of its features is on.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 410, \"explanation\": \"`json.dumps(...)` is given the raw enum member `DiagnosisCode.CONTEXT_WINDOW_EXCEEDED` instead of its `.value` string (line 142 and line 585 use `.value`, showing the enum is not treated as a str elsewhere). If DiagnosisCode is a plain Enum, json.dumps raises TypeError: Object of type DiagnosisCode is not JSON serializable, crashing the no-body context-window error path.\"}\nDONE"
+}

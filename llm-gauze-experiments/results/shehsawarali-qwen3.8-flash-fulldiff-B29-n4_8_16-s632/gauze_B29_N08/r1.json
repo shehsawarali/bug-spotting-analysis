@@ -1,0 +1,88 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B29_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B29"
+  ],
+  "staged_lines": 2769,
+  "staged_tokens_est": 27140,
+  "context_staged": {
+    "B29": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 10627313604571991565,
+  "presented_order": [
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/base.py",
+    "source/app/telemetry.py",
+    "source/app/analysis/cli.py",
+    "source/app/config.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/extract.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:11:22+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 175.0,
+  "prompt_chars": 123395,
+  "prompt_sha256": "0c510cb389cac5117252c2a614fe62a67330adf9fd981d0d9d733778aa2c8e96",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta sets meta[key] = value for every chunk field without skipping None, contradicting its own docstring (\"Merge non-None metadata fields\"). Later chunks that omit fields (e.g. a usage-only final chunk with choices=[] / no finish_reason) overwrite previously accumulated good values with None, clobbering finish_reason, id, model, role, etc. This breaks downstream rung triggers like EmptyStopPolicy/ExtractionPolicy that rely on turn.finish_reason == \"stop\"."
+    },
+    {
+      "file": "source/app/remediation/extract.py",
+      "line": 258,
+      "explanation": "resource_lines returns 1 before seed, not the documented 0: before seeding _resource is None, so (self._resource or \"\").split(\"\\n\") == [\"\"], whose len() is 1. This yields a wrong line count in recorder/telemetry for the un-seeded state (resource_chars correctly returns 0)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B29": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 15192,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 38692,
+    "peak_context": 53890
+  },
+  "cost_usd": 0.01488,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta sets meta[key] = value for every chunk field without skipping None, contradicting its own docstring (\\\"Merge non-None metadata fields\\\"). Later chunks that omit fields (e.g. a usage-only final chunk with choices=[] / no finish_reason) overwrite previously accumulated good values with None, clobbering finish_reason, id, model, role, etc. This breaks downstream rung triggers like EmptyStopPolicy/ExtractionPolicy that rely on turn.finish_reason == \\\"stop\\\".\"}\n{\"file\": \"source/app/remediation/extract.py\", \"line\": 258, \"explanation\": \"resource_lines returns 1 before seed, not the documented 0: before seeding _resource is None, so (self._resource or \\\"\\\").split(\\\"\\\\n\\\") == [\\\"\\\"], whose len() is 1. This yields a wrong line count in recorder/telemetry for the un-seeded state (resource_chars correctly returns 0).\"}\nDONE"
+}

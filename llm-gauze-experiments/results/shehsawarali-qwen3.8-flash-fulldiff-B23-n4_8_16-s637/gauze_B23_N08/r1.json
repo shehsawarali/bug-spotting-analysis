@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B23_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B23"
+  ],
+  "staged_lines": 1065,
+  "staged_tokens_est": 9521,
+  "context_staged": {
+    "B23": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16077018994501746261,
+  "presented_order": [
+    "source/app/remediation/coast.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/reader.py",
+    "source/app/main.py",
+    "source/app/analysis/filters.py",
+    "source/app/config_docs.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:32:42+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 163.0,
+  "prompt_chars": 44442,
+  "prompt_sha256": "6b508fb5d48b8f44f2b8a9ed05fe032505457a1736682a0d25b867f100ac0ef5",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 87,
+      "explanation": "_parse_line returns whatever json.loads yields, including non-object values such as int, list, or str for a valid-but-not-JSON-object line, but the module docstring promises to 'skip any line that is not a JSON object'. A non-dict record then flows to _iter_file and _timestamp(record) calls record.get('timestamp'), raising AttributeError on int/list/str and crashing the read. The parsed value must be filtered to isinstance(record, dict) (return None otherwise)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B23": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 18117,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 15429,
+    "peak_context": 33552
+  },
+  "cost_usd": 0.011602,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 87, \"explanation\": \"_parse_line returns whatever json.loads yields, including non-object values such as int, list, or str for a valid-but-not-JSON-object line, but the module docstring promises to 'skip any line that is not a JSON object'. A non-dict record then flows to _iter_file and _timestamp(record) calls record.get('timestamp'), raising AttributeError on int/list/str and crashing the read. The parsed value must be filtered to isinstance(record, dict) (return None otherwise).\"}\nDONE"
+}

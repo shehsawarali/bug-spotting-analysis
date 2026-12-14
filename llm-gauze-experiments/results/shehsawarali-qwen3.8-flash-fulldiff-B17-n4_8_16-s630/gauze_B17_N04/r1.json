@@ -1,0 +1,89 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B17_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B17"
+  ],
+  "staged_lines": 789,
+  "staged_tokens_est": 7419,
+  "context_staged": {
+    "B17": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6659701451527095417,
+  "presented_order": [
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/__init__.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:28:09+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 507.5,
+  "prompt_chars": 34920,
+  "prompt_sha256": "607c9ea7582cc916f8dccf4128c1859f0b489723e9f4db038c1f56fe76f2d622",
+  "findings": [
+    {
+      "file": "source/app/remediation/runaway.py",
+      "line": 73,
+      "explanation": "It compares accumulated character count against token_threshold without dividing by CHARS_PER_TOKEN, so the runaway abort triggers at the wrong budget and reports inconsistent token counts."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 298,
+      "explanation": "The test 'action not in _ACTIONS' uses a set membership check; if action is an unhashable JSON value such as a list or object, it raises TypeError instead of producing a validation error."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 219,
+      "explanation": "rule.pattern.sub is called with an operator replacement string without validating it as a replacement template; invalid backreferences or escapes raise re.error and crash request processing."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B17": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 50484,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 12393,
+    "peak_context": 62883
+  },
+  "cost_usd": 0.026207,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\":\"source/app/remediation/runaway.py\",\"line\":73,\"explanation\":\"It compares accumulated character count against token_threshold without dividing by CHARS_PER_TOKEN, so the runaway abort triggers at the wrong budget and reports inconsistent token counts.\"}\n{\"file\":\"source/app/remediation/prompt_trim.py\",\"line\":298,\"explanation\":\"The test 'action not in _ACTIONS' uses a set membership check; if action is an unhashable JSON value such as a list or object, it raises TypeError instead of producing a validation error.\"}\n{\"file\":\"source/app/remediation/prompt_trim.py\",\"line\":219,\"explanation\":\"rule.pattern.sub is called with an operator replacement string without validating it as a replacement template; invalid backreferences or escapes raise re.error and crash request processing.\"}\nDONE"
+}

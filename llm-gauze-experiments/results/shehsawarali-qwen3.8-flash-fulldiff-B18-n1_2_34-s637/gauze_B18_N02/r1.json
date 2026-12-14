@@ -1,0 +1,84 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B18_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B18"
+  ],
+  "staged_lines": 982,
+  "staged_tokens_est": 9902,
+  "context_staged": {
+    "B18": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 751039269591410787,
+  "presented_order": [
+    "source/app/config.py",
+    "source/app/remediation/stall.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T12:35:26+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 236.7,
+  "prompt_chars": 45766,
+  "prompt_sha256": "3eb50d425c83a5a159d9b4ec1645175533ed98525b1087b9cf27191ad5402b91",
+  "findings": [
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() always compares against _speed_floor_deadline() even when speed_floor_enabled is False, so a disabled minimum-speed floor can still make the detector abort before the gap timer."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 215,
+      "explanation": "Using `self._first_token or now` treats a valid first-token timestamp of 0.0 as falsy, producing an incorrect elapsed_seconds value of 0 instead of the real elapsed time since the first token."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B18": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 18161,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 15902,
+    "peak_context": 34069
+  },
+  "cost_usd": 0.011717,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() always compares against _speed_floor_deadline() even when speed_floor_enabled is False, so a disabled minimum-speed floor can still make the detector abort before the gap timer.\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 215, \"explanation\": \"Using `self._first_token or now` treats a valid first-token timestamp of 0.0 as falsy, producing an incorrect elapsed_seconds value of 0 instead of the real elapsed time since the first token.\"}\nDONE"
+}

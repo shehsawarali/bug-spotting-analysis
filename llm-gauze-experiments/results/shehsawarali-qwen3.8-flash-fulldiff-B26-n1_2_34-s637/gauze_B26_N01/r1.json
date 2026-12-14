@@ -1,0 +1,86 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B26_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B26"
+  ],
+  "staged_lines": 1544,
+  "staged_tokens_est": 15273,
+  "context_staged": {
+    "B26": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 17202093399894988077,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T12:48:42+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 622.1,
+  "prompt_chars": 70646,
+  "prompt_sha256": "19568ab859be15fe20cdfed709942448ba0972f2c7958eb4ca1e4eec65549ba2",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 410,
+      "explanation": "json.dumps is passed DiagnosisCode.CONTEXT_WINDOW_EXCEEDED instead of its string value, so the synthesized context-window error body will fail serialization (or serialize the enum object incorrectly) when no upstream body is available."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is not guarded even though _ensure_stream and _client_wants_stream explicitly tolerate non-JSON or empty bodies; an invalid or empty JSON body on a streaming-enabled chat completion path will crash the proxy before forwarding."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 882,
+      "explanation": "_first_applicable_step is consulted for all _StreamResults, including terminal transport/HTTP/context-window failures that have result.response set but no verdict; the failure result's defaults can make success-only rungs fire and overwrite or discard the terminal response."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B26": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 69826,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 22506,
+    "peak_context": 92338
+  },
+  "cost_usd": 0.03732,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 410, \"explanation\": \"json.dumps is passed DiagnosisCode.CONTEXT_WINDOW_EXCEEDED instead of its string value, so the synthesized context-window error body will fail serialization (or serialize the enum object incorrectly) when no upstream body is available.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is not guarded even though _ensure_stream and _client_wants_stream explicitly tolerate non-JSON or empty bodies; an invalid or empty JSON body on a streaming-enabled chat completion path will crash the proxy before forwarding.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 882, \"explanation\": \"_first_applicable_step is consulted for all _StreamResults, including terminal transport/HTTP/context-window failures that have result.response set but no verdict; the failure result's defaults can make success-only rungs fire and overwrite or discard the terminal response.\"}\nDONE"
+}

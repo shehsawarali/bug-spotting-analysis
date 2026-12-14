@@ -1,0 +1,91 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B23_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B23"
+  ],
+  "staged_lines": 3303,
+  "staged_tokens_est": 31596,
+  "context_staged": {
+    "B23": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2350976400578517351,
+  "presented_order": [
+    "source/app/remediation/empty_stop.py",
+    "source/app/proxy.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/cli.py",
+    "scripts/generate_config.py",
+    "source/app/recorder.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/loop.py",
+    "source/app/__init__.py",
+    "source/app/analysis/classify.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/verdicts.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:40:17+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 151.1,
+  "prompt_chars": 144344,
+  "prompt_sha256": "106e2c87f04ecc4f0b80f087493f66ae40591ac4e13a135e07521694f4d7e530",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "_streaming_feature_enabled() does not include settings.empty_stop_detection_enabled in its any(...) tuple, so when empty-stop detection is the only streaming feature enabled (loop/stall/runaway/extract/coast/think/tool-call all off), forward() never routes chat completions to _forward_streaming and the new EmptyStopPolicy rung can never fire \u2014 silent empty stops silently take the buffered path with no re-prompt, defeating the feature's own enable switch."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B23": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 15938,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 44641,
+    "peak_context": 60585
+  },
+  "cost_usd": 0.01642,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"_streaming_feature_enabled() does not include settings.empty_stop_detection_enabled in its any(...) tuple, so when empty-stop detection is the only streaming feature enabled (loop/stall/runaway/extract/coast/think/tool-call all off), forward() never routes chat completions to _forward_streaming and the new EmptyStopPolicy rung can never fire \u2014 silent empty stops silently take the buffered path with no re-prompt, defeating the feature's own enable switch.\"}\nDONE"
+}

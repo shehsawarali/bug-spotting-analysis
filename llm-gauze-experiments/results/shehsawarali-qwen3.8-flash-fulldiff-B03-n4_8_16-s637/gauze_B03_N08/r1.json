@@ -1,0 +1,101 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 3549,
+  "staged_tokens_est": 34097,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 1899756124962361846,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/config.py",
+    "source/app/remediation/__init__.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:14:13+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 91.9,
+  "prompt_chars": 155725,
+  "prompt_sha256": "44b959c10034933f6591c75453de44ee9c359ee55d6b5f7781d3cb97bef779a8",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 177,
+      "explanation": "_streaming_feature_enabled() omits settings.empty_stop_detection_enabled, but the empty-stop rung is only ever evaluated on the streaming path (_build_remediation_ladder / _forward_streaming). If empty-stop is the only streaming feature enabled, _is_chat_completion requests take the buffered path and the empty-stop feature silently never runs, contradicting the function's own contract that the path is entered whenever any hosted feature is on."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is called unguarded; every other JSON parse of the request body in this module (_ensure_stream, _apply_prompt_trim, _apply_overflow_guard, _client_wants_stream) tolerates empty/invalid JSON. A chat-completions request whose body is empty or not valid JSON makes _forward_streaming raise json.JSONDecodeError (or TypeError for b\"\"), producing a 500 crash instead of being handled like the buffered path."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 23,
+      "explanation": "ABORT_OUTCOMES lists \"stalled\" for stall aborts, but the proxy records the stall route's outcome as \"stall_aborted\" (verdicts.py VerdictRoute.outcome). Any consumer filtering records by outcome in ABORT_OUTCOMES (e.g. a stall digest) never matches stall aborts, yielding wrong/zero results for that category."
+    },
+    {
+      "file": "source/app/config.py",
+      "line": 251,
+      "explanation": "loop_retry_max_attempts is validated with ge=0, but a max of 0 makes the loop_retry rung's budget already spent on the first check (_first_applicable_step: attempts >= max_attempts -> skip), so loop retry can never fire while settings.loop_retry_enabled=True; enabling the feature yields no remediation instead of a validated configuration."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 9788,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 48588,
+    "peak_context": 58382
+  },
+  "cost_usd": 0.014319,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 177, \"explanation\": \"_streaming_feature_enabled() omits settings.empty_stop_detection_enabled, but the empty-stop rung is only ever evaluated on the streaming path (_build_remediation_ladder / _forward_streaming). If empty-stop is the only streaming feature enabled, _is_chat_completion requests take the buffered path and the empty-stop feature silently never runs, contradicting the function's own contract that the path is entered whenever any hosted feature is on.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is called unguarded; every other JSON parse of the request body in this module (_ensure_stream, _apply_prompt_trim, _apply_overflow_guard, _client_wants_stream) tolerates empty/invalid JSON. A chat-completions request whose body is empty or not valid JSON makes _forward_streaming raise json.JSONDecodeError (or TypeError for b\\\"\\\"), producing a 500 crash instead of being handled like the buffered path.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 23, \"explanation\": \"ABORT_OUTCOMES lists \\\"stalled\\\" for stall aborts, but the proxy records the stall route's outcome as \\\"stall_aborted\\\" (verdicts.py VerdictRoute.outcome). Any consumer filtering records by outcome in ABORT_OUTCOMES (e.g. a stall digest) never matches stall aborts, yielding wrong/zero results for that category.\"}\n{\"file\": \"source/app/config.py\", \"line\": 251, \"explanation\": \"loop_retry_max_attempts is validated with ge=0, but a max of 0 makes the loop_retry rung's budget already spent on the first check (_first_applicable_step: attempts >= max_attempts -> skip), so loop retry can never fire while settings.loop_retry_enabled=True; enabling the feature yields no remediation instead of a validated configuration.\"}\nDONE"
+}

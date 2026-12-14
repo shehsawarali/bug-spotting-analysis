@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B08_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B08"
+  ],
+  "staged_lines": 2329,
+  "staged_tokens_est": 22531,
+  "context_staged": {
+    "B08": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16374397886654179589,
+  "presented_order": [
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/__init__.py",
+    "source/app/analysis/cli.py",
+    "source/app/config.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/context.py",
+    "source/app/telemetry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:54:16+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 120.6,
+  "prompt_chars": 102823,
+  "prompt_sha256": "f47cd2cc0af8baf4fdb9427de4ecd4e0ec450bf3ef9d0dab7732042189365938",
+  "findings": [
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 64,
+      "explanation": "matches() compares lowercased markers against the raw input text without lowercasing the text itself, so the documented case-insensitive matching is not implemented; an upstream error whose casing differs from the markers (e.g. 'Input Is Too Long' vs the 'input is too long' marker) will not be recognized as a context-window overflow and is misclassified by the fallback detector."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 2,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B08": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 9440,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 32959,
+    "peak_context": 42405
+  },
+  "cost_usd": 0.011029,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "Looking at the diff for correctness bugs.\n\nThe clearest issue: `ContextWindowDetector` claims case-insensitive marker matching in its docstring, config description, and the module comment, but lowercases only the markers and matches them against the raw (un-normalized) text, so differently-cased error messages are missed.\n\n{\"file\": \"source/app/remediation/context.py\", \"line\": 64, \"explanation\": \"matches() compares lowercased markers against the raw input text without lowercasing the text itself, so the documented case-insensitive matching is not implemented; an upstream error whose casing differs from the markers (e.g. 'Input Is Too Long' vs the 'input is too long' marker) will not be recognized as a context-window overflow and is misclassified by the fallback detector.\"}\nDONE"
+}

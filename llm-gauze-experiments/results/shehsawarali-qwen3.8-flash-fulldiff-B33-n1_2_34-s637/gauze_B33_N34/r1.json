@@ -1,0 +1,127 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B33_N34",
+  "n": 34,
+  "K": 1,
+  "distractor_count": 33,
+  "clean": false,
+  "bug_ids": [
+    "B33"
+  ],
+  "staged_lines": 7799,
+  "staged_tokens_est": 74087,
+  "context_staged": {
+    "B33": [
+      "source/app/remediation/base.py",
+      "source/app/remediation/retry.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6897132585752685795,
+  "presented_order": [
+    "source/app/analysis/digests.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/__init__.py",
+    "source/app/telemetry.py",
+    "source/app/__init__.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/analysis/cli.py",
+    "source/app/analysis/filters.py",
+    "source/app/config.py",
+    "source/app/analysis/__init__.py",
+    "source/app/remediation/retry.py",
+    "source/app/recorder.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/main.py",
+    "source/app/analysis/projection.py",
+    "source/app/analysis/classify.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/runaway.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/proxy.py",
+    "source/app/remediation/think.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/tool_call.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:11:02+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 353.1,
+  "prompt_chars": 336186,
+  "prompt_sha256": "1d88866e6edb680228a5d280f49686d413b9033a519e72d3f1d0557655f75c7c",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 154,
+      "explanation": "_is_chat_completion uses url.endswith('/chat/completions'), which is False for the bare root endpoint '/chat/completions' (the OpenAI-compatible path used by this gateway and LiteLLM). For such requests prompt trimming, the message-overflow guard, and the entire streaming remediation path are silently skipped because endswith requires a leading '/' before the suffix."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 590,
+      "explanation": "Off-by-one backoff: the first retry after failed attempt 1 calls policy.backoff.delay(attempt + 1) = delay(2) = initial * base, but ExponentialBackoff.delay documents 1-based attempts with 'the first retry waits initial' (delay(1)), and retry_backoff_initial is documented as the delay before the first retry. Every backoff delay is therefore multiplied by base once more than configured."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1521,
+      "explanation": "mutated only tracks cleanup/tool changes. When extract_outcome == 'exhausted' and the final turn still carries non-empty content (a model that emits text alongside gauze_read calls), tool_calls is dropped but no cleanup change is added, so mutated stays False and the raw upstream result.sse_lines \u2014 which contain the internal extraction tool-call deltas that 'must never reach the client' \u2014 are forwarded verbatim to a streaming client."
+    },
+    {
+      "file": "scripts/generate_config.py",
+      "line": 27,
+      "explanation": "main() imports app.config, which instantiates Settings() at module import with env_file='.env'; pydantic-settings raises when a declared env file does not exist, so the generator crashes before writing anything unless a .env already exists, even though it is supposed to produce .env.example for fresh checkouts."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B33": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 31357,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 102038,
+    "peak_context": 133401
+  },
+  "cost_usd": 0.035146,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 154, \"explanation\": \"_is_chat_completion uses url.endswith('/chat/completions'), which is False for the bare root endpoint '/chat/completions' (the OpenAI-compatible path used by this gateway and LiteLLM). For such requests prompt trimming, the message-overflow guard, and the entire streaming remediation path are silently skipped because endswith requires a leading '/' before the suffix.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 590, \"explanation\": \"Off-by-one backoff: the first retry after failed attempt 1 calls policy.backoff.delay(attempt + 1) = delay(2) = initial * base, but ExponentialBackoff.delay documents 1-based attempts with 'the first retry waits initial' (delay(1)), and retry_backoff_initial is documented as the delay before the first retry. Every backoff delay is therefore multiplied by base once more than configured.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1521, \"explanation\": \"mutated only tracks cleanup/tool changes. When extract_outcome == 'exhausted' and the final turn still carries non-empty content (a model that emits text alongside gauze_read calls), tool_calls is dropped but no cleanup change is added, so mutated stays False and the raw upstream result.sse_lines \u2014 which contain the internal extraction tool-call deltas that 'must never reach the client' \u2014 are forwarded verbatim to a streaming client.\"}\n{\"file\": \"scripts/generate_config.py\", \"line\": 27, \"explanation\": \"main() imports app.config, which instantiates Settings() at module import with env_file='.env'; pydantic-settings raises when a declared env file does not exist, so the generator crashes before writing anything unless a .env already exists, even though it is supposed to produce .env.example for fresh checkouts.\"}\nDONE"
+}

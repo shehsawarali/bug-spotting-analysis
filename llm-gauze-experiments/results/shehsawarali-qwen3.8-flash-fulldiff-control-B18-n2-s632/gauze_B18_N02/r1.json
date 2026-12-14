@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B18_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B18"
+  ],
+  "staged_lines": 1009,
+  "staged_tokens_est": 9285,
+  "context_staged": {
+    "B18": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12981929241600506491,
+  "presented_order": [
+    "source/app/remediation/stall.py",
+    "source/app/analysis/digests.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:19:24+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 218.6,
+  "prompt_chars": 43444,
+  "prompt_sha256": "12abf650098ac50301ce658df2b8b10168785209b8c3f67488739d05f8be2c8e",
+  "findings": [
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() (and therefore check()) always takes min(gap_deadline, _speed_floor_deadline()) without consulting self.speed_floor_enabled, so the speed floor is still enforced even when it is disabled; with the floor disabled a stream can be declared stalled by the floor before the gap has elapsed, and verdict() then reports a misleading 'no content-bearing token for gap_seconds' reason that never actually triggered."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 256,
+      "explanation": "errors_by_type is incremented for every non-success attempt regardless of outcome, but its only consumer (line 317) exposes it as the upstream_failures.by_error_type breakdown; every sibling per-outcome counter (upstream_by_reason, http_by_status, http_by_reason, context_by_reason) is guarded by an outcome check, so error types from http_error/context_window_exceeded attempts are misattributed to upstream failures, producing a wrong count."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B18": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 24142,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 15167,
+    "peak_context": 39315
+  },
+  "cost_usd": 0.014381,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() (and therefore check()) always takes min(gap_deadline, _speed_floor_deadline()) without consulting self.speed_floor_enabled, so the speed floor is still enforced even when it is disabled; with the floor disabled a stream can be declared stalled by the floor before the gap has elapsed, and verdict() then reports a misleading 'no content-bearing token for gap_seconds' reason that never actually triggered.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 256, \"explanation\": \"errors_by_type is incremented for every non-success attempt regardless of outcome, but its only consumer (line 317) exposes it as the upstream_failures.by_error_type breakdown; every sibling per-outcome counter (upstream_by_reason, http_by_status, http_by_reason, context_by_reason) is guarded by an outcome check, so error types from http_error/context_window_exceeded attempts are misattributed to upstream failures, producing a wrong count.\"}\nDONE"
+}

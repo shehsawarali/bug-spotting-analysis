@@ -1,0 +1,84 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B20_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B20"
+  ],
+  "staged_lines": 1903,
+  "staged_tokens_est": 19087,
+  "context_staged": {
+    "B20": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 4133512993967994860,
+  "presented_order": [
+    "source/app/pipeline.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T11:23:45+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 189.3,
+  "prompt_chars": 87645,
+  "prompt_sha256": "870a1a14ff3b41928069672c73379225bad5bc2f3a43621b91568c928ebd8001",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1084,
+      "explanation": "_stream_once treats any content verdict (LOOP or RUNAWAY_REASONING) as a terminal abort: it records the attempt with the abort outcome and increments requests_total. But the remediation ladder in _forward_streaming re-submits on exactly these verdicts (LoopRetryPolicy/RunawayReasoningPolicy are built from turn.verdict). When a rung fires, the response built here is discarded and the loop is retried, yet this attempt was already recorded as aborted and requests_total was counted \u2014 producing a spurious abort record and double-counting requests_total for a request that ultimately succeeds."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 858,
+      "explanation": "json.loads(current_body) is called unconditionally before the body is validated. _ensure_stream leaves a non-dict/invalid body unchanged (and for an empty body it only sanitizes stream_body, not current_body), so json.loads raises an unhandled JSONDecodeError on empty or malformed JSON sent to /chat/completions, crashing the streaming path with a 500 instead of forwarding the request/returning the upstream's 4xx."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B20": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 18794,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 27124,
+    "peak_context": 45924
+  },
+  "cost_usd": 0.014259,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1084, \"explanation\": \"_stream_once treats any content verdict (LOOP or RUNAWAY_REASONING) as a terminal abort: it records the attempt with the abort outcome and increments requests_total. But the remediation ladder in _forward_streaming re-submits on exactly these verdicts (LoopRetryPolicy/RunawayReasoningPolicy are built from turn.verdict). When a rung fires, the response built here is discarded and the loop is retried, yet this attempt was already recorded as aborted and requests_total was counted \u2014 producing a spurious abort record and double-counting requests_total for a request that ultimately succeeds.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 858, \"explanation\": \"json.loads(current_body) is called unconditionally before the body is validated. _ensure_stream leaves a non-dict/invalid body unchanged (and for an empty body it only sanitizes stream_body, not current_body), so json.loads raises an unhandled JSONDecodeError on empty or malformed JSON sent to /chat/completions, crashing the streaming path with a 500 instead of forwarding the request/returning the upstream's 4xx.\"}\nDONE"
+}

@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B14_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B14"
+  ],
+  "staged_lines": 4262,
+  "staged_tokens_est": 41547,
+  "context_staged": {
+    "B14": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15587966295541043775,
+  "presented_order": [
+    "source/app/remediation/deadlines.py",
+    "source/app/recorder.py",
+    "source/app/proxy.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/loop.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/base.py",
+    "source/app/config.py",
+    "source/app/__init__.py",
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/verdicts.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:19:34+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 220.4,
+  "prompt_chars": 188935,
+  "prompt_sha256": "690d6c04f61a7a4795cba5014cb13a916837c4eda9053009e9fadaf5335619f8",
+  "findings": [
+    {
+      "file": "source/app/remediation/deadlines.py",
+      "line": 62,
+      "explanation": "wait_for_total() raises HeaderTimeoutError instead of TotalDeadlineError (contradicting its docstring). A total-deadline timeout is therefore mislabeled: _error_type() and RetryableDetector.diagnose_exception() report reason 'header_timeout', the recorder/telemetry attribute the failure to the wrong deadline, and TotalDeadlineError is never raised anywhere."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) has no error handling. Every other body helper in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim) explicitly tolerates non-JSON/empty chat-completions bodies, but a client posting invalid or empty JSON to a chat-completions URL crashes _forward_streaming with an unhandled JSONDecodeError (500) instead of being forwarded upstream to get a proper 400."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B14": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 18970,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 57765,
+    "peak_context": 76741
+  },
+  "cost_usd": 0.02047,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/deadlines.py\", \"line\": 62, \"explanation\": \"wait_for_total() raises HeaderTimeoutError instead of TotalDeadlineError (contradicting its docstring). A total-deadline timeout is therefore mislabeled: _error_type() and RetryableDetector.diagnose_exception() report reason 'header_timeout', the recorder/telemetry attribute the failure to the wrong deadline, and TotalDeadlineError is never raised anywhere.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) has no error handling. Every other body helper in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim) explicitly tolerates non-JSON/empty chat-completions bodies, but a client posting invalid or empty JSON to a chat-completions URL crashes _forward_streaming with an unhandled JSONDecodeError (500) instead of being forwarded upstream to get a proper 400.\"}\nDONE"
+}

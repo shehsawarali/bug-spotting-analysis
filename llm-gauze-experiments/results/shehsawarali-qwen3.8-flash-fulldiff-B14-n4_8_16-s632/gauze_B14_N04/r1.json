@@ -1,0 +1,84 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B14_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B14"
+  ],
+  "staged_lines": 1179,
+  "staged_tokens_est": 11161,
+  "context_staged": {
+    "B14": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 9848874505179372369,
+  "presented_order": [
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/extract.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/prompt_trim.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:54:06+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 695.4,
+  "prompt_chars": 51760,
+  "prompt_sha256": "1b9777150166b8bcd952dc456ae6d417129ddc2bd7a78b3da38b5632219dd5d8",
+  "findings": [
+    {
+      "file": "source/app/remediation/deadlines.py",
+      "line": 62,
+      "explanation": "wait_for_total catches its own timeout and raises HeaderTimeoutError instead of TotalDeadlineError, so total-deadline failures are mislabeled with reason header_timeout and treated as header timeouts."
+    },
+    {
+      "file": "source/app/remediation/extract.py",
+      "line": 258,
+      "explanation": "resource_lines returns 1 before a resource is seeded because an empty string split on newline yields one element; the documented and expected value is 0, so telemetry can report a nonexistent line."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B14": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 54900,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 17415,
+    "peak_context": 72321
+  },
+  "cost_usd": 0.029287,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/deadlines.py\", \"line\": 62, \"explanation\": \"wait_for_total catches its own timeout and raises HeaderTimeoutError instead of TotalDeadlineError, so total-deadline failures are mislabeled with reason header_timeout and treated as header timeouts.\"}\n{\"file\": \"source/app/remediation/extract.py\", \"line\": 258, \"explanation\": \"resource_lines returns 1 before a resource is seeded because an empty string split on newline yields one element; the documented and expected value is 0, so telemetry can report a nonexistent line.\"}\nDONE"
+}

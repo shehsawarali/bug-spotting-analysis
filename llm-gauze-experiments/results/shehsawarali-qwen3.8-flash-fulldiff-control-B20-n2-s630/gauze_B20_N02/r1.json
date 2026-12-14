@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B20_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B20"
+  ],
+  "staged_lines": 1818,
+  "staged_tokens_est": 17857,
+  "context_staged": {
+    "B20": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2738743994330695506,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/analysis/cli.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:08:08+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 81.0,
+  "prompt_chars": 82303,
+  "prompt_sha256": "1db3fe4a0b42aac5fc3c0b3da602737181be2195705f3688776d2fbaa004c84e",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 858,
+      "explanation": "Unguarded json.loads(current_body) on the streaming path: every other JSON parse in this module (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard) tolerates a non-JSON or empty body by forwarding it unchanged, but here a chat-completions request whose body is empty or invalid JSON raises json.JSONDecodeError (a non-dict JSON value passes loads but then breaks step.applies/apply, which expect a dict). The result is an unhandled exception / 500 instead of forwarding the request and returning the upstream's 4xx like the buffered path."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 410,
+      "explanation": "json.dumps at line 406 has no default= serializer, yet 'type' is set to DiagnosisCode.CONTEXT_WINDOW_EXCEEDED, the enum member itself; everywhere else the code uses DiagnosisCode.CONTEXT_WINDOW_EXCEEDED.value (lines 142, 585). When no upstream body exists, building the synthesized context-window error response raises TypeError: Object of type DiagnosisCode is not JSON serializable, crashing the path instead of returning the error."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B20": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 9145,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 26080,
+    "peak_context": 35231
+  },
+  "cost_usd": 0.009515,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 858, \"explanation\": \"Unguarded json.loads(current_body) on the streaming path: every other JSON parse in this module (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard) tolerates a non-JSON or empty body by forwarding it unchanged, but here a chat-completions request whose body is empty or invalid JSON raises json.JSONDecodeError (a non-dict JSON value passes loads but then breaks step.applies/apply, which expect a dict). The result is an unhandled exception / 500 instead of forwarding the request and returning the upstream's 4xx like the buffered path.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 410, \"explanation\": \"json.dumps at line 406 has no default= serializer, yet 'type' is set to DiagnosisCode.CONTEXT_WINDOW_EXCEEDED, the enum member itself; everywhere else the code uses DiagnosisCode.CONTEXT_WINDOW_EXCEEDED.value (lines 142, 585). When no upstream body exists, building the synthesized context-window error response raises TypeError: Object of type DiagnosisCode is not JSON serializable, crashing the path instead of returning the error.\"}\nDONE"
+}

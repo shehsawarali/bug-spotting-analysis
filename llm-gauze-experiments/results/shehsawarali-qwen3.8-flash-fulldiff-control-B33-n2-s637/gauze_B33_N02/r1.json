@@ -1,0 +1,77 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B33_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B33"
+  ],
+  "staged_lines": 1731,
+  "staged_tokens_est": 16836,
+  "context_staged": {
+    "B33": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 14141298090191941515,
+  "presented_order": [
+    "source/app/analysis/filters.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:35:35+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 127.2,
+  "prompt_chars": 77792,
+  "prompt_sha256": "91e15f9983944fc3da61d3cb635429845d20174e0f2c8a87fd04e5f4d7935f3f",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is not wrapped in try/except, unlike every other json.loads in this file (lines 187, 206, 225, 250). A chat-completions request with an empty or non-JSON body enters _forward_streaming whenever a streaming feature is enabled, and raises an unhandled JSONDecodeError/ValueError here, crashing the request with a 500 instead of being forwarded like the buffered path does."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B33": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 11098,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 24721,
+    "peak_context": 35825
+  },
+  "cost_usd": 0.010161,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is not wrapped in try/except, unlike every other json.loads in this file (lines 187, 206, 225, 250). A chat-completions request with an empty or non-JSON body enters _forward_streaming whenever a streaming feature is enabled, and raises an unhandled JSONDecodeError/ValueError here, crashing the request with a 500 instead of being forwarded like the buffered path does.\"}\nDONE"
+}

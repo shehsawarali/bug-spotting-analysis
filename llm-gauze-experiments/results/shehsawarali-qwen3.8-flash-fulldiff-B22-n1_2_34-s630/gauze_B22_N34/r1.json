@@ -1,0 +1,122 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N34",
+  "n": 34,
+  "K": 1,
+  "distractor_count": 33,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 7799,
+  "staged_tokens_est": 74083,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12547111208446458736,
+  "presented_order": [
+    "source/app/telemetry.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/stall.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/__init__.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/think.py",
+    "source/app/config.py",
+    "source/app/remediation/extract.py",
+    "source/app/analysis/cli.py",
+    "source/app/pipeline.py",
+    "source/app/recorder.py",
+    "source/app/analysis/projection.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/main.py",
+    "source/app/__init__.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T10:23:17+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 108.8,
+  "prompt_chars": 336172,
+  "prompt_sha256": "57a785b0de9c89926f6721c5b7e16426fc2052b73f29d5526eaa2fb6fa6c090a",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 106,
+      "explanation": "observe_latency increments only the single bucket a sample falls into, so the stored per-`le` counts are non-cumulative. render_prometheus (line 160) emits these raw counts, but the Prometheus histogram format requires cumulative buckets (le=\"X\" must count all observations <= X). Quantile/rate queries over this exposition return wrong results."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 715,
+      "explanation": "diagnose_status is called with `body` (the outbound request body, in scope from forward()) instead of `resp_body` (the upstream response body actually read). Context-window overflow is matched against the response body, so a context_window markers hit in an HTTP-error response is never detected; the retry loop keeps retrying a doomed request and fails fast detection is defeated on the buffered path."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is unguarded on the streaming path. The request-side transforms (_apply_prompt_trim/_apply_overflow_guard/_ensure_stream) all tolerate a non-JSON or empty chat-completions body and forward the original bytes, but here a malformed/empty body raises an uncaught JSONDecodeError (or, for a non-dict payload, produces a list request_payload that crashes later rung .get calls), turning a request that should pass through/502 upstream into a gateway 500."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 8651,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 102043,
+    "peak_context": 110700
+  },
+  "cost_usd": 0.024475,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 106, \"explanation\": \"observe_latency increments only the single bucket a sample falls into, so the stored per-`le` counts are non-cumulative. render_prometheus (line 160) emits these raw counts, but the Prometheus histogram format requires cumulative buckets (le=\\\"X\\\" must count all observations <= X). Quantile/rate queries over this exposition return wrong results.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 715, \"explanation\": \"diagnose_status is called with `body` (the outbound request body, in scope from forward()) instead of `resp_body` (the upstream response body actually read). Context-window overflow is matched against the response body, so a context_window markers hit in an HTTP-error response is never detected; the retry loop keeps retrying a doomed request and fails fast detection is defeated on the buffered path.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is unguarded on the streaming path. The request-side transforms (_apply_prompt_trim/_apply_overflow_guard/_ensure_stream) all tolerate a non-JSON or empty chat-completions body and forward the original bytes, but here a malformed/empty body raises an uncaught JSONDecodeError (or, for a non-dict payload, produces a list request_payload that crashes later rung .get calls), turning a request that should pass through/502 upstream into a gateway 500.\"}\nDONE"
+}

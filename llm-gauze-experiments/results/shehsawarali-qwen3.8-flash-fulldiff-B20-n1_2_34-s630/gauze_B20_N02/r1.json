@@ -1,0 +1,89 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B20_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B20"
+  ],
+  "staged_lines": 1903,
+  "staged_tokens_est": 19087,
+  "context_staged": {
+    "B20": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2738743994330695506,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T10:14:41+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 113.9,
+  "prompt_chars": 87645,
+  "prompt_sha256": "276ac0ff695c8be9e161eb1b9a755d48d5db16acc9d029e55908b89ea511e11f",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 858,
+      "explanation": "request_payload = json.loads(current_body) is unguarded: every other body handler (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard) tolerates empty or invalid-JSON bodies, but here an empty/malformed body (e.g. a POST with no body to /v1/chat/completions) raises JSONDecodeError and crashes the request with an unhandled exception instead of forwarding it."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1116,
+      "explanation": "The _StreamResult returned for a content verdict (loop/stall/runaway) never sets status, attempt, max_attempts, resp_headers, or duration, so when LoopRetryPolicy/RunawayReasoningPolicy fire, _record_loop_retry_pass/_record_runaway_pass write the wrong recorded data: attempt is always 1, max_attempts 1, status None, and duration 0.0 even though the upstream returned a status and the exchange may have happened after several transport attempts."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1519,
+      "explanation": "mutated does not account for the tool_calls = None drop in the extract-exhausted branch. If the final turn is still extract-exhausted but has non-empty content and no cleanup/tool changes, mutated is False, so a streaming client is served the raw upstream sse_lines (line 1527), which still contain the internal read-tool call fragments that the code intended to strip; the non-streaming path is unaffected because it rebuilds the body."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B20": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 11355,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 27132,
+    "peak_context": 38493
+  },
+  "cost_usd": 0.010764,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 858, \"explanation\": \"request_payload = json.loads(current_body) is unguarded: every other body handler (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard) tolerates empty or invalid-JSON bodies, but here an empty/malformed body (e.g. a POST with no body to /v1/chat/completions) raises JSONDecodeError and crashes the request with an unhandled exception instead of forwarding it.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1116, \"explanation\": \"The _StreamResult returned for a content verdict (loop/stall/runaway) never sets status, attempt, max_attempts, resp_headers, or duration, so when LoopRetryPolicy/RunawayReasoningPolicy fire, _record_loop_retry_pass/_record_runaway_pass write the wrong recorded data: attempt is always 1, max_attempts 1, status None, and duration 0.0 even though the upstream returned a status and the exchange may have happened after several transport attempts.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1519, \"explanation\": \"mutated does not account for the tool_calls = None drop in the extract-exhausted branch. If the final turn is still extract-exhausted but has non-empty content and no cleanup/tool changes, mutated is False, so a streaming client is served the raw upstream sse_lines (line 1527), which still contain the internal read-tool call fragments that the code intended to strip; the non-streaming path is unaffected because it rebuilds the body.\"}\nDONE"
+}

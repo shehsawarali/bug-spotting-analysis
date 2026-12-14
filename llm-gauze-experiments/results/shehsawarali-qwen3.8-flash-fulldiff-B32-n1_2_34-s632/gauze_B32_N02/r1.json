@@ -1,0 +1,94 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B32_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B32"
+  ],
+  "staged_lines": 1905,
+  "staged_tokens_est": 19105,
+  "context_staged": {
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6058089911729240532,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T11:50:10+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 160.8,
+  "prompt_chars": 87730,
+  "prompt_sha256": "7ce18ec171b84d4f88470f0c0400615faff14fbbc1c7d2e71eddf7ab58fa4ede",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 170,
+      "explanation": "_streaming_feature_enabled() omits settings.empty_stop_detection_enabled. EmptyStopPolicy is a streaming-path rung (added to the ladder at line 985), so if empty-stop detection is the only enabled streaming feature, _forward_streaming is never entered and the feature silently does nothing."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is called unguarded on the raw request body. An empty body (b'') or a body that is not valid JSON/object raises JSONDecodeError/TypeError out of _forward_streaming as an unhandled 500, while _ensure_stream/_apply_overflow_guard elsewhere are careful to tolerate exactly these inputs."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The HTTP-error check uses `status > 400` instead of `status >= 400`. The pipeline only buffers an error_body for `status >= 400` (pipeline.py:162), so an upstream 400 (Bad Request) is missed here, skips diagnosis/retry, and falls through to the success path, returning a synthesized empty 200 completion instead of the upstream error."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 410,
+      "explanation": "The synthesized context-window error body puts the raw enum member DiagnosisCode.CONTEXT_WINDOW_EXCEEDED into a field that is passed to json.dumps; every other serialization in this file uses `.value` (lines 142, 370, 585). If DiagnosisCode is a plain Enum this raises TypeError: Object of type DiagnosisCode is not JSON serializable."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 13152,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 27146,
+    "peak_context": 40304
+  },
+  "cost_usd": 0.011612,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 170, \"explanation\": \"_streaming_feature_enabled() omits settings.empty_stop_detection_enabled. EmptyStopPolicy is a streaming-path rung (added to the ladder at line 985), so if empty-stop detection is the only enabled streaming feature, _forward_streaming is never entered and the feature silently does nothing.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is called unguarded on the raw request body. An empty body (b'') or a body that is not valid JSON/object raises JSONDecodeError/TypeError out of _forward_streaming as an unhandled 500, while _ensure_stream/_apply_overflow_guard elsewhere are careful to tolerate exactly these inputs.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The HTTP-error check uses `status > 400` instead of `status >= 400`. The pipeline only buffers an error_body for `status >= 400` (pipeline.py:162), so an upstream 400 (Bad Request) is missed here, skips diagnosis/retry, and falls through to the success path, returning a synthesized empty 200 completion instead of the upstream error.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 410, \"explanation\": \"The synthesized context-window error body puts the raw enum member DiagnosisCode.CONTEXT_WINDOW_EXCEEDED into a field that is passed to json.dumps; every other serialization in this file uses `.value` (lines 142, 370, 585). If DiagnosisCode is a plain Enum this raises TypeError: Object of type DiagnosisCode is not JSON serializable.\"}\nDONE"
+}

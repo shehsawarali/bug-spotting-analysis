@@ -1,0 +1,131 @@
+# Experiment settings, read by ./exp.sh. Edit these to change the experiment.
+#
+# Any setting can also be overridden for one command with an environment variable:
+#   REPEATS=3 ./exp.sh run
+#
+# Each RUN_NAME is one experiment. Its workspaces, state and results are kept
+# separately, and ./exp.sh refuses to mix settings within one RUN_NAME. To try
+# different design settings, model or prompt, use a new RUN_NAME.
+
+# The study has three arms. Each is a combination of MODE, BUG_SET and the sizes, and each
+# gets its own RUN_NAME, so their workspaces, state and results never mix:
+#   1. one bug per pull request, fulldiff   MODE=fulldiff BUG_SET=B01 N_LIST="1 2 34"  (per bug; see single_bug_plan.py)
+#   2. all 14 bugs, fulldiff                MODE=fulldiff
+#   3. all 14 bugs, agentic                 the defaults below
+# Recipes: README.md, "The three arms".
+
+# Reviewer model, as provider/model. Passed to OpenCode with --model, so it overrides
+# the model in the reviewer config. Run another model with:  MODEL=opencode/<name> ./exp.sh ...
+MODEL="${MODEL:-opencode/qwen3.8-flash}"
+
+# How the reviewer gets the pull request.
+#   agentic   it runs `git diff --cached` and opens files itself, with OpenCode's tool limits
+#             (env-setup/opencode.json, opencode-review/review_prompt.txt)
+#   fulldiff  single-shot: every staged file is in the prompt, whole, with line numbers, and the
+#             reviewer has no tools, so "N files" is exactly what is in its context
+#             (env-setup/opencode.fulldiff.json, opencode-review/review_prompt_fulldiff.txt)
+MODE="${MODE:-agentic}"
+
+# Random seed for the order in which distractor files are added (a design setting).
+#
+# Pre-registered seeds (fixed before any results; chosen so the distractor files
+# added at each size differ as much as possible between seeds): 630, 632, 637.
+# Use the same three seeds for every model. Do not add or swap seeds after seeing results.
+# Run another seed with:  SEED=632 ./exp.sh build   (RUN_NAME follows the seed)
+SEED="${SEED:-630}"
+
+# Name of this experiment: used for the results/, state/ and workspace folders.
+# Letters, digits, '.', '_' and '-' only. Include your name so teammates' runs don't collide.
+# Empty = built by exp.sh from the settings:
+#   <you>-<model>[-fulldiff][-control][-<bug IDs>][-n<sizes>]-s<SEED>
+# e.g. ali-qwen3.8-flash-s630 (agentic, all bugs), ali-qwen3.8-flash-fulldiff-s630,
+# ali-qwen3.8-flash-fulldiff-B01-n1_2_34-s630. So each seed, mode, bug set and N_LIST is its own
+# experiment: sizes added later (N_LIST="4 8 16") build beside the first ones, with the same
+# seeded file choices and orders. N_MIN/N_MAX/N_STEP are not in the name.
+RUN_NAME="${RUN_NAME:-}"
+
+# --- Design: fixed when the workspaces are built --------------------------------
+
+# Which injected bugs: all (the 14 core bugs, one per file, built to be injected together),
+# or explicit IDs like "B01 B03 B15". The extra and low-severity bugs can share a file with a
+# core bug, so they are only ever injected alone: BUG_SET=B26. Groups: llm-gauze-bug-suite/README.md.
+BUG_SET="all"
+
+# Where a bug's context files (context_files in the bug suite: the files that state the
+# contract it breaks) go among the added files.
+#   auto  first, for a single-bug BUG_SET; wherever the seeded order puts them, otherwise
+#   1     always first, in the order the suite lists them, then the seeded order of the rest
+#   0     never forced
+#   control  the bugs' control_files first instead: for each bug, an unrelated file close in
+#            size to its first context file. The comparison run for "a related file was added".
+# With a single bug and context files first, N=1 is the bug file alone and N=2 adds its
+# context file, for every seed. Twelve bugs have context files; for the cross-file ones
+# (B01 B03 B22 B25 B26, and B33) the bug cannot be seen without them. With BUG_SET=all, the
+# core cross-file bugs' context files are bug files, so they are always in the pull request;
+# auto leaves the order of the other files to the seed.
+CONTEXT_FIRST=auto
+
+# Pull-request sizes, in files. N_MIN can't be below the number of bug files
+# (14 for BUG_SET=all, 1 for a single bug); N_MAX can't exceed 34 (every non-test Python file).
+N_MIN=14
+N_MAX=34
+N_STEP=4
+
+# An explicit list of sizes, used instead of N_MIN/N_MAX/N_STEP when set. For sizes that
+# aren't evenly spaced, e.g. a single-bug pull request:  N_LIST="1 2 34"
+N_LIST=""
+
+# Sizes that also get a clean control (same files, no bugs) to measure false positives.
+# Each must be one of the pull-request sizes.
+CLEAN_NS="14 34"
+
+# --- Results: fixed at the first review -------------------------------------------
+
+# Order of files in the staged diff the reviewer sees.
+#   shuffle  a new random order for every review, seeded from SEED, ORDER_KEY, workspace
+#            and repeat (so retries repeat it)
+#   alpha    git's default alphabetical order: each bug file always sits at the same
+#            spot, and moves later as N grows, so position is confounded with the bug and with N.
+# Why: rationale.md, "File order in the pull request".
+ORDER="shuffle"
+
+# Extra seed input for ORDER=shuffle. Runs with the same key get the same file orders.
+# The default leaves the model out, so your runs of different models see identical
+# orders (paired, like the workspaces), while teammates (a different <you>) differ.
+ORDER_KEY="${ORDER_KEY:-${USER:-me}-s${SEED}}"
+
+# Most output tokens (reasoning included) the model may produce in one step. Passed to
+# OpenCode as OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX; OpenCode uses the smaller of this and
+# the model's own limit. Without it OpenCode caps every model at 32,000, and in the pilot
+# reviews were cut off mid-reasoning in their final step. 128,000 keeps a maxed-out step
+# (~24 min at ~90 tokens/s) inside TIMEOUT, and is within most models' limits, so the
+# budget stays the same across models.
+OUTPUT_TOKEN_MAX=128000
+
+# --- Running: can change between runs without rebuilding ------------------------
+
+# Reviews per workspace. Kept at 1 to save compute; raise later and run again to add reviews.
+REPEATS=1
+
+# Seconds before one review is killed.
+TIMEOUT=3600
+
+# Extra attempts for a review that fails (no DONE, API error, timeout).
+RETRIES=2
+
+# Seconds to wait between reviews (helps with rate limits).
+PAUSE=5
+
+# --- Location --------------------------------------------------------------------
+
+# Where workspaces are built. Must be outside every git repository.
+# Empty = a folder next to this repository: <parent of repo>/llm-gauze-workspaces
+WORKSPACES_ROOT=""
+
+# --- Elsewhere -------------------------------------------------------------------
+# Model, temperature and the reviewer's permissions: env-setup/opencode.json (agentic),
+#                                                    env-setup/opencode.fulldiff.json (fulldiff)
+# Review prompt: opencode-review/review_prompt.txt (agentic),
+#                opencode-review/review_prompt_fulldiff.txt (fulldiff)
+# The two configs must differ only in permissions, so the arms share sampling settings.
+# Changing any of them is a new experiment: use a new RUN_NAME.

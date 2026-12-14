@@ -1,0 +1,199 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N34",
+  "n": 34,
+  "K": 14,
+  "distractor_count": 20,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B16",
+    "B17",
+    "B18",
+    "B21",
+    "B22",
+    "B28",
+    "B29",
+    "B32"
+  ],
+  "staged_lines": 7792,
+  "staged_tokens_est": 74002,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B16": [],
+    "B17": [],
+    "B18": [
+      "source/app/config.py"
+    ],
+    "B21": [
+      "source/app/config.py"
+    ],
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ],
+    "B28": [
+      "source/app/recorder.py"
+    ],
+    "B29": [],
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 0,
+  "first_files": "",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 14064290102423714560,
+  "presented_order": [
+    "source/app/remediation/loop_retry.py",
+    "source/app/config.py",
+    "source/app/proxy.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/loop.py",
+    "source/app/analysis/projection.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/stall.py",
+    "source/app/analysis/__init__.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/coast.py",
+    "source/app/recorder.py",
+    "scripts/generate_config.py",
+    "source/app/analysis/reader.py",
+    "source/app/__init__.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/main.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/analysis/cli.py",
+    "source/app/pipeline.py",
+    "source/app/analysis/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T09:24:45+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 190.8,
+  "prompt_chars": 335812,
+  "prompt_sha256": "0491590952ce01a59350c8c5bc15f770205c3c69d4557ad5619c1f628f89f037",
+  "findings": [
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "should_retry uses `attempt <= self.max_attempts` instead of `attempt < self.max_attempts`, so the final attempt still reports retryable and triggers a spurious 'retry'. With max_attempts=1 it retries even though '1 = no retry' is documented, and in Proxy.forward (proxy.py:733/754) the last attempt's 'retry' decision does `continue`, exhausting the for-loop before final_status/final_headers are ever assigned, so line 781 raises UnboundLocalError and the gateway 500s instead of returning the terminal upstream failure."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The HTTP-error branch tests `status > 400` instead of `>= 400`. The pipeline (pipeline.py:161) reads the body for any status >= 400, so an upstream 400 Bad Request reaches _stream_once with status=400, is not classified as an error, and falls through to the success branch: _forward_streaming finalises an empty turn and _finalize_success returns HTTP 200, silently swallowing the 400 error (no diagnosis, no http_error record, error_body discarded)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`request_payload = json.loads(current_body)` is unguarded. A chat-completions POST whose body is not valid JSON (or not a JSON object) raises here and aborts the request with a 500, whereas the buffered path forwards it to the upstream (which would 400). A non-dict JSON payload also passes json.loads and then crashes later with AttributeError on request_body.get() inside the ladder rungs (e.g. CoastPolicy.applies)."
+    },
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "`window = self._buffer[: self.window_bytes]` takes the *first* bytes of the stream, not the most recent, so the check never slides once the buffer exceeds window_bytes (contradicting the documented 'sliding byte window' / 'most recent window_bytes'). A loop that begins after a long varied prefix is never seen by the compression check and goes undetected."
+    },
+    {
+      "file": "source/app/remediation/tool_call.py",
+      "line": 97,
+      "explanation": "Closing open containers iterates `for opener in stack` (outermost-first) despite the comment 'Close open containers innermost-first'. For arguments with multiple open containers (e.g. `{\"a\": [1,`), the closers are appended mismatched (`{\"a\": [1}]`), json.loads fails, and the repair that should succeed is abandoned, so the tool call is incorrectly flagged unfixable. It should iterate `reversed(stack)`."
+    },
+    {
+      "file": "source/app/remediation/think.py",
+      "line": 78,
+      "explanation": "In `clean`, `guard_empty` runs on the *pre-relocation* content. A model that emitted only a `<think>...</think>` tag has non-empty content at that point, so the placeholder floor is skipped, and the subsequent `relocate` empties the content \u2014 clean returns an empty visible turn with no placeholder, the opposite of the documented behavior; guard_empty must run after relocate."
+    },
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "The rotated-file prefix is built from `live.name` (\"records.jsonl-\"), but the recorder rotates by appending the timestamp to the *stem* (\"records-20260821-175741.jsonl\", stem \"records-2026...\"), so `candidate.stem.startswith(prefix)` never matches and rotated files are silently excluded \u2014 discovery returns only the live file, contradicting the module's whole-history contract. It should be `f\"{live.stem}-\"`."
+    },
+    {
+      "file": "source/app/remediation/loop_retry.py",
+      "line": 82,
+      "explanation": "_nudge assumes `key in body` implies a numeric value. A client may legitimately submit `\"temperature\": null` (or a string), so `body[key] + self.increment` raises TypeError (None + float), crashing the remediation loop on re-submission instead of falling back to the configured value."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B21": true,
+    "B22": true,
+    "B28": true,
+    "B29": true,
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 16844,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 101936,
+    "peak_context": 118786
+  },
+  "cost_usd": 0.028305,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"should_retry uses `attempt <= self.max_attempts` instead of `attempt < self.max_attempts`, so the final attempt still reports retryable and triggers a spurious 'retry'. With max_attempts=1 it retries even though '1 = no retry' is documented, and in Proxy.forward (proxy.py:733/754) the last attempt's 'retry' decision does `continue`, exhausting the for-loop before final_status/final_headers are ever assigned, so line 781 raises UnboundLocalError and the gateway 500s instead of returning the terminal upstream failure.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The HTTP-error branch tests `status > 400` instead of `>= 400`. The pipeline (pipeline.py:161) reads the body for any status >= 400, so an upstream 400 Bad Request reaches _stream_once with status=400, is not classified as an error, and falls through to the success branch: _forward_streaming finalises an empty turn and _finalize_success returns HTTP 200, silently swallowing the 400 error (no diagnosis, no http_error record, error_body discarded).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`request_payload = json.loads(current_body)` is unguarded. A chat-completions POST whose body is not valid JSON (or not a JSON object) raises here and aborts the request with a 500, whereas the buffered path forwards it to the upstream (which would 400). A non-dict JSON payload also passes json.loads and then crashes later with AttributeError on request_body.get() inside the ladder rungs (e.g. CoastPolicy.applies).\"}\n{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"`window = self._buffer[: self.window_bytes]` takes the *first* bytes of the stream, not the most recent, so the check never slides once the buffer exceeds window_bytes (contradicting the documented 'sliding byte window' / 'most recent window_bytes'). A loop that begins after a long varied prefix is never seen by the compression check and goes undetected.\"}\n{\"file\": \"source/app/remediation/tool_call.py\", \"line\": 97, \"explanation\": \"Closing open containers iterates `for opener in stack` (outermost-first) despite the comment 'Close open containers innermost-first'. For arguments with multiple open containers (e.g. `{\\\"a\\\": [1,`), the closers are appended mismatched (`{\\\"a\\\": [1}]`), json.loads fails, and the repair that should succeed is abandoned, so the tool call is incorrectly flagged unfixable. It should iterate `reversed(stack)`.\"}\n{\"file\": \"source/app/remediation/think.py\", \"line\": 78, \"explanation\": \"In `clean`, `guard_empty` runs on the *pre-relocation* content. A model that emitted only a `<think>...</think>` tag has non-empty content at that point, so the placeholder floor is skipped, and the subsequent `relocate` empties the content \u2014 clean returns an empty visible turn with no placeholder, the opposite of the documented behavior; guard_empty must run after relocate.\"}\n{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"The rotated-file prefix is built from `live.name` (\\\"records.jsonl-\\\"), but the recorder rotates by appending the timestamp to the *stem* (\\\"records-20260821-175741.jsonl\\\", stem \\\"records-2026...\\\"), so `candidate.stem.startswith(prefix)` never matches and rotated files are silently excluded \u2014 discovery returns only the live file, contradicting the module's whole-history contract. It should be `f\\\"{live.stem}-\\\"`.\"}\n{\"file\": \"source/app/remediation/loop_retry.py\", \"line\": 82, \"explanation\": \"_nudge assumes `key in body` implies a numeric value. A client may legitimately submit `\\\"temperature\\\": null` (or a string), so `body[key] + self.increment` raises TypeError (None + float), crashing the remediation loop on re-submission instead of falling back to the configured value.\"}\nDONE"
+}

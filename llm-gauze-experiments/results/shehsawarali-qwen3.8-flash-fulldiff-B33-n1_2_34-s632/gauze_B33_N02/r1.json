@@ -1,0 +1,84 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B33_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B33"
+  ],
+  "staged_lines": 1772,
+  "staged_tokens_est": 17352,
+  "context_staged": {
+    "B33": [
+      "source/app/remediation/base.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6568035976282647143,
+  "presented_order": [
+    "source/app/remediation/base.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T12:00:44+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 214.6,
+  "prompt_chars": 80059,
+  "prompt_sha256": "e9e14cb1b78370e438fdc7db68bbe318bb0fa6414a63c4f708fb7df19fd8b29c",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 590,
+      "explanation": "Off-by-one vs. the Backoff interface. base.py documents that delay() takes the 1-based retry index ('the first retry is attempt 1'), but here the first retry (failed attempt=1) calls backoff.delay(attempt+1)=delay(2), so every retry uses the next step's delay (exponential backoff is shifted one step too large). should_retry on the same line correctly treats `attempt` as the failed attempt, so delay() should be delay(attempt)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1446,
+      "explanation": "When extract_outcome=='exhausted' and the final turn has non-empty content, the code silently sets tool_calls=None (stripping internal read-tool calls) but does not append to cleanup_changes. mutated (line 1521) is therefore still False, so for a stream:true client the raw result.sse_lines are passed through (line 1529), delivering the very tool-call deltas the comment says 'must never reach the client'. The non-streaming path is fine because it reconstructs from the modified tool_calls."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B33": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 17078,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 25363,
+    "peak_context": 42447
+  },
+  "cost_usd": 0.0131,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 590, \"explanation\": \"Off-by-one vs. the Backoff interface. base.py documents that delay() takes the 1-based retry index ('the first retry is attempt 1'), but here the first retry (failed attempt=1) calls backoff.delay(attempt+1)=delay(2), so every retry uses the next step's delay (exponential backoff is shifted one step too large). should_retry on the same line correctly treats `attempt` as the failed attempt, so delay() should be delay(attempt).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1446, \"explanation\": \"When extract_outcome=='exhausted' and the final turn has non-empty content, the code silently sets tool_calls=None (stripping internal read-tool calls) but does not append to cleanup_changes. mutated (line 1521) is therefore still False, so for a stream:true client the raw result.sse_lines are passed through (line 1529), delivering the very tool-call deltas the comment says 'must never reach the client'. The non-streaming path is fine because it reconstructs from the modified tool_calls.\"}\nDONE"
+}

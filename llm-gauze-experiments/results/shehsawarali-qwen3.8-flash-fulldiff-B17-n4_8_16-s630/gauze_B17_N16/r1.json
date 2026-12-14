@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B17_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B17"
+  ],
+  "staged_lines": 4897,
+  "staged_tokens_est": 47568,
+  "context_staged": {
+    "B17": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 14844719450333337901,
+  "presented_order": [
+    "source/app/analysis/classify.py",
+    "source/app/recorder.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/analysis/cli.py",
+    "source/app/config.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/extract.py",
+    "scripts/generate_config.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/__init__.py",
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/runaway.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:35:15+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 176.9,
+  "prompt_chars": 216198,
+  "prompt_sha256": "d5ebface6e6366e2a4566b5957eceecdc4654b3a563697c1a74d1a7eef14f759",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1084,
+      "explanation": "_stream_once treats every content watchdog verdict (loop, runaway, stall) as terminal: it records an abort and returns a Response with loop_verdict set, so the caller's turn is built with verdict=None (result.loop_verdict is only populated on the terminal return, not on the success return). Consequently LoopRetryPolicy.applies and RunawayReasoningPolicy.applies never fire \u2014 the loop-retry re-submission and the runaway stop-thinking nudge documented in config.py/loop_retry.py are dead code, and requests that should be remediated are aborted outright on the first verdict."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is called unguarded on the chat-completion body. If a client POSTs an empty or non-JSON body to /chat/completions, this raises json.JSONDecodeError (the earlier transforms deliberately tolerate non-JSON and return the original bytes), crashing the request with an unhandled 500 instead of a proper error response."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B17": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 14175,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 65937,
+    "peak_context": 80118
+  },
+  "cost_usd": 0.019851,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1084, \"explanation\": \"_stream_once treats every content watchdog verdict (loop, runaway, stall) as terminal: it records an abort and returns a Response with loop_verdict set, so the caller's turn is built with verdict=None (result.loop_verdict is only populated on the terminal return, not on the success return). Consequently LoopRetryPolicy.applies and RunawayReasoningPolicy.applies never fire \u2014 the loop-retry re-submission and the runaway stop-thinking nudge documented in config.py/loop_retry.py are dead code, and requests that should be remediated are aborted outright on the first verdict.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is called unguarded on the chat-completion body. If a client POSTs an empty or non-JSON body to /chat/completions, this raises json.JSONDecodeError (the earlier transforms deliberately tolerate non-JSON and return the original bytes), crashing the request with an unhandled 500 instead of a proper error response.\"}\nDONE"
+}

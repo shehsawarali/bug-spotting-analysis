@@ -1,0 +1,101 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B23_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B23"
+  ],
+  "staged_lines": 4128,
+  "staged_tokens_est": 39622,
+  "context_staged": {
+    "B23": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2060607471560776595,
+  "presented_order": [
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/loop.py",
+    "source/app/analysis/reader.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/retry.py",
+    "source/app/proxy.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/config.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/base.py",
+    "source/app/main.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/coast.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:37:47+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 299.5,
+  "prompt_chars": 180434,
+  "prompt_sha256": "2cd63dfc6cd6226beac2e6b339083c3e6505ba43127dcb40647de41dd89f68e4",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "_streaming_feature_enabled() omits settings.empty_stop_detection_enabled, but EmptyStopPolicy is a ladder rung that only runs in _forward_streaming (it needs the streamed turn plus usage metadata). If every other streaming feature is off and only empty-stop detection is enabled, forward() takes the buffered path, the ladder is never consulted, and the feature silently never fires."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is unguarded here, unlike _ensure_stream/_client_wants_stream which tolerate undecodable or non-object bodies. A chat-completions request with an empty or malformed JSON body (e.g. a GET/health probe to /v1/chat/completions, or a JSON array) raises json.JSONDecodeError inside _forward_streaming, returning a 500 traceback instead of forwarding the body to the upstream; a non-dict JSON body additionally makes rung code such as request_body.get(\"tools\") raise AttributeError."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1118,
+      "explanation": "On a content-verdict abort the returned _StreamResult omits status, resp_headers, attempt, max_attempts and duration, so they fall back to the dataclass defaults (status=None, attempt=1, max_attempts=1, duration=0.0). _record_loop_retry_pass and _record_runaway_pass read exactly these fields off `result`, so every loop-retry/runaway pass record is written with a bogus attempt=1/max_attempts=1, null status and zero duration regardless of the real exchange (the abort record written at line 1086 has the correct values)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B23": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 25312,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 55698,
+    "peak_context": 81016
+  },
+  "cost_usd": 0.023037,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"_streaming_feature_enabled() omits settings.empty_stop_detection_enabled, but EmptyStopPolicy is a ladder rung that only runs in _forward_streaming (it needs the streamed turn plus usage metadata). If every other streaming feature is off and only empty-stop detection is enabled, forward() takes the buffered path, the ladder is never consulted, and the feature silently never fires.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is unguarded here, unlike _ensure_stream/_client_wants_stream which tolerate undecodable or non-object bodies. A chat-completions request with an empty or malformed JSON body (e.g. a GET/health probe to /v1/chat/completions, or a JSON array) raises json.JSONDecodeError inside _forward_streaming, returning a 500 traceback instead of forwarding the body to the upstream; a non-dict JSON body additionally makes rung code such as request_body.get(\\\"tools\\\") raise AttributeError.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1118, \"explanation\": \"On a content-verdict abort the returned _StreamResult omits status, resp_headers, attempt, max_attempts and duration, so they fall back to the dataclass defaults (status=None, attempt=1, max_attempts=1, duration=0.0). _record_loop_retry_pass and _record_runaway_pass read exactly these fields off `result`, so every loop-retry/runaway pass record is written with a bogus attempt=1/max_attempts=1, null status and zero duration regardless of the real exchange (the abort record written at line 1086 has the correct values).\"}\nDONE"
+}

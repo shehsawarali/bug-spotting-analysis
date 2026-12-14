@@ -1,0 +1,92 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 2195,
+  "staged_tokens_est": 21199,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2037829162355445062,
+  "presented_order": [
+    "source/app/remediation/verdicts.py",
+    "source/app/analysis/cli.py",
+    "source/app/proxy.py",
+    "source/app/analysis/classify.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:42:11+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 409.0,
+  "prompt_chars": 97497,
+  "prompt_sha256": "8c5e4e1f14dea50b8d4f0f876075feca0523d193baafd8eb15d02e0c988af255",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 23,
+      "explanation": "ABORT_OUTCOMES contains \"stalled\" but the stall abort outcome produced by VerdictKind.STALLED in verdicts.py is \"stall_aborted\". Any consumer that checks record[\"outcome\"] against ABORT_OUTCOMES will fail to recognise stall abort records."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 410,
+      "explanation": "DiagnosisCode.CONTEXT_WINDOW_EXCEEDED is passed directly into json.dumps without .value. Everywhere else in the file (lines 142, 585) .value is used to get the string, indicating DiagnosisCode is a plain Enum. json.dumps of a plain Enum member raises TypeError, crashing this path when there is no upstream body to forward."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is called without a try/except. If the client sends an empty or non-JSON body to /chat/completions while streaming features are enabled, _is_chat_completion (path-only check) returns True and _forward_streaming is entered; _ensure_stream handles the bad JSON gracefully but json.loads here raises an unhandled JSONDecodeError, crashing the request."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 52649,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 30787,
+    "peak_context": 83442
+  },
+  "cost_usd": 0.030903,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 23, \"explanation\": \"ABORT_OUTCOMES contains \\\"stalled\\\" but the stall abort outcome produced by VerdictKind.STALLED in verdicts.py is \\\"stall_aborted\\\". Any consumer that checks record[\\\"outcome\\\"] against ABORT_OUTCOMES will fail to recognise stall abort records.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 410, \"explanation\": \"DiagnosisCode.CONTEXT_WINDOW_EXCEEDED is passed directly into json.dumps without .value. Everywhere else in the file (lines 142, 585) .value is used to get the string, indicating DiagnosisCode is a plain Enum. json.dumps of a plain Enum member raises TypeError, crashing this path when there is no upstream body to forward.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is called without a try/except. If the client sends an empty or non-JSON body to /chat/completions while streaming features are enabled, _is_chat_completion (path-only check) returns True and _forward_streaming is entered; _ensure_stream handles the bad JSON gracefully but json.loads here raises an unhandled JSONDecodeError, crashing the request.\"}\nDONE"
+}

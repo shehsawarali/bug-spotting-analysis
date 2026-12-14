@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 3434,
+  "staged_tokens_est": 33329,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6787597994072353772,
+  "presented_order": [
+    "source/app/analysis/pipeline.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/proxy.py",
+    "source/app/config.py",
+    "source/app/config_docs.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:35:08+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 189.0,
+  "prompt_chars": 152072,
+  "prompt_sha256": "9d93f7755fa4739e2b19b313f49a025c360847bb461372a1b331801fff2d3b62",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 32,
+      "explanation": "The metric name 'runaway_aborts_total' does not match the counter the proxy actually increments for a runaway verdict, which comes from verdicts.py's route ('runaway_reasoning_aborts_total'). Since render_prometheus and _counters_snapshot only expose names present in _METRICS, the real runaway-abort counter is never rendered while a permanent 'runaway_aborts_total 0' is emitted."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1106,
+      "explanation": "requests_total is emitted with the verdict's terminal outcome inside _stream_once, before the caller has decided whether the verdict will be remediated. When a loop/runaway verdict triggers a ladder re-submission and a later attempt succeeds, _finalize_success also increments requests_total with 'success', so one handled request is counted twice in requests_total (and the abort counter fires even though the request was not ultimately aborted)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is called with no try/except in the streaming path. A client POSTing malformed JSON to a chat-completions URL passes _apply_prompt_trim/_apply_overflow_guard (which catch JSONDecodeError) and then crashes here with an unhandled JSONDecodeError, producing a 500 and no recorded exchange, whereas the buffered path would forward the body and return the upstream's 400."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 19372,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 47319,
+    "peak_context": 66697
+  },
+  "cost_usd": 0.01857,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 32, \"explanation\": \"The metric name 'runaway_aborts_total' does not match the counter the proxy actually increments for a runaway verdict, which comes from verdicts.py's route ('runaway_reasoning_aborts_total'). Since render_prometheus and _counters_snapshot only expose names present in _METRICS, the real runaway-abort counter is never rendered while a permanent 'runaway_aborts_total 0' is emitted.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1106, \"explanation\": \"requests_total is emitted with the verdict's terminal outcome inside _stream_once, before the caller has decided whether the verdict will be remediated. When a loop/runaway verdict triggers a ladder re-submission and a later attempt succeeds, _finalize_success also increments requests_total with 'success', so one handled request is counted twice in requests_total (and the abort counter fires even though the request was not ultimately aborted).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is called with no try/except in the streaming path. A client POSTing malformed JSON to a chat-completions URL passes _apply_prompt_trim/_apply_overflow_guard (which catch JSONDecodeError) and then crashes here with an unhandled JSONDecodeError, producing a 500 and no recorded exchange, whereas the buffered path would forward the body and return the upstream's 400.\"}\nDONE"
+}

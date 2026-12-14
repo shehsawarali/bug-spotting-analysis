@@ -1,0 +1,121 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B26_N34",
+  "n": 34,
+  "K": 1,
+  "distractor_count": 33,
+  "clean": false,
+  "bug_ids": [
+    "B26"
+  ],
+  "staged_lines": 7799,
+  "staged_tokens_est": 74086,
+  "context_staged": {
+    "B26": [
+      "source/app/remediation/empty_stop.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 9114759873871254557,
+  "presented_order": [
+    "source/app/main.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/think.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/overflow.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/digests.py",
+    "source/app/__init__.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/extract.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/retry.py",
+    "source/app/config.py",
+    "source/app/remediation/runaway.py",
+    "source/app/recorder.py",
+    "source/app/analysis/projection.py",
+    "source/app/analysis/__init__.py",
+    "source/app/remediation/coast.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/proxy.py",
+    "source/app/remediation/stall.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T12:57:23+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 382.1,
+  "prompt_chars": 336182,
+  "prompt_sha256": "7d70c2df32e028bfd717cf5cb2ad05dde01d1c814e4c9d738b022b8bedd5e72c",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 871,
+      "explanation": "token_counts() returns (reasoning_tokens, text_tokens), but the proxy unpacks it as (text_tokens, reasoning_tokens) and passes the swapped values into Turn. The silent-empty-stop fingerprint (reasoning_tokens > 0 and text_tokens == 0) is therefore never satisfied and EmptyStopPolicy never triggers."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is not guarded; any empty or non-JSON body on a chat-completions path (e.g. GET or OPTIONS, which catch_all forwards here) raises JSONDecodeError/ValueError out of _forward_streaming, returning a 500 instead of forwarding the request as the buffered path does. Non-dict JSON then also breaks request_body.get() in the rung policies."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 197,
+      "explanation": "_message_lists only reads choice['message'] and top-level 'role' items, so it never inspects choice['delta'] of chat.completion.chunk payloads. Raw-SSE response bodies (which this module's docstring says must be tolerated) yield no assistant messages or tool_calls, silently dropping content from response_messages/tool_calls/has_tool_calls."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B26": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 39267,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 102039,
+    "peak_context": 141312
+  },
+  "cost_usd": 0.038864,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 871, \"explanation\": \"token_counts() returns (reasoning_tokens, text_tokens), but the proxy unpacks it as (text_tokens, reasoning_tokens) and passes the swapped values into Turn. The silent-empty-stop fingerprint (reasoning_tokens > 0 and text_tokens == 0) is therefore never satisfied and EmptyStopPolicy never triggers.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is not guarded; any empty or non-JSON body on a chat-completions path (e.g. GET or OPTIONS, which catch_all forwards here) raises JSONDecodeError/ValueError out of _forward_streaming, returning a 500 instead of forwarding the request as the buffered path does. Non-dict JSON then also breaks request_body.get() in the rung policies.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 197, \"explanation\": \"_message_lists only reads choice['message'] and top-level 'role' items, so it never inspects choice['delta'] of chat.completion.chunk payloads. Raw-SSE response bodies (which this module's docstring says must be tolerated) yield no assistant messages or tool_calls, silently dropping content from response_messages/tool_calls/has_tool_calls.\"}\nDONE"
+}

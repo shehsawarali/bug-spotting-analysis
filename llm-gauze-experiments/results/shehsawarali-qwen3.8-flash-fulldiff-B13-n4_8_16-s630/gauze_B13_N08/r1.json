@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B13_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B13"
+  ],
+  "staged_lines": 1020,
+  "staged_tokens_est": 9494,
+  "context_staged": {
+    "B13": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 9820203502720386033,
+  "presented_order": [
+    "source/app/remediation/retry.py",
+    "source/app/analysis/projection.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/loop.py",
+    "source/app/__init__.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/verdicts.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:16:35+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 98.4,
+  "prompt_chars": 44276,
+  "prompt_sha256": "1975b52f18ea5a72bdef4fef994a259f4ce2a04b513f38926d89f6e54b81729a",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 197,
+      "explanation": "OpenAI-compatible SSE chunks carry the assistant turn under choices[].delta, not choices[].message, and have no top-level \"role\" key, so _message_lists yields nothing for streamed bodies. response_messages and tool_calls therefore silently return [] for records whose response_body is raw SSE, even though the module explicitly claims to support SSE payloads, producing wrong/empty results instead of detecting assistant messages and tool calls."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B13": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 10448,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 15286,
+    "peak_context": 25740
+  },
+  "cost_usd": 0.007969,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 197, \"explanation\": \"OpenAI-compatible SSE chunks carry the assistant turn under choices[].delta, not choices[].message, and have no top-level \\\"role\\\" key, so _message_lists yields nothing for streamed bodies. response_messages and tool_calls therefore silently return [] for records whose response_body is raw SSE, even though the module explicitly claims to support SSE payloads, producing wrong/empty results instead of detecting assistant messages and tool calls.\"}\nDONE"
+}

@@ -1,0 +1,234 @@
+{
+  "mode": "agentic",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N14",
+  "n": 14,
+  "K": 14,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B16",
+    "B17",
+    "B18",
+    "B21",
+    "B22",
+    "B28",
+    "B29",
+    "B32"
+  ],
+  "staged_lines": 3846,
+  "staged_tokens_est": 37402,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B16": [],
+    "B17": [],
+    "B18": [],
+    "B21": [],
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ],
+    "B28": [],
+    "B29": [],
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 0,
+  "first_files": "",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 11214274880939236247,
+  "presented_order": [
+    "source/app/remediation/base.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/context.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/overflow.py",
+    "source/app/proxy.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T09:53:46+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 480.5,
+  "prompt_chars": 1130,
+  "prompt_sha256": "87045a0ac6f188c5aeb46054070a08052ecf0f5802e14a74564817001dba1fd3",
+  "findings": [
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "RetryPolicy.should_retry uses `attempt <= self.max_attempts` while callers loop `for attempt in range(1, max_attempts + 1)`, so it always returns True for a retryable failure, including on the final attempt. In Proxy.forward (proxy.py:733/753) the last iteration then takes the `continue` branch, the for-loop ends without ever assigning final_status/final_headers/final_body, and line 781 raises UnboundLocalError instead of returning the 502/HTTP-error response (with the default retry_max_attempts=1, or retryable_status_codes, every transient upstream failure crashes the handler). In _stream_once the same off-by-one burns an extra backoff sleep and discards the upstream's real HTTP error, collapsing it into a generic 502 'upstream failure'. The comparison must be `attempt < self.max_attempts`."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The streaming path tests `status > 400` instead of `>= 400`, so an upstream 400 (the status llama.cpp/LiteLLM return for a context-window overflow or bad request) is not treated as an error: pipeline.run already returned error_body with no content, so control falls into the success branch and _finalize_success returns HTTP 200 containing an empty/placeholder assistant completion, silently swallowing the upstream error (and skipping context-window detection, which is only consulted in this branch). This contradicts the buffered path, which classifies via `status < 400` / `_attempt_outcome`'s `status >= 400`."
+    },
+    {
+      "file": "source/app/remediation/runaway.py",
+      "line": 73,
+      "explanation": "check() compares `_reasoning_chars` (a character count accumulated via `len(reasoning)`) against `token_threshold`, but the setting is documented as a reasoning-*token* budget (~4 chars/token; the class even defines CHARS_PER_TOKEN and a `reasoning_tokens` property used in the verdict message). With the default threshold of 2000 tokens the watchdog trips at 2000 characters (~500 tokens), aborting/re-nudging legitimate long reasoning streams 4x earlier than configured. It should compare `self.reasoning_tokens >= self.token_threshold`."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() always applies `min(gap_deadline, self._speed_floor_deadline())` without checking `self.speed_floor_enabled`, unlike verdict() which does honour the flag. Since check() and remaining() both derive from deadline(), setting STALL_SPEED_FLOOR_ENABLED=false has no effect: slow-but-alive streams (below stall_min_speed_tps) are still declared stalled and aborted early, and the per-read timeout is still shortened, while the recorded stall reason misleadingly reports the gap timer."
+    },
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "_check_window() slices `self._buffer[: self.window_bytes]`, i.e. the *first* window_bytes characters, although the docstring and module description say the check runs over a sliding window of the most recent bytes. Once the buffer exceeds window_bytes the inspected window never changes: a loop that starts later in a long stream is never detected (and a loop confined to the head re-trips forever), so the watchdog silently stops working for exactly the long generations it exists to catch. It should be `self._buffer[-self.window_bytes:]` (with the buffer pruned accordingly)."
+    },
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 64,
+      "explanation": "matches() lowercases only the markers (in __init__), never `text`, so the documented case-insensitive substring match is effectively case-sensitive. An upstream message like \"Context window exceeded\" or \"Maximum context length\" is not recognised, so diagnose_status/diagnose_exception miss the overflow, the gateway wastes all retry attempts and returns a misleading generic 502 instead of failing fast with the context_window_exceeded response. `text` must be lowercased before the `marker in text` test."
+    },
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "The rotated-file prefix is built from `live.name`, which includes the extension (\"records.jsonl-\"), but Recorder._rotate_existing names rotated files from the *stem*: \"records-20260821-175741.jsonl\" (stem \"records-20260821-175741\"). `candidate.stem.startswith(prefix)` therefore never matches, so discover_record_files/iter_records silently return only the live file and every analysis stage loses the entire rotated history that this module exists to merge. The prefix should be `f\"{live.stem}-\"`."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "explanation": "payload_objects() returns from the `except (json.JSONDecodeError, ValueError)` branch, so a body recorded as raw SSE text (which is what the docstring says must be tolerated) aborts the generator before reaching the `for line in value.splitlines()` SSE scan at line 162 \u2014 that fallback is unreachable dead code. decode_body()/response_messages()/tool_calls() consequently return {} / [] for streamed records, so digests and tool-call extraction silently see no payloads for stream:true recordings."
+    },
+    {
+      "file": "source/app/remediation/tool_call.py",
+      "line": 97,
+      "explanation": "The repair loop iterates `stack` in insertion order, which is outermost-container-first, but the comment and docstring require closing innermost-first. For any truncation mixing container types (e.g. `{\"path\": \"x\", \"files\": [\"a\", \"b`) the closers are emitted in the wrong order (`...[\"a\", \"b\"}]`), json.loads then fails and the function returns None, so a deterministically repairable truncated tool call is instead flagged `unfixable_arguments` and the malformed arguments string is forwarded to the client. It should be `for opener in reversed(stack):`."
+    },
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta copies every key of chunk_meta, including None values, although its docstring says it merges only non-None fields (and the sibling _merge_tool_calls does filter None). Because _extract_stream_chunk always builds all six keys, any chunk after the terminating one with `\"choices\": []` (the usage/timing chunk llama.cpp and LiteLLM emit before `data: [DONE]`) overwrites the accumulated `finish_reason` and `usage` with None. Consequently _classify_length never sees finish_reason == \"length\" (truncated/runaway turns are passed through as if they completed), the reconstructed completion reports \"stop\", and token_counts() returns (None, None), disabling the empty-stop rung."
+    },
+    {
+      "file": "source/app/telemetry.py",
+      "line": 32,
+      "explanation": "The metrics registry declares \"runaway_aborts_total\", but the proxy emits the counter under the name from verdicts.py:67, \"runaway_reasoning_aborts_total\". render_prometheus() only iterates over the names in _METRICS, so runaway-reasoning aborts never appear on the Prometheus /metrics endpoint (they are only visible in the JSON snapshot), and the declared metric is always reported as 0."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [
+    "/var/folders/zm/44gdb_q54j72r5zwvmdcg4dh0000gn/T/oc-jy0g602v/opencode/tool-output/tool_273f1ae50001wS3yDyLqxiuvs1",
+    "source/app/proxy.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/config.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/recorder.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/classify.py",
+    "source/app/main.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/pipeline.py",
+    "source/requirements.txt",
+    "README.md"
+  ],
+  "diff_output_truncated": true,
+  "diff_order_calls": [
+    [
+      "source/app/pipeline.py"
+    ]
+  ],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B21": true,
+    "B22": true,
+    "B28": true,
+    "B29": true,
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [
+    "source/app/analysis/classify.py",
+    "source/app/analysis/reader.py",
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/tool_call.py"
+  ],
+  "bug_files_read": [
+    "source/app/analysis/classify.py",
+    "source/app/analysis/reader.py",
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/tool_call.py"
+  ],
+  "ran_git_diff": true,
+  "tool_calls": 45,
+  "denied_tool_calls": 2,
+  "tokens": {
+    "input": 276,
+    "output": 35159,
+    "reasoning": 0,
+    "cache_read": 5190926,
+    "cache_write": 163268,
+    "peak_context": 166531
+  },
+  "cost_usd": 0.132275,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"RetryPolicy.should_retry uses `attempt <= self.max_attempts` while callers loop `for attempt in range(1, max_attempts + 1)`, so it always returns True for a retryable failure, including on the final attempt. In Proxy.forward (proxy.py:733/753) the last iteration then takes the `continue` branch, the for-loop ends without ever assigning final_status/final_headers/final_body, and line 781 raises UnboundLocalError instead of returning the 502/HTTP-error response (with the default retry_max_attempts=1, or retryable_status_codes, every transient upstream failure crashes the handler). In _stream_once the same off-by-one burns an extra backoff sleep and discards the upstream's real HTTP error, collapsing it into a generic 502 'upstream failure'. The comparison must be `attempt < self.max_attempts`.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The streaming path tests `status > 400` instead of `>= 400`, so an upstream 400 (the status llama.cpp/LiteLLM return for a context-window overflow or bad request) is not treated as an error: pipeline.run already returned error_body with no content, so control falls into the success branch and _finalize_success returns HTTP 200 containing an empty/placeholder assistant completion, silently swallowing the upstream error (and skipping context-window detection, which is only consulted in this branch). This contradicts the buffered path, which classifies via `status < 400` / `_attempt_outcome`'s `status >= 400`.\"}\n{\"file\": \"source/app/remediation/runaway.py\", \"line\": 73, \"explanation\": \"check() compares `_reasoning_chars` (a character count accumulated via `len(reasoning)`) against `token_threshold`, but the setting is documented as a reasoning-*token* budget (~4 chars/token; the class even defines CHARS_PER_TOKEN and a `reasoning_tokens` property used in the verdict message). With the default threshold of 2000 tokens the watchdog trips at 2000 characters (~500 tokens), aborting/re-nudging legitimate long reasoning streams 4x earlier than configured. It should compare `self.reasoning_tokens >= self.token_threshold`.\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() always applies `min(gap_deadline, self._speed_floor_deadline())` without checking `self.speed_floor_enabled`, unlike verdict() which does honour the flag. Since check() and remaining() both derive from deadline(), setting STALL_SPEED_FLOOR_ENABLED=false has no effect: slow-but-alive streams (below stall_min_speed_tps) are still declared stalled and aborted early, and the per-read timeout is still shortened, while the recorded stall reason misleadingly reports the gap timer.\"}\n{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"_check_window() slices `self._buffer[: self.window_bytes]`, i.e. the *first* window_bytes characters, although the docstring and module description say the check runs over a sliding window of the most recent bytes. Once the buffer exceeds window_bytes the inspected window never changes: a loop that starts later in a long stream is never detected (and a loop confined to the head re-trips forever), so the watchdog silently stops working for exactly the long generations it exists to catch. It should be `self._buffer[-self.window_bytes:]` (with the buffer pruned accordingly).\"}\n{\"file\": \"source/app/remediation/context.py\", \"line\": 64, \"explanation\": \"matches() lowercases only the markers (in __init__), never `text`, so the documented case-insensitive substring match is effectively case-sensitive. An upstream message like \\\"Context window exceeded\\\" or \\\"Maximum context length\\\" is not recognised, so diagnose_status/diagnose_exception miss the overflow, the gateway wastes all retry attempts and returns a misleading generic 502 instead of failing fast with the context_window_exceeded response. `text` must be lowercased before the `marker in text` test.\"}\n{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"The rotated-file prefix is built from `live.name`, which includes the extension (\\\"records.jsonl-\\\"), but Recorder._rotate_existing names rotated files from the *stem*: \\\"records-20260821-175741.jsonl\\\" (stem \\\"records-20260821-175741\\\"). `candidate.stem.startswith(prefix)` therefore never matches, so discover_record_files/iter_records silently return only the live file and every analysis stage loses the entire rotated history that this module exists to merge. The prefix should be `f\\\"{live.stem}-\\\"`.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 153, \"explanation\": \"payload_objects() returns from the `except (json.JSONDecodeError, ValueError)` branch, so a body recorded as raw SSE text (which is what the docstring says must be tolerated) aborts the generator before reaching the `for line in value.splitlines()` SSE scan at line 162 \u2014 that fallback is unreachable dead code. decode_body()/response_messages()/tool_calls() consequently return {} / [] for streamed records, so digests and tool-call extraction silently see no payloads for stream:true recordings.\"}\n{\"file\": \"source/app/remediation/tool_call.py\", \"line\": 97, \"explanation\": \"The repair loop iterates `stack` in insertion order, which is outermost-container-first, but the comment and docstring require closing innermost-first. For any truncation mixing container types (e.g. `{\\\"path\\\": \\\"x\\\", \\\"files\\\": [\\\"a\\\", \\\"b`) the closers are emitted in the wrong order (`...[\\\"a\\\", \\\"b\\\"}]`), json.loads then fails and the function returns None, so a deterministically repairable truncated tool call is instead flagged `unfixable_arguments` and the malformed arguments string is forwarded to the client. It should be `for opener in reversed(stack):`.\"}\n{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta copies every key of chunk_meta, including None values, although its docstring says it merges only non-None fields (and the sibling _merge_tool_calls does filter None). Because _extract_stream_chunk always builds all six keys, any chunk after the terminating one with `\\\"choices\\\": []` (the usage/timing chunk llama.cpp and LiteLLM emit before `data: [DONE]`) overwrites the accumulated `finish_reason` and `usage` with None. Consequently _classify_length never sees finish_reason == \\\"length\\\" (truncated/runaway turns are passed through as if they completed), the reconstructed completion reports \\\"stop\\\", and token_counts() returns (None, None), disabling the empty-stop rung.\"}\n{\"file\": \"source/app/telemetry.py\", \"line\": 32, \"explanation\": \"The metrics registry declares \\\"runaway_aborts_total\\\", but the proxy emits the counter under the name from verdicts.py:67, \\\"runaway_reasoning_aborts_total\\\". render_prometheus() only iterates over the names in _METRICS, so runaway-reasoning aborts never appear on the Prometheus /metrics endpoint (they are only visible in the JSON snapshot), and the declared metric is always reported as 0.\"}\nDONE"
+}

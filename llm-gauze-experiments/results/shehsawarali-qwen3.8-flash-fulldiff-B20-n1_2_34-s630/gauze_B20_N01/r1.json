@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B20_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B20"
+  ],
+  "staged_lines": 1542,
+  "staged_tokens_est": 15255,
+  "context_staged": {
+    "B20": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 4949957349522147168,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T10:09:24+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 227.2,
+  "prompt_chars": 70560,
+  "prompt_sha256": "2f0484a1095e0db47e9312d220f6c85c034dbce426d57b08f53fbbb82f65baac",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "The streaming path gate omits settings.empty_stop_detection_enabled, so if empty-stop detection is the only streaming feature enabled the proxy falls through to the buffered forwarder and the empty-stop ladder rung (and its placeholder floor in _finalize_success) never runs. The feature's switch cannot activate the code path that implements it."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 858,
+      "explanation": "request_payload = json.loads(current_body) is unguarded; on the first loop iteration current_body is the raw request body. A chat-completion request whose body is empty or not valid JSON raises JSONDecodeError before the upstream is contacted, producing a 500 instead of proxying the upstream error. The buffered path and the surrounding helpers (e.g. _ensure_stream, _apply_overflow_guard) explicitly tolerate non-JSON bodies, so this is an unhandled edge case."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B20": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 23241,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 22490,
+    "peak_context": 45737
+  },
+  "cost_usd": 0.015422,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"The streaming path gate omits settings.empty_stop_detection_enabled, so if empty-stop detection is the only streaming feature enabled the proxy falls through to the buffered forwarder and the empty-stop ladder rung (and its placeholder floor in _finalize_success) never runs. The feature's switch cannot activate the code path that implements it.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 858, \"explanation\": \"request_payload = json.loads(current_body) is unguarded; on the first loop iteration current_body is the raw request body. A chat-completion request whose body is empty or not valid JSON raises JSONDecodeError before the upstream is contacted, producing a 500 instead of proxying the upstream error. The buffered path and the surrounding helpers (e.g. _ensure_stream, _apply_overflow_guard) explicitly tolerate non-JSON bodies, so this is an unhandled edge case.\"}\nDONE"
+}

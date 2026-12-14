@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B29_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B29"
+  ],
+  "staged_lines": 1477,
+  "staged_tokens_est": 14407,
+  "context_staged": {
+    "B29": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 1400022600720303364,
+  "presented_order": [
+    "source/app/remediation/extract.py",
+    "source/app/pipeline.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/prompt_trim.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:08:22+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 120.8,
+  "prompt_chars": 66183,
+  "prompt_sha256": "aca27c50b709c44ddb08b5e0b2ec0d9e1fe32f167aa673691da5bd40f07e9bec",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta's docstring says it merges only non-None metadata fields, but the loop assigns every key unconditionally, including None. Later SSE chunks omit fields (e.g. intermediate chunks have finish_reason=None, and a trailing usage-only chunk has empty choices so choice.get('finish_reason') is None), which overwrites the earlier accumulated finish_reason with None. This makes _classify_length's `outcome.meta.get('finish_reason') == 'length'` check and the proxy's think-only (finish_reason == 'stop') detection fail to see the real terminal finish_reason, silently disabling length-runaway classification and extraction seeding."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B29": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 12239,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 21285,
+    "peak_context": 33530
+  },
+  "cost_usd": 0.01001,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta's docstring says it merges only non-None metadata fields, but the loop assigns every key unconditionally, including None. Later SSE chunks omit fields (e.g. intermediate chunks have finish_reason=None, and a trailing usage-only chunk has empty choices so choice.get('finish_reason') is None), which overwrites the earlier accumulated finish_reason with None. This makes _classify_length's `outcome.meta.get('finish_reason') == 'length'` check and the proxy's think-only (finish_reason == 'stop') detection fail to see the real terminal finish_reason, silently disabling length-runaway classification and extraction seeding.\"}\nDONE"
+}

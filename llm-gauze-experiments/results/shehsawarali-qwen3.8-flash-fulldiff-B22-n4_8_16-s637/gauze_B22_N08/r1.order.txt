@@ -1,0 +1,8 @@
+source/app/analysis/pipeline.py
+source/app/telemetry.py
+source/app/remediation/verdicts.py
+source/app/remediation/__init__.py
+source/app/remediation/prompt_trim.py
+source/app/proxy.py
+source/app/config.py
+source/app/config_docs.py

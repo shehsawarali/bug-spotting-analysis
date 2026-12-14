@@ -1,0 +1,77 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 881,
+  "staged_tokens_est": 7971,
+  "context_staged": {
+    "B21": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16715246611544878009,
+  "presented_order": [
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/digests.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:23:11+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 293.7,
+  "prompt_chars": 37548,
+  "prompt_sha256": "c3e3d8227a947e98fab775b2274151d7652f31ea575d24ee2e31111368e46986",
+  "findings": [
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 256,
+      "explanation": "`errors_by_type` is incremented for every non-success attempt regardless of outcome (http_error, context_window_exceeded, upstream_failure, etc.), but it is only reported under `upstream_failures.by_error_type` at line 317. This means error types from HTTP errors and context-window-exceeded errors are incorrectly attributed to upstream failures. The increment should be guarded by `record.get(\"outcome\") == \"upstream_failure\"`, the way `upstream_by_reason` at line 259 correctly scopes its counter."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 30788,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 13358,
+    "peak_context": 44152
+  },
+  "cost_usd": 0.017143,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/digests.py\", \"line\": 256, \"explanation\": \"`errors_by_type` is incremented for every non-success attempt regardless of outcome (http_error, context_window_exceeded, upstream_failure, etc.), but it is only reported under `upstream_failures.by_error_type` at line 317. This means error types from HTTP errors and context-window-exceeded errors are incorrectly attributed to upstream failures. The increment should be guarded by `record.get(\\\"outcome\\\") == \\\"upstream_failure\\\"`, the way `upstream_by_reason` at line 259 correctly scopes its counter.\"}\nDONE"
+}

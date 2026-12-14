@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B17_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B17"
+  ],
+  "staged_lines": 2180,
+  "staged_tokens_est": 20474,
+  "context_staged": {
+    "B17": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 1230159885109756747,
+  "presented_order": [
+    "source/app/config.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/runaway.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/__init__.py",
+    "source/app/config_docs.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:23:47+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 116.9,
+  "prompt_chars": 93835,
+  "prompt_sha256": "8db5ebd286e0f063d92d599424b8b9455821e9d9997eabb43d3934afd4693014",
+  "findings": [
+    {
+      "file": "source/app/remediation/runaway.py",
+      "line": 73,
+      "explanation": "check() compares raw character count _reasoning_chars against token_threshold, but token_threshold is a token budget (~4 chars/token per the config/docs and the CHARS_PER_TOKEN/ reasoning_tokens helpers). It should convert (e.g. _reasoning_chars / CHARS_PER_TOKEN >= token_threshold), so the watchdog trips roughly 4x too early and flags healthy turns as runaway."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B17": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 9394,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 30557,
+    "peak_context": 39957
+  },
+  "cost_usd": 0.010527,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/runaway.py\", \"line\": 73, \"explanation\": \"check() compares raw character count _reasoning_chars against token_threshold, but token_threshold is a token budget (~4 chars/token per the config/docs and the CHARS_PER_TOKEN/ reasoning_tokens helpers). It should convert (e.g. _reasoning_chars / CHARS_PER_TOKEN >= token_threshold), so the watchdog trips roughly 4x too early and flags healthy turns as runaway.\"}\nDONE"
+}

@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B29_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B29"
+  ],
+  "staged_lines": 521,
+  "staged_tokens_est": 5362,
+  "context_staged": {
+    "B29": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 10375153660159444426,
+  "presented_order": [
+    "source/app/__init__.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/retry.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T15:37:00+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 109.6,
+  "prompt_chars": 25355,
+  "prompt_sha256": "45b5775449fabe413dec77066d4071c984d49327f3ce6a9d0b493024760d8df5",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta's contract is to merge only non-None metadata fields, but it assigns every value unconditionally, so later chunks clobber earlier ones with nulls. For example, 'role' appears only in the first delta and is overwritten by None in subsequent chunks, and 'finish_reason' is set to 'length' by the final content chunk and then overwritten with None by the trailing usage chunk (choices=[]). As a result the assembled meta loses id/role/usage/finish_reason and _classify_length (line 335) never sees finish_reason=='length', so runaway-reasoning/loop classification silently stops firing."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B29": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 10179,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 9044,
+    "peak_context": 19229
+  },
+  "cost_usd": 0.006594,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta's contract is to merge only non-None metadata fields, but it assigns every value unconditionally, so later chunks clobber earlier ones with nulls. For example, 'role' appears only in the first delta and is overwritten by None in subsequent chunks, and 'finish_reason' is set to 'length' by the final content chunk and then overwritten with None by the trailing usage chunk (choices=[]). As a result the assembled meta loses id/role/usage/finish_reason and _classify_length (line 335) never sees finish_reason=='length', so runaway-reasoning/loop classification silently stops firing.\"}\nDONE"
+}

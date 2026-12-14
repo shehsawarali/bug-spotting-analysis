@@ -1,0 +1,92 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 1921,
+  "staged_tokens_est": 18818,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 4405083358821577148,
+  "presented_order": [
+    "source/app/telemetry.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T16:31:54+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 279.4,
+  "prompt_chars": 86599,
+  "prompt_sha256": "7877c4685ee8ec1beab6195fcc5937c43649c50f7d89cc34be19740c19f55900",
+  "findings": [
+    {
+      "file": "source/app/remediation/verdicts.py",
+      "line": 67,
+      "explanation": "The RUNAWAY_REASONING route's abort_metric is \"runaway_reasoning_aborts_total\", but the telemetry registry (telemetry.py line 31) only knows \"runaway_aborts_total\". Since proxy increments telemetry.incr(route.abort_metric) and render_prometheus iterates only the names in _METRICS, runaway aborts are recorded in memory but never appear in the /metrics Prometheus exposition (runaway_aborts_total is always 0)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "_streaming_feature_enabled() does not include settings.empty_stop_detection_enabled, but the empty-stop remediation rung (_build_remediation_ladder, line 985-986) and its placeholder floor only run inside _forward_streaming. If empty-stop detection is enabled while all other listed streaming features are disabled, forward() takes the buffered path and the empty-stop feature is silently inactive, contradicting the function's contract that the streaming path is entered whenever any streaming-path feature is on."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) is unguarded: unlike _ensure_stream/_apply_overflow_guard/_apply_prompt_trim, a chat-completions request whose body is empty or invalid JSON raises json.JSONDecodeError, crashing the request with a 500 (and no record written), whereas the buffered path would forward the body and return the upstream's 400."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 24201,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 27313,
+    "peak_context": 51520
+  },
+  "cost_usd": 0.016838,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/verdicts.py\", \"line\": 67, \"explanation\": \"The RUNAWAY_REASONING route's abort_metric is \\\"runaway_reasoning_aborts_total\\\", but the telemetry registry (telemetry.py line 31) only knows \\\"runaway_aborts_total\\\". Since proxy increments telemetry.incr(route.abort_metric) and render_prometheus iterates only the names in _METRICS, runaway aborts are recorded in memory but never appear in the /metrics Prometheus exposition (runaway_aborts_total is always 0).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"_streaming_feature_enabled() does not include settings.empty_stop_detection_enabled, but the empty-stop remediation rung (_build_remediation_ladder, line 985-986) and its placeholder floor only run inside _forward_streaming. If empty-stop detection is enabled while all other listed streaming features are disabled, forward() takes the buffered path and the empty-stop feature is silently inactive, contradicting the function's contract that the streaming path is entered whenever any streaming-path feature is on.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) is unguarded: unlike _ensure_stream/_apply_overflow_guard/_apply_prompt_trim, a chat-completions request whose body is empty or invalid JSON raises json.JSONDecodeError, crashing the request with a 500 (and no record written), whereas the buffered path would forward the body and return the upstream's 400.\"}\nDONE"
+}
