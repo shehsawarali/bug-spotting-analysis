@@ -64,9 +64,11 @@ case "$CONTEXT_FIRST" in
 esac
 case "$N_LIST$CLEAN_NS" in *[!0-9\ ]*) echo "error: N_LIST and CLEAN_NS take numbers separated by spaces" >&2; exit 1 ;; esac
 
-# Default RUN_NAME: <you>-<model>[-fulldiff][-control][-<bug IDs>]-s<seed>. Mode and bug set are part of
-# the name, so the study's arms never share workspaces, state or results. The default arm
-# (agentic, all bugs) keeps the name it had before the other arms existed.
+# Default RUN_NAME: <you>-<model>[-fulldiff][-control][-<bug IDs>][-n<sizes>]-s<seed>. Mode, bug
+# set and an explicit size list are part of the name, so the study's arms never share workspaces,
+# state or results, and sizes added later (N_LIST="4 8 16" after "1 2 34") are a new experiment
+# beside the first one, not a change to it. The default arm (agentic, all bugs, N_MIN..N_MAX)
+# keeps the name it had before the other arms existed.
 if [ -z "${RUN_NAME:-}" ]; then
   model_tag="${MODEL##*/}"; model_tag="$(printf '%s' "$model_tag" | tr -c 'A-Za-z0-9._-' '-')"
   arm_tag=""; [ "$MODE" = agentic ] || arm_tag="-$MODE"
@@ -77,6 +79,7 @@ if [ -z "${RUN_NAME:-}" ]; then
     else arm_tag="$arm_tag-bugs$(printf '%s' "$BUG_SET" | python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest()[:8])')"
     fi
   fi
+  [ -z "$N_LIST" ] || arm_tag="$arm_tag-n$(printf '%s' "$N_LIST" | tr ' ' '_')"
   RUN_NAME="${USER:-me}-${model_tag}${arm_tag}-s${SEED}"
 fi
 OUTPUT_TOKEN_MAX="${OUTPUT_TOKEN_MAX:-128000}"

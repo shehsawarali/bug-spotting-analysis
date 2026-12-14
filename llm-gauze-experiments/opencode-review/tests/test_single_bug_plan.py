@@ -1,0 +1,228 @@
+"""The single-bug arm's two-step plan: which reviews step 1 holds, and which bugs the
+step-2 rule gives the middle sizes. Run from llm-gauze-experiments/:
+
+    python3 -m unittest discover -s opencode-review/tests
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+EXP = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(EXP / "opencode-review"))
+import score  # noqa: E402
+import single_bug_plan as plan  # noqa: E402
+
+SUITE_PATH = EXP / "llm-gauze-bug-suite" / "bug_suite.json"
+KNOWN_PATH = EXP / "opencode-review" / "known_issues.json"
+SUITE = json.loads(SUITE_PATH.read_text())["bugs"]
+BUGS = {b["id"]: b for b in SUITE}
+SEEDS = [630, 632, 637]
+
+
+def review(bug: str, n: int, found: bool, **extra) -> dict:
+    """A saved review of a single-bug pull request, as run_reviews.py records it."""
+    b = BUGS[bug]
+    findings = [{"file": b["file"], "line": b["line_range"][0], "explanation": "x"}] if found else []
+    return {"status": "ok", "mode": "fulldiff", "n": n, "clean": False, "bug_ids": [bug],
+            "findings": findings, "first_files": "context" if b["context_files"] else "",
+            "workspace": f"gauze_{bug}_N{n:02d}", "repeat": 1, **extra}
+
+
+def ends(bug: str, low: list[bool], high: list[bool]) -> list[dict]:
+    n = plan.low_end(BUGS[bug])
+    return [review(bug, n, f) for f in low] + [review(bug, plan.N_ALL, f) for f in high]
+
+
+class Step1(unittest.TestCase):
+    def setUp(self):
+        self.plan = plan.step1(SUITE, SEEDS)
+
+    def test_one_experiment_per_bug_and_seed(self):
+        self.assertEqual(sorted((e["bug"], e["seed"]) for e in self.plan),
+                         sorted((b["id"], s) for b in SUITE for s in SEEDS))
+
+    def test_every_bug_gets_both_ends_and_context_bugs_also_n2(self):
+        for e in self.plan:
+            expected = (1, 2, 34) if BUGS[e["bug"]]["context_files"] else (1, 34)
+            self.assertEqual(e["sizes"], expected, e["bug"])
+
+    def test_one_clean_file_alone_per_distinct_bug_file_on_the_first_seed(self):
+        clean = [e for e in self.plan if e["clean_sizes"]]
+        self.assertTrue(all(e["seed"] == SEEDS[0] and e["clean_sizes"] == (1,) for e in clean))
+        files = [BUGS[e["bug"]]["file"] for e in clean]
+        self.assertEqual(sorted(files), sorted({b["file"] for b in SUITE}))
+
+    def test_review_count(self):
+        # 13 bugs x 2 sizes + 12 bugs x 3 sizes = 62 per seed, and 18 distinct bug files.
+        self.assertEqual(plan.reviews(self.plan), 62 * 3 + 18)
+        self.assertEqual(plan.reviews(plan.step1(SUITE, [630])), 62 + 18)
+
+    def test_a_clean_size_is_always_one_of_the_experiment_s_sizes(self):
+        # exp.sh refuses a CLEAN_NS that is not a pull-request size.
+        for e in self.plan:
+            self.assertLessEqual(set(e["clean_sizes"]), set(e["sizes"]))
+
+    def test_command_sets_every_design_setting(self):
+        line = plan.command({"seed": 632, "bug": "B26", "sizes": (1, 2, 34), "clean_sizes": ()})
+        for part in ('MODE=fulldiff', 'REPEATS=1', 'SEED=632', 'BUG_SET=B26', 'N_LIST="1 2 34"',
+                     'CLEAN_NS=""', './exp.sh build && ./exp.sh run --wait'):
+            self.assertIn(part, line)
+        self.assertNotIn("\n", line)
+
+
+class Step2Rule(unittest.TestCase):
+    def decide(self, bug: str, runs: list[dict], needed: int = 3) -> str:
+        return plan.decide(BUGS[bug], plan.detections(BUGS, runs).get(bug, {}), needed)[0]
+
+    def test_the_low_end_is_n2_with_context_files_and_n1_without(self):
+        self.assertEqual(plan.low_end(BUGS["B26"]), 2)
+        self.assertEqual(plan.low_end(BUGS["B06"]), 1)
+
+    def test_found_every_time_at_both_ends_is_left_out(self):
+        self.assertEqual(self.decide("B06", ends("B06", [True] * 3, [True] * 3)), "no")
+
+    def test_never_found_at_either_end_is_left_out(self):
+        self.assertEqual(self.decide("B06", ends("B06", [False] * 3, [False] * 3)), "no")
+
+    def test_anything_else_gets_the_middle_sizes(self):
+        for low, high in (([True] * 3, [False] * 3), ([False] * 3, [True] * 3),
+                          ([True, True, False], [True] * 3), ([False] * 3, [False, True, False]),
+                          ([True, False, True], [False, True, False])):
+            self.assertEqual(self.decide("B06", ends("B06", low, high)), "yes", (low, high))
+
+    def test_a_context_bug_is_judged_from_n2_not_n1(self):
+        # Missed alone, found once its context file is there and still found at 34: N=1 against
+        # N=2 is step 1's own comparison, and nothing between 2 and 34 is left to measure.
+        runs = [review("B26", 1, False) for _ in range(3)] + ends("B26", [True] * 3, [True] * 3)
+        self.assertEqual(self.decide("B26", runs), "no")
+        runs = [review("B26", 1, True) for _ in range(3)] + ends("B26", [True] * 3, [False] * 3)
+        self.assertEqual(self.decide("B26", runs), "yes")
+
+    def test_low_severity_bugs_never_get_step_2(self):
+        for bug in (b["id"] for b in SUITE if b["group"] == "low-severity"):
+            self.assertEqual(self.decide(bug, ends(bug, [True] * 3, [False] * 3)), "no")
+
+    def test_too_few_reviews_at_an_end_is_not_decided(self):
+        self.assertEqual(self.decide("B06", ends("B06", [True] * 3, [False] * 2)), "undecided")
+        self.assertEqual(self.decide("B06", []), "undecided")
+        self.assertEqual(self.decide("B06", ends("B06", [True] * 2, [False] * 2), needed=2), "yes")
+
+    def test_a_finding_at_an_accepted_location_counts_as_found(self):
+        loc = BUGS["B03"]["accepted_locations"][0]
+        hit = {"findings": [{"file": loc["file"], "line": loc["line"], "explanation": "x"}]}
+        runs = [review("B03", n, False, **hit) for n in (2, 34) for _ in range(3)]
+        self.assertEqual(self.decide("B03", runs), "no")
+        self.assertIn("every run", plan.decide(BUGS["B03"], plan.detections(BUGS, runs)["B03"], 3)[1])
+
+    def test_other_arms_controls_and_control_file_runs_are_ignored(self):
+        good = ends("B26", [True] * 3, [True] * 3)
+        noise = [review("B26", 34, False, mode="agentic"),
+                 review("B26", 34, False, clean=True, bug_ids=[]),
+                 review("B26", 2, False, first_files="control"),
+                 review("B26", 34, False, bug_ids=["B01", "B26"])]
+        self.assertEqual(self.decide("B26", good + noise), "no")
+
+    def test_step2_plans_three_middle_sizes_per_picked_bug_and_seed(self):
+        runs = (ends("B06", [True] * 3, [False] * 3) + ends("B08", [True] * 3, [True] * 3)
+                + ends("B15", [True] * 3, [False] * 3))
+        entries, decisions = plan.step2(SUITE, plan.detections(BUGS, runs), SEEDS, 3)
+        self.assertEqual([(e["bug"], e["seed"], e["sizes"], e["clean_sizes"]) for e in entries],
+                         [("B06", s, (4, 8, 16), ()) for s in SEEDS])
+        self.assertEqual(plan.reviews(entries), 9)
+        verdicts = {i: v for i, v, _ in decisions}
+        self.assertEqual((verdicts["B06"], verdicts["B08"], verdicts["B15"], verdicts["B10"]),
+                         ("yes", "no", "no", "undecided"))
+
+
+class CommandLine(unittest.TestCase):
+    def run_plan(self, *args: str) -> str:
+        return subprocess.run([sys.executable, str(EXP / "opencode-review" / "single_bug_plan.py"), *args],
+                              check=True, capture_output=True, text=True).stdout
+
+    def test_step1_prints_one_command_per_experiment_and_a_comment_with_the_count(self):
+        lines = self.run_plan("step1").splitlines()
+        self.assertEqual(lines[0], "# step 1: 25 bugs x 3 seeds = 75 experiments, 204 reviews "
+                                   "(186 with a bug, 18 clean controls)")
+        self.assertEqual(len(lines), 76)
+        self.assertTrue(all(line.startswith("(export MODE=fulldiff ") for line in lines[1:]))
+
+    def test_step2_reads_saved_results(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for k, run in enumerate(ends("B06", [True] * 3, [False] * 3) + ends("B08", [True] * 3, [True] * 3)):
+                folder = Path(tmp) / f"run{k}" / run["workspace"]
+                folder.mkdir(parents=True)
+                (folder / "r1.json").write_text(json.dumps(run))
+            failed = Path(tmp) / "run0" / "gauze_B08_N34"
+            failed.mkdir()
+            (failed / "r1.json").write_text(json.dumps({**review("B08", 34, False), "status": "timeout"}))
+            out = self.run_plan("step2", *sorted(str(p) for p in Path(tmp).iterdir())).splitlines()
+        commands = [line for line in out if not line.startswith("#")]
+        self.assertEqual(len(commands), 3)
+        self.assertTrue(all('BUG_SET=B06 N_LIST="4 8 16" CLEAN_NS=""' in line for line in commands))
+        self.assertIn("# B06  yes        found 3/3 at N=1 and 0/3 at N=34", out)
+        self.assertIn("# B08  no         found in every run at both ends (3/3 at N=1 and 3/3 at N=34)", out)
+        # A review that failed is reported, not counted.
+        self.assertTrue(any(line.startswith("# skip ") and "timeout" in line for line in out))
+
+
+class ScoreSummary(unittest.TestCase):
+    """score.py keeps low-severity bugs apart and flags sizes that hold only some bugs."""
+
+    def score(self, runs: list[dict]) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            for k, run in enumerate(runs):
+                folder = Path(tmp) / f"w{k}"
+                folder.mkdir()
+                (folder / "r1.json").write_text(json.dumps(run))
+            out, argv = io.StringIO(), sys.argv
+            sys.argv = ["score.py", str(SUITE_PATH), str(KNOWN_PATH), tmp]
+            try:
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(score.main(), 0)
+            finally:
+                sys.argv = argv
+        return out.getvalue()
+
+    def test_low_severity_bugs_get_their_own_summary(self):
+        out = self.score([review("B06", 1, True), review("B06", 34, True),
+                          review("B15", 1, True), review("B15", 34, False)])
+        main, low = "[fulldiff, 1 bug per pull request]", "[fulldiff, 1 bug per pull request, low-severity bugs]"
+        self.assertEqual(out.count(f"mean recall by N, with coverage {main}:"), 1)
+        self.assertEqual(out.count(f"mean recall by N, with coverage {low}:"), 1)
+        main_part = out.split(f"per-bug detection rate by N (tier 1) {main}:")[1].split("mean recall")[0]
+        self.assertIn("B06", main_part)
+        self.assertNotIn("B15", main_part)
+        # B06's miss-free recall is not pulled down by B15's miss at N=34.
+        self.assertRegex(out.split(low)[0], r"\n\s+34\s+1\.000")
+
+    def test_a_review_of_a_bug_the_suite_does_not_have_is_skipped_not_scored(self):
+        # Results made with the first suite name B19, which was retired.
+        old = {**review("B06", 14, True), "bug_ids": ["B06", "B19"], "mode": "agentic"}
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            out = self.score([old, review("B08", 1, False)])
+        self.assertIn("reviewed B19, not in this bug suite", err.getvalue())
+        self.assertNotIn("B06", out)
+        self.assertIn("B08", out)
+
+    def test_one_arm_keeps_the_plain_headings(self):
+        out = self.score([review("B06", 1, True), review("B08", 1, False)])
+        self.assertIn("mean recall by N, with coverage:", out)
+        self.assertNotIn("low-severity", out)
+        self.assertNotIn("note:", out)
+
+    def test_sizes_that_hold_only_some_bugs_are_flagged(self):
+        out = self.score([review("B06", 1, True), review("B08", 1, False), review("B06", 4, False),
+                          review("B06", 34, True), review("B08", 34, False)])
+        self.assertIn("note: not every size has the same bugs (N=4: 1 of 2).", out)
+
+
+if __name__ == "__main__":
+    unittest.main()

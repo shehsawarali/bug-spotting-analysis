@@ -12,6 +12,8 @@ review's mode (agentic or fulldiff) and staged_tokens_est, the size of the pull 
 in tokens: files differ a lot in length, so analyse size in tokens, not in files.
 The bug rows also say how many of the bug's context_files were in the pull request
 (context_staged of context_files): a cross-file bug can't be seen without them.
+--csv also has low_severity (1 for a single-bug review of a low-severity bug); those
+reviews get their own summary, apart from the core and extra bugs'.
 context_first is 1 when the pull request was built with the context files placed first
 (first_files says whether those were the context files or the control files). The
 bug's group, type, evidence_scope, edit_kind and severity_proposed are copied from the
@@ -143,6 +145,18 @@ def accepted_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
     return None
 
 
+def detected(bugs: dict, run: dict) -> set[str]:
+    """The injected bugs a review found at tier 1 (line_range or an accepted location)."""
+    ids = [] if run.get("clean") else (run.get("bug_ids") or list(bugs))
+    found = set()
+    for f in findings_of(run):
+        key = (f["file"], int(f["line"]))
+        hit = bug_at(bugs, ids, *key) or accepted_at(bugs, ids, *key)
+        if hit:
+            found.add(hit)
+    return found
+
+
 def known_at(known: list, file: str, line: int) -> dict | None:
     return next((k for f, lo, hi, k in known if f == file and lo <= line <= hi), None)
 
@@ -172,7 +186,17 @@ def main() -> int:
     for path, run in load_runs(argv[2:]):
         clean = bool(run.get("clean"))
         ids = [] if clean else (run.get("bug_ids") or [b for b in bugs])
-        arm = (run.get("mode", "agentic"), len(ids))
+        # A review of a bug this suite does not have was made with another version of the
+        # suite (B19 was retired, for one). Its line numbers and labels are not these.
+        unknown = [i for i in ids if i not in bugs]
+        if unknown:
+            print(f"skip {path} (reviewed {' '.join(unknown)}, not in this bug suite: score it "
+                  "with the suite and known_issues.json of the commit it was made at)", file=sys.stderr)
+            continue
+        # Low-severity bugs measure the reporting threshold, not detection, so their
+        # single-bug reviews are summarised apart from the core and extra bugs'.
+        low = bool(ids) and all(bugs[i].get("group") == "low-severity" for i in ids)
+        arm = (run.get("mode", "agentic"), len(ids), low)
         known = known_for(known_list, bugs, ids)
         found, found2, fps, fps2, other, symptoms = set(), set(), [], [], [], []
         for f in findings_of(run):
@@ -263,6 +287,7 @@ def main() -> int:
             "cost_usd": run.get("cost_usd", ""),
             "mode": run.get("mode", "agentic"),
             "bug_ids": " ".join(ids),
+            "low_severity": int(low),
         })
 
     rows.sort(key=lambda r: (r["clean"], r["n"], str(r["repeat"])))
@@ -288,11 +313,12 @@ def main() -> int:
     by_arm = defaultdict(lambda: defaultdict(list))
     for r in rows:
         if not r["clean"]:
-            by_arm[(r["mode"], r["injected"])][r["n"]].append(r)
+            by_arm[(r["mode"], r["injected"], bool(r["low_severity"]))][r["n"]].append(r)
     for arm in sorted(by_arm):
         by_n = by_arm[arm]
         # With one arm the output is what it always was; with several, each gets a heading.
-        title = f" [{arm[0]}, {arm[1]} bug{'s' if arm[1] != 1 else ''} per pull request]" if len(by_arm) > 1 else ""
+        title = (f" [{arm[0]}, {arm[1]} bug{'s' if arm[1] != 1 else ''} per pull request"
+                 f"{', low-severity bugs' if arm[2] else ''}]") if len(by_arm) > 1 else ""
         # Recall is reported with coverage: the share of bug lines the reviewer was shown, and
         # the share of reviews where OpenCode truncated a git diff. A drop in recall that tracks
         # a drop in coverage is a system-level effect (what the harness showed the agent).
@@ -307,6 +333,14 @@ def main() -> int:
             cov_s = f"{sum(cov) / len(cov):.3f}" if cov else "-"
             trunc_s = f"{sum(trunc) / len(trunc):.0%}" if trunc else "-"
             print(f"  {n:>5} {recall:>7.3f} {recall2:>7.3f} {cov_s:>10} {trunc_s:>10}  {len(rs)}")
+        # Sizes run for only some of the bugs (the single-bug arm's middle sizes) have a mean
+        # over other bugs than the rest, so the means are not a curve.
+        sets = {n: {r["bug_ids"] for r in by_n[n]} for n in by_n}
+        if len({frozenset(v) for v in sets.values()}) > 1:
+            every = set().union(*sets.values())
+            part = ", ".join(f"N={n}: {len(sets[n])}" for n in sorted(sets) if sets[n] != every)
+            print(f"  note: not every size has the same bugs ({part} of {len(every)}). "
+                  "Compare sizes per bug, below, not by these means.")
         print(f"\nper-bug detection rate by N (tier 1){title}:")
         arm_bugs = per_bug[arm]
         ns = sorted({n for d in arm_bugs.values() for n in d})

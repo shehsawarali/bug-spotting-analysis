@@ -143,14 +143,12 @@ python3 llm-gauze-bug-suite/validate.py llm-gauze-clean --jobs 4
 
 ## Calibration
 
-`solo_detection` is empty. Before the study's runs, review every bug alone, several times, at N=1 (and N=2 for the bugs with context files), and record the rate and the number of runs:
+`solo_detection` is empty. It is filled from step 1 of the single-bug arm (main README, "Arm 1 in two steps"): every bug reviewed alone at N=1, once per seed, with N=2 as well for the bugs with context files. Record the rate and the number of runs, e.g. `{"n1": "2/3", "n2": "3/3"}`.
 
-```bash
-export MODE=fulldiff N_LIST="1 2" CLEAN_NS="" REPEATS=5
-for b in B01 B03 B06 ...; do BUG_SET=$b ./exp.sh build && BUG_SET=$b ./exp.sh run --wait; done
-```
+There is no separate calibration run. Reviewing every bug several times first and discarding those reviews would cost about as much as step 1 itself. Two things follow:
 
-Use the result to decide which bugs the main analysis keeps: a bug that is found every time or never, alone, cannot show an effect of pull-request size. Throw these runs away afterwards: the study uses fresh ones, so that choosing bugs on their results does not bias it.
+- **No bug is dropped on its results.** All 25 stay in the comparison of N=1 (or 2) with N=34. A bug found every time or never at both ends is reported as such: it shows no effect of size at this resolution, which is a result, not a reason to remove it.
+- **The step-1 results choose which bugs get the middle sizes**, by a rule written down before step 1 was run. What that selection does to the analysis is in `rationale.md`, "The single-bug arm in two steps".
 
 ## Usage
 

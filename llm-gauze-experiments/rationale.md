@@ -14,7 +14,7 @@ Full references are at the end; in the text they appear as (Author Year).
 
 **Contents**
 - Bug suite: [The redesigned suite](#the-redesigned-suite-groups-type-evidence-scope-severity) · [Why varied bugs](#why-varied-bugs-not-mutations) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
-- Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [Review modes and arms](#two-review-modes-and-three-arms-mode) · [Context files first](#context-files-first-in-single-bug-pull-requests-context_first) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
+- Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [Review modes and arms](#two-review-modes-and-three-arms-mode) · [Context files first](#context-files-first-in-single-bug-pull-requests-context_first) · [Single-bug arm in two steps](#the-single-bug-arm-in-two-steps) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
 - [Threats to validity](#threats-to-validity) · [References](#references)
 
 ---
@@ -54,7 +54,7 @@ The December 11 pilot (PR #12) and a code review of the suite (issue #13) found:
 - **`edit_kind`** replaces `mode`: `incorrect`, `missing-token`, `missing-statement`.
 - **`evidence_scope`** replaces `scope` and the reasoning part of `difficulty`: `function`, `file`, `cross-file`. It is how far the reviewer must look to see that the code is wrong, which is the property added code should interfere with: unrelated files do little to a bug whose proof is three lines away, and more to one whose proof is in another file. This is the "delocalized defect" dimension of Baum et al. (2019), kept as a label instead of being folded into "hard". It is not the bug's position in its file.
 - **`severity_proposed`**, with `severity_reason`: `high`, `medium`, `low`. One author's proposal against the rubric in `bug_suite.json`; two people should rate each bug independently before it is used.
-- **`solo_detection`** replaces `difficulty` as a label: the bug's measured detection rate when reviewed alone. It is empty until run (see "Calibration" in the suite README). Bugs should be kept in the main analysis on that measurement, with the calibration runs then discarded.
+- **`solo_detection`** replaces `difficulty` as a label: the bug's measured detection rate when reviewed alone. It is empty until run, and is filled from step 1 of the single-bug arm (see [The single-bug arm in two steps](#the-single-bug-arm-in-two-steps)). No bug is dropped on it: a separate calibration run, discarded afterwards, would cost about as much as step 1.
 
 ### What changed in the bugs
 
@@ -271,7 +271,7 @@ Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first
 | Include concurrency? | Include one only if it is testable and real; it was not real in these files (see [What fits llm-gauze](#what-fits-llm-gauze)) | Decided: none |
 | Omission tolerance | ±3 lines of the gap | Decided, implemented |
 | Real bugs from upstream history? | Synthetic only, or also revert real fixes. The repo has only a few fix commits (e.g. `3022573`, `1831229`, `c2af025`), not yet checked for clean reverts at the pinned commit. Even one or two would ease the "LLM-written bugs" threat | **Open** |
-| Empirical difficulty check | Run each bug alone, several times, and record the rate in `solo_detection`; it replaces the difficulty label (see "Calibration" in the suite README) | **Open**: not yet run |
+| Empirical difficulty check | Step 1 of the single-bug arm reviews each bug alone once per seed; record the rate in `solo_detection`. It replaces the difficulty label (see [The single-bug arm in two steps](#the-single-bug-arm-in-two-steps)) | **Open**: not yet run |
 | Severity ratings | `severity_proposed` is one author's reading of the rubric. Two people should rate independently and report agreement | **Open** |
 
 ---
@@ -317,6 +317,8 @@ The check was done on the llm-gauze file pool. A second codebase has a different
 `exp.sh` locks the design settings per `RUN_NAME` and refuses to mix results made under different settings. A different seed is a different design, so each seed needs its own `RUN_NAME`.
 
 Hardcoding a seed into the name (`...-s630`) would drift out of sync with `SEED` as soon as someone overrode one and not the other. The name is therefore built from the values: `<you>-<model>-s<seed>`, e.g. `shehsawarali-qwen3.8-flash-s630`. `SEED=632 ./exp.sh build` then automatically becomes a separate experiment. An explicit `RUN_NAME` still wins if you set one.
+
+The name has since gained the other settings that make a different design: the mode, the bug set, control files first, and an explicit size list (`<you>-<model>[-fulldiff][-control][-<bug IDs>][-n<sizes>]-s<seed>`). The default arm's name is unchanged.
 
 ## `MODEL` as a setting
 
@@ -414,6 +416,48 @@ The research question is what adding code to the reviewer's context does to dete
 - **Sizes at N=2 differ a lot**: `main.py` is 73 lines, `config.py` about 7,600 tokens, `proxy.py` about 15,300. Use `staged_tokens_est`.
 
 **Why it is off for `BUG_SET=all`.** The core cross-file bugs' context files (for B01, B03 and B22) are bug files, so they are staged at every size. Forcing the other core bugs' context files to the front would change the pull requests of the 14-bug arms, which the seeds were set up for.
+
+## The single-bug arm in two steps
+
+**Status: Implemented** (`opencode-review/single_bug_plan.py`). The rule below was committed before any single-bug review was in the repository. Don't change it once step 1 has run.
+
+**The problem.** Six sizes (1, 2, 4, 8, 16, 34) for 25 bugs on three seeds is 450 reviews. For a bug that is found every time alone and every time among all 34 files, the nine to twelve reviews in between will almost certainly say the same thing again.
+
+**The plan.**
+
+- **Step 1: the two ends, for every bug.** N=1 and N=34, plus N=2 for the twelve bugs with context files. 62 reviews per seed, 186 on three seeds, plus 18 clean controls: 204 reviews.
+- **Step 2: the sizes in between (4, 8, 16), for the bugs the rule picks.** 9 reviews per bug, so at most 198 if all 22 core and extra bugs were picked.
+
+**Why the ends first.** The research question is whether a bug is found less often in a large pull request than in a small one. The two ends measure that directly, for every bug. The middle sizes say *where* between the ends a change happens, which is only a question for a bug that changes.
+
+**The rule.**
+
+1. A bug's two ends are N=34 and the largest step-1 size below 4: N=2 if the bug has context files, N=1 if not.
+2. A bug is left out of step 2 if it was found in every run at both ends, or in no run at either end.
+3. Every other bug gets the middle sizes. That includes a bug with mixed results at both ends (2 of 3 and 2 of 3, say): it is neither at the floor nor at the ceiling, so more reviews of it can still show something.
+4. Low-severity bugs are never given step 2.
+5. A bug with fewer than three reviews at an end is not decided until the missing reviews are in.
+
+**Why these choices.**
+
+- **N=2 as the low end for bugs with context files.** For them the step from N=1 to N=2 adds the related file, and step 1 measures it in full. The middle sizes lie between 2 and 34, where every further file is unrelated, so those are the ends that say whether the middle is worth running.
+- **No N=2 for the other bugs.** There it would add one unrelated file. If one unrelated file matters, step 2 shows it at N=4 with more to go on.
+- **No step 2 for low-severity bugs.** They measure whether the reviewer reports a defect it may have noticed, and the two ends are enough to see whether that changes with size. With three bugs there is no curve to draw.
+- **Tier-1 detection** (the bug's line, or an accepted location) decides, as scored by `score.py`. The picker does not read explanations.
+
+**What three runs can and cannot tell.** The rule directs the budget; it is not a test. A bug that is really found 80% of the time at both ends shows 3 of 3 at both about a quarter of the time (0.8^6 = 0.26) and is then left out. So "left out of step 2" means "no sign of a change in six reviews", not "unaffected by size". It also assumes detection does not dip and recover between the ends: a bug found at N=1 and at N=34 but missed at N=8 would go unseen.
+
+**What this does to the analysis.**
+
+- **The main comparison is step 1**: the low end against N=34, over all bugs (low-severity apart). No bug was chosen on its results, so it is not biased by the selection.
+- **The middle sizes are read per bug.** The reviews at 4, 8 and 16 are new and played no part in picking the bug, so each rate is a fair estimate for that bug at that size.
+- **Don't average by N across the arm.** N=4, 8 and 16 hold only the picked bugs; a mean there is over other bugs than the mean at N=1. `score.py` prints a note when sizes hold different bugs.
+- **Don't take the effect size from the picked bugs.** They were picked partly *because* their ends differed in three runs, and some of that difference is chance. Among them the drop from the low end to N=34 looks larger than it is. Quote the effect over all bugs, from step 1.
+- **Report the selection.** State the rule, that it was fixed in advance, and how many bugs fell in each group: found every time at both ends, never at either, and picked.
+
+**Why the sizes are in the run name.** Step 2 is the same bug, seed and mode with other sizes. `exp.sh` locks the sizes of a `RUN_NAME`, so step 2 must be its own experiment; an `N_LIST` is therefore part of the default name (`...-B26-n1_2_34-s630`, `...-B26-n4_8_16-s630`). The pull requests are the same ones a single six-size experiment would build: the files at each size are the first N of one seeded order, and the review order is seeded from `ORDER_KEY`, the workspace name and the repeat. None of these depends on which sizes are built together. Checked for one bug by building it both ways: same staged files, same order seeds.
+
+**Clean controls.** A clean N=1 pull request is one file, the same for every bug in it and every seed, so step 1 runs it once per distinct bug file: 18 reviews. One review per file gives a count of false positives, not a rate. The clean control at N=34 is arm 2's.
 
 ## File order in the pull request
 

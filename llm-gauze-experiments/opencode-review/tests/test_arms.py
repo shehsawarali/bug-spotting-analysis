@@ -302,6 +302,19 @@ class ArmsStayApart(unittest.TestCase):
                          "tester-qwen3.8-flash-fulldiff-B01-s630")
         self.assertEqual(self.settings({"BUG_SET": "B01 B03"})["name"], "tester-qwen3.8-flash-B01_B03-s630")
 
+    def test_an_explicit_size_list_is_in_the_name(self):
+        # Sizes added later (the single-bug arm's step 2) are a new experiment beside the first.
+        first = self.settings({"MODE": "fulldiff", "BUG_SET": "B26", "N_LIST": "1 2 34"})
+        later = self.settings({"MODE": "fulldiff", "BUG_SET": "B26", "N_LIST": "4  8 16"})
+        self.assertEqual(first["name"], "tester-qwen3.8-flash-fulldiff-B26-n1_2_34-s630")
+        self.assertEqual(later["name"], "tester-qwen3.8-flash-fulldiff-B26-n4_8_16-s630")
+        for field in ("name", "workspaces", "results"):
+            self.assertNotEqual(first[field], later[field])
+        control = self.settings({"MODE": "fulldiff", "BUG_SET": "B26", "N_LIST": "2", "CONTEXT_FIRST": "control"})
+        self.assertEqual(control["name"], "tester-qwen3.8-flash-fulldiff-control-B26-n2-s630")
+        # The N_MIN/N_MAX/N_STEP range is not in the name.
+        self.assertEqual(self.settings({"N_MIN": "14", "N_MAX": "22"})["name"], "tester-qwen3.8-flash-s630")
+
     def test_an_explicit_run_name_is_kept(self):
         self.assertEqual(self.settings({"RUN_NAME": "mine", "MODE": "fulldiff"})["name"], "mine")
 
