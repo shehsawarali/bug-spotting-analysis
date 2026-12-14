@@ -32,7 +32,7 @@ There is no difficulty label. `solo_detection` holds each bug's measured detecti
 | ID | File:line | Type | Evidence | Severity (proposed) | What's wrong | What breaks | Context files |
 |---|---|---|---|---|---|---|---|
 | B01 | `remediation/base.py:95` | Condition | cross-file | high | off-by-one (`<` → `<=`) | An exhausted retry crashes instead of returning 502 | `proxy.py` |
-| B03 | `remediation/verdicts.py:57` | Value | cross-file | medium | wrong constant (`"stalled"` → `"stall_aborted"`) | Stall aborts are recorded and counted under a label consumers don't know | `analysis/classify.py`, `proxy.py` |
+| B03 | `remediation/verdicts.py:57` | Value | cross-file | medium | wrong constant (`"stalled"` → `"stall_aborted"`) | Stall aborts are recorded and counted under a new label; requests are unaffected and no code reads the label | `analysis/classify.py`, `proxy.py` |
 | B06 | `remediation/loop.py:90` | Condition | function | high | wrong slice (`[-w:]` → `[:w]`) | The loop detector measures the oldest window, so late loops are missed | - |
 | B08 | `remediation/context.py:64` | Value | file | medium | dropped `.lower()` | Context-overflow markers are matched case-sensitively, so overflows are retried | - |
 | B10 | `remediation/tool_call.py:97` | Order | function | medium | dropped `reversed` | Nested truncated tool-call JSON is flagged instead of repaired | - |
@@ -112,7 +112,7 @@ In single-bug pull requests the context files are the first files added (`CONTEX
 ## Scoring
 
 - **`line_range`** is where a finding counts as a hit: the exact line for single-line and token-level bugs, any changed line for multi-line edits (B16: 78–79, B30: 33–37), and for statement-level omissions within 3 lines of the gap (B15: 110–116, B18: 164–170, B21: 98–101, B29: 77–83). `line` is the anchor line inside that range. This is **tier 1** recall.
-- **`accepted_locations`** are other places where a finding is the same bug, and also count at tier 1. Two bugs are a mismatch between two files, and a reviewer who flags the other side has found it: B03 at `analysis/classify.py:23`, B22 at `remediation/verdicts.py:67`. They are given in clean-file line numbers.
+- **`accepted_locations`** are other places where a finding is the same bug, and also count at tier 1. B22 is a mismatch between two files that both take part at runtime, and a reviewer who flags the other side has found it: `remediation/verdicts.py:67`. They are given in clean-file line numbers. B03's other side (`analysis/classify.py:23`) is not an accepted location, because that line is a constant nothing references and a finding there may only be saying so. It is a symptom entry in `known_issues.json`: listed for a check by hand, not credited.
 - **`signature_range`** is the enclosing function's `def` line(s), decorators included, and its docstring. **Tier 2** recall counts a finding inside `line_range` *or* `signature_range`, for reviewers who point at the function rather than the line. B03 and B22 are module-level, so they have no signature range (tier 2 = tier 1).
 - **Near misses.** Three bugs set a wrong value on the bug line that is used a few lines below: B06 (`loop.py` 90, used at 93 and 95), B27 (`coast.py` 120, used at 121–123) and B28 (`reader.py` 62, used at 68). A reviewer who describes the bug correctly may name the line of use, which neither tier accepts. `score.py` therefore lists every unmatched finding within 10 lines of a missed bug for a check by hand (`check_by_hand` in `bug_scores.csv`), and credits nothing itself. The same applies to findings on a bug's known symptom lines (`known_issues.json`).
 - **Manual scoring.** `score.py --findings-csv` writes every finding; judge each against the bugs' `root_cause`, at any line.
@@ -164,11 +164,12 @@ python3 llm-gauze-bug-suite/apply_bugs.py /tmp/gauze-buggy --ids B26     # or an
 
 `apply_bugs.py` refuses to run on the wrong commit or a modified tree, and refuses two bugs in the same file. Every edit must match exactly once, and no edits are written unless all of them check out. `patches/*.diff` holds the same edits as unified diffs.
 
-To confirm the injections, copy `test_zz_repro.py` into that copy's `tests/` and run `pytest`. Never put it in a review workspace.
+To confirm the injections, copy `test_zz_repro.py` into that copy's `tests/` and run `DATA_DIR="$(mktemp -d)" pytest`. llm-gauze creates its recording folder under `DATA_DIR` (default `/data`) when the tests import it; without the variable, test collection fails wherever `/` is read-only, as on macOS. `validate.py` sets it itself. Never put the repro file in a review workspace.
 
 ## Notes for the study
 
 - **Cross-file bugs:** B01, B03, B22, B25, B26 (and B33 in the low-severity group). Each is wrong only given something stated in another file.
+- **B03's evidence is weaker than its label says.** The other file states the expected label in a constant (`ABORT_OUTCOMES`, `analysis/classify.py:23`) that nothing references, and no reviewed code reads the label; hidden tests pin it. A reviewer can see both lines and reasonably leave the mismatch out. So a miss on B03 does not separate "not noticed" from "noticed and discounted", and its N=1 to N=2 step adds a file whose evidence can be discounted. Report B03 next to the other cross-file bugs, not pooled with them (`evidence_note` in the suite).
 - **Bugs in the same file are not independent samples.** `proxy.py` hosts five bugs, `telemetry.py` three and `analysis/reader.py` two. They share their surroundings, so group by file when analysing single-bug results.
 - **Size is not N.** Host files run from 62 lines (`remediation/deadlines.py`) to 1,544 (`proxy.py`). Analyse against `staged_tokens_est`, which every result records.
 - **Provenance:** these bugs were written by an LLM (Claude), and the reviewer is an LLM. Disclose it in your threats to validity.

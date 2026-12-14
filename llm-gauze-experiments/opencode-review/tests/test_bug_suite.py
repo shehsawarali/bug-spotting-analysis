@@ -11,9 +11,13 @@ the bugs really break what they say is checked by llm-gauze-bug-suite/validate.p
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 from collections import Counter
 from pathlib import Path
 
@@ -27,6 +31,8 @@ import score  # noqa: E402
 
 SUITE = json.loads((SUITE_DIR / "bug_suite.json").read_text())
 BUGS = {b["id"]: b for b in SUITE["bugs"]}
+KNOWN = json.loads((SCRIPTS / "known_issues.json").read_text())
+REPO = EXP / "llm-gauze-clean"  # only there after ./exp.sh setup
 CORE = [b for b in SUITE["bugs"] if b["group"] == "core"]
 TAX = SUITE["taxonomy"]
 
@@ -144,20 +150,58 @@ class ContextAndControl(unittest.TestCase):
         self.assertEqual(ordered[1:], ["source/app/a.py", "source/app/b.py", b["context_files"][0]])
 
 
+class Validation(unittest.TestCase):
+    def test_every_tool_gets_a_data_folder_inside_the_throwaway_copy(self):
+        # llm-gauze creates DATA_DIR (default /data) when its tests import app.main; on macOS
+        # / is read-only, and every check then failed at test collection.
+        sys.path.insert(0, str(SUITE_DIR))
+        import validate
+        calls = []
+
+        def fake_run(cmd, **kwargs):
+            calls.append((cmd, kwargs))
+            return subprocess.CompletedProcess(cmd, 0, stdout="1 passed\n", stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(validate.subprocess, "run", fake_run), \
+                mock.patch.dict(os.environ, {"DATA_DIR": "/data"}):
+            (Path(tmp) / "tests").mkdir()
+            result = validate.run_checks(Path(tmp), sys.executable, [])
+        self.assertEqual(result["problems"], [])
+        self.assertGreaterEqual(len(calls), 4)  # ruff check, ruff format, mypy, pytest
+        for cmd, kwargs in calls:
+            data, work = Path(kwargs["env"]["DATA_DIR"]), Path(kwargs["cwd"])
+            self.assertEqual(data.parent, work.parent, cmd)
+            self.assertIn("gauze-validate-", data.parent.name)
+            self.assertEqual(kwargs["env"]["PATH"], os.environ["PATH"])  # the rest of the environment is kept
+
+
 class AcceptedLocations(unittest.TestCase):
     CORE_IDS = [b["id"] for b in CORE]
 
     def test_the_other_side_of_a_mismatch_counts_as_the_bug(self):
-        self.assertEqual(score.accepted_at(BUGS, self.CORE_IDS, "source/app/analysis/classify.py", 23), "B03")
         self.assertEqual(score.accepted_at(BUGS, self.CORE_IDS, "source/app/remediation/verdicts.py", 67), "B22")
 
+    def test_a_line_nothing_uses_is_checked_by_hand_not_credited(self):
+        # B03's other side is ABORT_OUTCOMES, a constant referenced nowhere: a finding there may
+        # only say the constant is unused.
+        where = ("source/app/analysis/classify.py", 23)
+        self.assertIsNone(score.accepted_at(BUGS, self.CORE_IDS, *where))
+        run = {"clean": False, "bug_ids": ["B03"], "n": 2,
+               "findings": [{"file": where[0], "line": where[1], "explanation": "x"}]}
+        self.assertEqual(score.outcome(BUGS, KNOWN, run), (set(), {"B03": [f"{where[0]}:{where[1]}"]}))
+        clean = REPO / "source/app/analysis/classify.py"
+        if clean.exists():  # the unused constant is what the entry points at
+            self.assertTrue(clean.read_text().splitlines()[22].startswith("ABORT_OUTCOMES = "))
+            used = [p for p in (REPO / "source").rglob("*.py") if "ABORT_OUTCOMES" in p.read_text()]
+            self.assertEqual(used, [clean])
+
     def test_other_lines_do_not(self):
-        self.assertIsNone(score.accepted_at(BUGS, self.CORE_IDS, "source/app/analysis/classify.py", 24))
-        self.assertIsNone(score.accepted_at(BUGS, self.CORE_IDS, "source/app/proxy.py", 23))
+        self.assertIsNone(score.accepted_at(BUGS, self.CORE_IDS, "source/app/remediation/verdicts.py", 68))
+        self.assertIsNone(score.accepted_at(BUGS, self.CORE_IDS, "source/app/proxy.py", 67))
 
     def test_only_for_a_bug_that_is_injected(self):
-        self.assertIsNone(score.accepted_at(BUGS, ["B01"], "source/app/analysis/classify.py", 23))
-        self.assertEqual(score.accepted_at(BUGS, ["B03"], "source/app/analysis/classify.py", 23), "B03")
+        self.assertIsNone(score.accepted_at(BUGS, ["B01"], "source/app/remediation/verdicts.py", 67))
+        self.assertEqual(score.accepted_at(BUGS, ["B22"], "source/app/remediation/verdicts.py", 67), "B22")
 
     def test_lines_shift_with_a_bug_injected_above_them_in_that_file(self):
         bugs = {

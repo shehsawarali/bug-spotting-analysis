@@ -58,5 +58,12 @@
   "kind": "symptom",
   "of": "B31",
   "note": "The buckets[()] lookup that raises KeyError; caused by the condition on the line above (B31), not a separate bug."
+ },
+ {
+  "file": "source/app/analysis/classify.py",
+  "line": 23,
+  "kind": "symptom",
+  "of": "B03",
+  "note": "ABORT_OUTCOMES still lists 'stalled' while verdicts.py writes 'stall_aborted'. The constant is referenced nowhere, so read the finding: credit B03 by hand if it names the mismatch, not if it only says the constant is unused."
  }
 ]

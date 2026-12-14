@@ -62,7 +62,7 @@ The December 11 pilot (PR #12) and a code review of the suite (issue #13) found:
 - **B08:** the edit no longer leaves an alias.
 - **New core bugs** in the three files that lost theirs: B22 (`telemetry.py`), B23 (`analysis/reader.py`), B24 (`proxy.py`). The 14 core files are the same as before, so the distractor pool and the seeded orders are unchanged.
 - **Extra:** B25 to B32. **Low severity:** B15, B20 (moved), B33 (new). **Retired:** B19.
-- **Two files, two right answers.** B03 and B22 are a name two files disagree on. `accepted_locations` credits a finding on the other side.
+- **Two files, two right answers.** B03 and B22 are a name two files disagree on. For B22 both sides are code the program runs, and `accepted_locations` credits a finding on the other side. For B03 the other side is a constant nothing references, so a finding there is checked by hand (see "What the suite still lacks").
 
 ### A constraint that shaped the core group
 
@@ -78,6 +78,7 @@ Run it only where it can show something: for a bug whose N=1 and N=2 results dif
 
 - **Thin cells.** Type by evidence scope has 12 cells and 22 bugs; order bugs all have function-level evidence, and no missing-step bug is cross-file.
 - **Three cross-file bugs in core**, for the reason above.
+- **B03's cross-file evidence is an unused constant.** `ABORT_OUTCOMES` (`analysis/classify.py:23`) lists `"stalled"` and is referenced nowhere; no reviewed code reads the outcome label of an abort, and only hidden tests pin it. In the pilot the reviewer called the constant dead code in two of six reviews and reported nothing. B03 stays in core, because `remediation/verdicts.py` must stay a core bug file for B22's context, and because whether a reviewer reports a mismatch against a declared but unused value is itself worth seeing. But it is decided now, before the runs, that B03 is reported beside the cross-file bugs and not pooled with them: a miss on it does not separate "not noticed" from "noticed and discounted", and its N=1 to N=2 step adds evidence a careful reviewer may discount.
 - **Unmeasured difficulty.** Five of the kept core bugs (B06, B08, B10, B14, B18) were found 6 of 6 times in the pilot, among 13 others. If they are also found every time alone they can only act as anchors.
 - **Severity is unrated**, and it overlaps with type: the three low-severity bugs are a missing step, a cleanup order and a timing value.
 - **One author, one codebase.** All bugs are injected by hand into one small Python project, and written by an LLM.
@@ -251,7 +252,7 @@ Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first
 
 **Status: Implemented.**
 
-- **Both sides of a mismatch score.** When a bug is a disagreement between two files, a finding on the other file is the same defect. `accepted_locations` lists those lines (B03: `analysis/classify.py:23`; B22: `remediation/verdicts.py:67`) and they count at tier 1.
+- **Both sides of a mismatch score.** When a bug is a disagreement between two files, a finding on the other file is the same defect. `accepted_locations` lists those lines (B22: `remediation/verdicts.py:67`) and they count at tier 1. This holds where the other side is code the program runs. B03's other side, `analysis/classify.py:23`, was an accepted location at first and is now a symptom entry in `known_issues.json`: the constant on that line is unused, a finding there may say only that, and so it is read by hand instead of credited.
 - **Range scoring.** `score.py` counts a finding as a hit if it names the bug's file and a line inside its `line_range`: the exact line for single-line and token-level bugs, and any changed line for multi-line edits (B16 spans lines 78–79).
 - **Omission bugs are scored at the gap.** There is no wrong line to point at, so a statement-level omission counts as found within **±3 lines** of the gap (B15, B18, B21), or for a missing `try`/`except` around a block, within 3 lines of that block (B19). Token-level omissions (B08, B10, B17) still need the exact line.
 - **Two automatic tiers, plus manual.** Tier 1 is the range rule above. Tier 2 also accepts the enclosing function's signature and docstring (`signature_range`), because a reviewer who describes the right bug often points at the function. Each tier has its own false-positive count, so a finding credited at tier 2 isn't also a tier-2 false positive. Neither tier can credit a correct finding placed elsewhere (a fix at another line of the function, or in a caller), so every finding is also exported to `findings.csv` for manual judgment against the bugs' `root_cause`. Tier 1 is the strict lower bound; the gap between tier 1, tier 2 and manual shows how much the result depends on location scoring.
@@ -436,7 +437,8 @@ The research question is what adding code to the reviewer's context does to dete
 2. A bug is left out of step 2 if it was found in every run at both ends, or in no run at either end.
 3. Every other bug gets the middle sizes. That includes a bug with mixed results at both ends (2 of 3 and 2 of 3, say): it is neither at the floor nor at the ceiling, so more reviews of it can still show something.
 4. Low-severity bugs are never given step 2.
-5. A bug with fewer than three reviews at an end is not decided until the missing reviews are in.
+5. A bug is decided on exactly three reviews at each end, one per seed. With fewer it waits for the missing ones; with more it is not decided, because something other than step 1 is in the count.
+6. The reviews that count are step 1's: single-bug fulldiff experiments on the study's seeds, made with the current bug suite and one reviewer setup (model, OpenCode version, reviewer config, prompt). `step2` reads this from each results folder's `settings.txt`, lists the folders it leaves out, and refuses to run across two setups. Without this, a trial on a fourth seed or a second model's runs would change which bugs are picked.
 
 **Why these choices.**
 

@@ -35,13 +35,14 @@
   "evidence_scope_vs_position": "evidence_scope is how far the reviewer must look to see that the code is wrong. It is not where the bug sits in its file (position_pct).",
   "context_files": "Files that help understand a bug (they state or follow its contract), most important first. For a cross-file bug the first one is required to see the bug. In single-bug pull requests they are the first files added (CONTEXT_FIRST).",
   "control_files": "For a bug with context files: an unrelated file close in size to the first context file (context_tokens_est, control_tokens_est). CONTEXT_FIRST=control adds it first instead, as the comparison for 'a related file was added'.",
-  "accepted_locations": "Other places where a finding counts as this bug, in clean-file line numbers: the other side of a mismatch between two files. Scored as a tier-1 hit.",
+  "accepted_locations": "Other places where a finding counts as this bug, in clean-file line numbers: the other side of a mismatch between two files, where that side is code the program runs (B22). Scored as a tier-1 hit. A line that only declares the expected value and is never used (B03's) is a known-issue symptom entry instead: checked by hand, not credited.",
   "solo_detection": "Detection rate when the bug is reviewed alone (N=1, and N=2 with its context file), with the number of runs. null until measured; it replaces the old difficulty label.",
   "scoring": "Tier 1: a finding counts if it names the bug's file and a line inside line_range (the exact line for single-line and token-level bugs, any changed line for multi-line edits, within 3 lines of the gap for statement-level omissions), or a line in accepted_locations. Tier 2: tier 1, or a line of the enclosing function's signature and docstring (signature_range; null for module-level code). Manual: findings judged by hand against root_cause, at any line.",
   "shown_lines": "Lines that must all have been shown to the reviewer for bug_lines_shown to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap.",
   "rationale": "See ../rationale.md (Bug suite).",
   "subtype": "A short free-text tag naming the specific bug; not a fixed list.",
-  "contract": "For bugs caught only by a repro test: the contract stated in the code itself that the bug breaks and the repro test checks."
+  "contract": "For bugs caught only by a repro test: the contract stated in the code itself that the bug breaks and the repro test checks.",
+  "evidence_note": "Optional. What a reader of the results should know about the bug's evidence when the labels alone would mislead (B03: its cross-file evidence is an unused constant)."
  },
  "bugs": [
   {
@@ -119,16 +120,11 @@
    ],
    "context_tokens_est": 2579,
    "control_tokens_est": 2602,
-   "accepted_locations": [
-    {
-     "file": "source/app/analysis/classify.py",
-     "line": 23,
-     "note": "The consumer side of the same mismatch: ABORT_OUTCOMES lists 'stalled', not 'stall_aborted'."
-    }
-   ],
+   "accepted_locations": [],
    "original": "outcome=\"stalled\",",
    "buggy": "outcome=\"stall_aborted\",",
-   "root_cause": "The STALLED route's outcome label changes from 'stalled' to 'stall_aborted'. The recorder schema and the analysis toolkit (classify.ABORT_OUTCOMES) and telemetry consumers expect 'stalled', so stall aborts are recorded and counted under an unknown outcome and drop out of requests_total{outcome=\"stalled\"}.",
+   "root_cause": "The STALLED route's outcome label changes from 'stalled' to 'stall_aborted'. The proxy writes the route's label into the abort record's outcome field and into requests_total{outcome=...} (proxy.py), so every stall abort is recorded and counted under a new label. The request itself is handled as before. No code in the repository reads the label of an abort: the analysis toolkit tells aborts apart by abort_kind, and classify.ABORT_OUTCOMES, which lists 'stalled', is referenced nowhere. What depends on the label is outside the reviewed code: two tests the reviewer cannot see, and whatever reads the records and metrics (a dashboard or alert on outcome=\"stalled\", a filter on the records).",
+   "evidence_note": "The only place in the reviewed code that states the expected label is source/app/analysis/classify.py:23 (ABORT_OUTCOMES), a constant nothing references. A reviewer who sees both lines and leaves the mismatch out has a defensible reason, so a miss on B03 does not separate 'not noticed' from 'noticed and discounted'. A finding on that line is listed for a check by hand (known_issues.json), not credited.",
    "failing_tests": [
     "tests/test_record_schema.py::test_streaming_abort_record_has_verdict_outcome",
     "tests/test_verdicts.py::test_telemetry_mapping"

@@ -26,9 +26,16 @@ step2  The sizes in between (4, 8, 16), only for the bugs whose step-1 results l
          - A bug is left out if it was found in every run at both ends, or in no run at
            either end. Every other bug gets the middle sizes.
          - Low-severity bugs are never given step 2.
-         - A bug with fewer than --runs reviews at an end is not decided yet.
-       Pass the results folders of step 1; anything else in them (other arms, clean
-       controls, control-file runs) is ignored.
+         - A bug without exactly --runs reviews at each end is not decided yet.
+       Pass the results folders (results/*). Only step 1's own reviews are counted:
+       single-bug fulldiff experiments on one of --seeds, made with the current bug suite
+       and one reviewer setup (model, OpenCode version, reviewer config, prompt), as
+       recorded in each folder's settings.txt. Folders left out for their seed, suite
+       or model are listed with the plan; other arms, clean controls and control-file
+       runs are skipped. If the folders hold more than one reviewer setup, pick one
+       with --model or pass only its folders. A bug with more reviews at an end than
+       --runs (default: one per seed) is not decided either: something else is being
+       counted.
 
        "Found" is score.py's tier 1: a finding on the bug's lines. A review that missed
        the bug but has a finding near its lines, or on one of its known symptom lines, may
@@ -42,6 +49,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import sys
@@ -54,6 +62,7 @@ import score  # noqa: E402
 SUITE = Path(__file__).resolve().parent.parent / "llm-gauze-bug-suite" / "bug_suite.json"
 KNOWN = Path(__file__).resolve().parent / "known_issues.json"
 FOUND, MISSED, CHECK = "found", "missed", "check"
+SETUP = ("MODEL", "OPENCODE_VERSION", "OPENCODE_JSON", "REVIEW_PROMPT")  # one reviewer, in settings.txt
 SEEDS = (630, 632, 637)
 N_ALONE, N_WITH_CONTEXT, N_ALL = 1, 2, 34
 MIDDLE = (4, 8, 16)
@@ -79,6 +88,54 @@ def step1(bugs: list[dict], seeds: list[int]) -> list[dict]:
             plan.append({"seed": seed, "bug": bug["id"], "sizes": step1_sizes(bug),
                          "clean_sizes": (N_ALONE,) if clean else ()})
     return plan
+
+
+def sha16(path: Path) -> str:
+    """The hash exp.sh records for a file (BUG_SUITE= in settings.txt)."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def folder_settings(folder: Path) -> dict | None:
+    """What exp.sh recorded for a results folder: its design and reviewer settings."""
+    file = folder / "settings.txt"
+    if not file.is_file():
+        return None
+    return dict(line.split("=", 1) for line in file.read_text().splitlines() if "=" in line)
+
+
+def step1_folders(folders: list[Path], seeds: list[int], suite_sha: str,
+                  model: str | None = None) -> tuple[list[Path], list[tuple[Path, str]]]:
+    """The results folders whose reviews step 2 counts, and the ones left out with why.
+
+    Counted: single-bug fulldiff experiments on one of the seeds, made with this bug suite
+    (and this model, if given). Other arms are skipped without a word; a single-bug folder
+    left out for its seed, suite or model is reported, because it looks like step 1 and
+    would otherwise change a bug's count silently.
+    """
+    kept, left_out = [], []
+    for folder in folders:
+        cfg = folder_settings(folder)
+        if cfg is None:
+            left_out.append((folder, "no settings.txt: not a results folder made by exp.sh"))
+            continue
+        bug_set = cfg.get("BUG_SET", "all").split()
+        if cfg.get("MODE") != "fulldiff" or len(bug_set) != 1 or bug_set == ["all"]:
+            continue  # another arm
+        if cfg.get("SEED") not in {str(s) for s in seeds}:
+            left_out.append((folder, f"seed {cfg.get('SEED')} is not one of --seeds"))
+        elif cfg.get("BUG_SUITE") != suite_sha:
+            left_out.append((folder, "made with another version of the bug suite"))
+        elif model and cfg.get("MODEL") != model:
+            left_out.append((folder, f"model {cfg.get('MODEL')}, not --model {model}"))
+        else:
+            kept.append(folder)
+    return kept, left_out
+
+
+def setups(folders: list[Path]) -> list[str]:
+    """The distinct reviewer setups among results folders, written out."""
+    found = {tuple((folder_settings(f) or {}).get(k, "?") for k in SETUP) for f in folders}
+    return sorted(", ".join(f"{k}={v}" for k, v in zip(SETUP, values)) for values in found)
 
 
 def detections(bugs: dict, known: list, runs: list[tuple[Path, dict]],
@@ -119,10 +176,12 @@ def decide(bug: dict, by_n: dict, runs: int) -> tuple[str, str]:
     if bug.get("group") == "low-severity":
         return "no", "low severity"
     ends = (low_end(bug), N_ALL)
-    short = [f"N={n} has {len(by_n.get(n, []))} of {runs} reviews" for n in ends
-             if len(by_n.get(n, [])) < runs]
-    if short:
-        return "undecided", ", ".join(short)
+    # Exactly the expected number: fewer means step 1 is not finished, more means reviews
+    # from something else (a repeat, a second experiment on the same seed) are in the count.
+    off = [f"N={n} has {len(by_n.get(n, []))} reviews, not {runs}" for n in ends
+           if len(by_n.get(n, [])) != runs]
+    if off:
+        return "undecided", ", ".join(off)
     # Reviews to check by hand are read both ways. If the rule gives the same answer either
     # way, they don't matter here; if not, someone has to read them first.
     def read(open_as_found: bool) -> str:
@@ -169,8 +228,9 @@ def main() -> int:
     ap.add_argument("results", nargs="*", help="step2: the results folders of step 1 (results/*)")
     ap.add_argument("--suite", type=Path, default=SUITE)
     ap.add_argument("--seeds", type=int, nargs="+", default=list(SEEDS))
-    ap.add_argument("--runs", type=int, help="step2: reviews needed at each end before a bug is "
-                    "decided (default: one per seed)")
+    ap.add_argument("--runs", type=int, help="step2: reviews expected at each end of a bug "
+                    "(default: one per seed)")
+    ap.add_argument("--model", help="step2: count only this model's folders (MODEL in settings.txt)")
     ap.add_argument("--known", type=Path, default=KNOWN, help="step2: known_issues.json")
     ap.add_argument("--credit", type=Path, nargs="+", default=[], metavar="R1_JSON",
                     help="step2: reviews read by hand whose near-miss finding does describe the bug")
@@ -189,9 +249,15 @@ def main() -> int:
     else:
         if not args.results:
             ap.error("step2 needs the results folders of step 1, e.g. results/*")
+        folders, left_out = step1_folders([Path(p) for p in args.results], args.seeds,
+                                          sha16(args.suite), args.model)
+        if len(setups(folders)) > 1:
+            sys.exit("error: these folders hold step-1 reviews from more than one reviewer setup, and "
+                     "the rule is applied to one:\n  " + "\n  ".join(setups(folders))
+                     + "\nPass --model, or only the folders of one setup.")
         skipped = io.StringIO()
         with contextlib.redirect_stderr(skipped):
-            runs = score.load_runs(args.results)
+            runs = score.load_runs([str(f) for f in folders])
         by_id = {b["id"]: b for b in bugs}
         known = json.loads(args.known.read_text())
         credit, miss = (frozenset(p.resolve() for p in paths) for paths in (args.credit, args.miss))
@@ -212,11 +278,15 @@ def main() -> int:
                 print(f"# {label}: {path}")
         for line in skipped.getvalue().splitlines():
             print(f"# {line}")
+        for folder, why in left_out:
+            print(f"# not counted: {folder} ({why})")
+        for setup in setups(folders):
+            print(f"# counted: {len(folders)} folders, {setup}")
         undecided = sum(v == "undecided" for _, v, _ in decisions)
         to_check = sum(v == "check" for _, v, _ in decisions)
         print(f"# step 2: {len(plan) // max(len(args.seeds), 1)} bugs x {len(args.seeds)} seeds = "
               f"{len(plan)} experiments, {reviews(plan)} reviews"
-              + (f"; {undecided} bugs not decided yet (finish their step-1 reviews and run this again)"
+              + (f"; {undecided} bugs not decided yet (see their lines above, then run this again)"
                  if undecided else "")
               + (f"; {to_check} bugs to check by hand (read the findings named above, then run this "
                  "again with --credit or --miss)" if to_check else ""))

@@ -136,8 +136,8 @@ def accepted_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
     """The injected bug that lists (file, line) as an accepted location, if any.
 
     accepted_locations are other places where a finding is the same bug: the other side
-    of a mismatch between two files (B03: verdicts.py writes "stall_aborted", classify.py
-    still lists "stalled"; either line is the defect). They are given in clean-file line
+    of a mismatch between two files (B22: telemetry.py declares one counter name, verdicts.py
+    and the proxy use another; either line is the defect). They are given in clean-file line
     numbers and shifted like known issues, for bugs injected above them in that file.
     """
     def shifted(n: int) -> int:

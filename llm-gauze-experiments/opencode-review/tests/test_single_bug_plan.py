@@ -53,6 +53,27 @@ def ends(bug: str, low: list, high: list) -> list[dict]:
     return [one(n, f) for f in low] + [one(plan.N_ALL, f) for f in high]
 
 
+def save(root: Path, runs: list[dict], seeds=(630, 632, 637), **settings) -> list[str]:
+    """Save reviews as exp.sh does, one results folder per bug and seed with its settings.txt.
+    The k-th review of a (bug, N) goes to the k-th seed. Returns the r1.json paths, in order."""
+    cfg = {"MODE": "fulldiff", "MODEL": "opencode/qwen3.8-flash", "OPENCODE_VERSION": "1.19.4",
+           "OPENCODE_JSON": "aaaa", "REVIEW_PROMPT": "bbbb", "BUG_SUITE": plan.sha16(SUITE_PATH), **settings}
+    # Each call makes its own folders, as a separate experiment would.
+    tag = f"x{len(list(Path(root).iterdir()))}-" if any(Path(root).iterdir()) else ""
+    count, paths = {}, []
+    for run in runs:
+        bug, n = run["bug_ids"][0], run["n"]
+        k = count[bug, n] = count.get((bug, n), -1) + 1
+        seed = seeds[k % len(seeds)]
+        folder = Path(root) / f"{tag}{cfg['MODEL'].split('/')[-1]}-{bug}-s{seed}-{k // len(seeds)}"
+        (folder / run["workspace"]).mkdir(parents=True, exist_ok=True)
+        lines = {**cfg, "BUG_SET": bug, "SEED": seed}
+        (folder / "settings.txt").write_text("".join(f"{a}={b}\n" for a, b in lines.items()))
+        (folder / run["workspace"] / "r1.json").write_text(json.dumps(run))
+        paths.append(str(folder / run["workspace"] / "r1.json"))
+    return paths
+
+
 def seen(runs: list[dict], **rulings) -> dict:
     """plan.detections over reviews saved as r0.json, r1.json, ... (--credit/--miss by index)."""
     paths = [Path(f"/results/r{k}.json") for k in range(len(runs))]
@@ -134,12 +155,19 @@ class Step2Rule(unittest.TestCase):
         self.assertEqual(self.decide("B06", []), "undecided")
         self.assertEqual(self.decide("B06", ends("B06", [True] * 2, [False] * 2), needed=2), "yes")
 
+    def test_more_reviews_at_an_end_than_expected_is_not_decided_either(self):
+        # A fourth review (a repeat, a second experiment on a seed) must not tip the rule.
+        runs = ends("B06", [True] * 3, [True] * 3)
+        self.assertEqual(self.decide("B06", runs), "no")
+        verdict, reason = plan.decide(BUGS["B06"], seen(runs + [review("B06", 34, False)])["B06"], 3)
+        self.assertEqual((verdict, reason), ("undecided", "N=34 has 4 reviews, not 3"))
+
     def test_a_finding_at_an_accepted_location_counts_as_found(self):
-        loc = BUGS["B03"]["accepted_locations"][0]
+        loc = BUGS["B22"]["accepted_locations"][0]
         hit = {"findings": [{"file": loc["file"], "line": loc["line"], "explanation": "x"}]}
-        runs = [review("B03", n, False, **hit) for n in (2, 34) for _ in range(3)]
-        self.assertEqual(self.decide("B03", runs), "no")
-        self.assertIn("every run", plan.decide(BUGS["B03"], seen(runs)["B03"], 3)[1])
+        runs = [review("B22", n, False, **hit) for n in (2, 34) for _ in range(3)]
+        self.assertEqual(self.decide("B22", runs), "no")
+        self.assertIn("every run", plan.decide(BUGS["B22"], seen(runs)["B22"], 3)[1])
 
     def test_other_arms_controls_and_control_file_runs_are_ignored(self):
         good = ends("B26", [True] * 3, [True] * 3)
@@ -231,12 +259,7 @@ class CommandLine(unittest.TestCase):
 
     def test_step2_marks_a_bug_to_check_and_takes_a_ruling(self):
         with tempfile.TemporaryDirectory() as tmp:
-            paths = []
-            for k, run in enumerate(ends("B06", [True] * 3, [True, True, "near"])):
-                folder = Path(tmp) / f"run{k}" / run["workspace"]
-                folder.mkdir(parents=True)
-                (folder / "r1.json").write_text(json.dumps(run))
-                paths.append(str(folder / "r1.json"))
+            paths = save(tmp, ends("B06", [True] * 3, [True, True, "near"]))
             folders = sorted(str(p) for p in Path(tmp).iterdir())
             out = self.run_plan("step2", *folders)
             self.assertIn(f"# B06  check      found 3/3 at N=1 and 2/3 at N=34; depends on {paths[5]} (loop.py:91)", out)
@@ -254,13 +277,10 @@ class CommandLine(unittest.TestCase):
 
     def test_step2_reads_saved_results(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for k, run in enumerate(ends("B06", [True] * 3, [False] * 3) + ends("B08", [True] * 3, [True] * 3)):
-                folder = Path(tmp) / f"run{k}" / run["workspace"]
-                folder.mkdir(parents=True)
-                (folder / "r1.json").write_text(json.dumps(run))
-            failed = Path(tmp) / "run0" / "gauze_B08_N34"
+            save(tmp, ends("B06", [True] * 3, [False] * 3) + ends("B08", [True] * 3, [True] * 3))
+            failed = Path(tmp) / "qwen3.8-flash-B08-s630-0" / "gauze_B08_N02"
             failed.mkdir()
-            (failed / "r1.json").write_text(json.dumps({**review("B08", 34, False), "status": "timeout"}))
+            (failed / "r1.json").write_text(json.dumps({**review("B08", 2, False), "status": "timeout"}))
             out = self.run_plan("step2", *sorted(str(p) for p in Path(tmp).iterdir())).splitlines()
         commands = [line for line in out if not line.startswith("#")]
         self.assertEqual(len(commands), 3)
@@ -269,6 +289,97 @@ class CommandLine(unittest.TestCase):
         self.assertIn("# B08  no         found in every run at both ends (3/3 at N=1 and 3/3 at N=34)", out)
         # A review that failed is reported, not counted.
         self.assertTrue(any(line.startswith("# skip ") and "timeout" in line for line in out))
+
+
+class OnlyStepOne(unittest.TestCase):
+    """step2 counts the step-1 reviews it was asked about, and nothing else in results/."""
+
+    BASE = ends("B06", [True] * 3, [True] * 3)  # found everywhere: left out of step 2
+
+    def run_plan(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(EXP / "opencode-review" / "single_bug_plan.py"), *args],
+                              capture_output=True, text=True)
+
+    def b06(self, tmp: str, *extra: str) -> tuple[str, str]:
+        result = self.run_plan("step2", *sorted(str(p) for p in Path(tmp).iterdir()), *extra)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return next(line for line in result.stdout.splitlines() if line.startswith("# B06 ")), result.stdout
+
+    def test_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save(tmp, self.BASE)
+            line, out = self.b06(tmp)
+        self.assertEqual(line, "# B06  no         found in every run at both ends (3/3 at N=1 and 3/3 at N=34)")
+        self.assertIn("# counted: 3 folders, MODEL=opencode/qwen3.8-flash, OPENCODE_VERSION=1.19.4", out)
+
+    def test_a_review_on_another_seed_is_not_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save(tmp, self.BASE)
+            save(tmp, [review("B06", 34, False)], seeds=(999,))
+            line, out = self.b06(tmp)
+        self.assertIn("3/3 at N=1 and 3/3 at N=34", line)
+        self.assertRegex(out, r"# not counted: \S+-B06-s999-0 \(seed 999 is not one of --seeds\)")
+
+    def test_a_review_made_with_another_suite_is_not_counted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save(tmp, self.BASE[:5])
+            save(tmp, [review("B06", 34, False)], seeds=(637,), BUG_SUITE="0123456789abcdef")
+            line, out = self.b06(tmp)
+        self.assertIn("undecided  N=34 has 2 reviews, not 3", line)
+        self.assertIn("(made with another version of the bug suite)", out)
+
+    def test_two_models_need_a_choice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save(tmp, self.BASE)
+            save(tmp, ends("B06", [True] * 3, [False] * 3), MODEL="opencode/other-model")
+            folders = sorted(str(p) for p in Path(tmp).iterdir())
+            refused = self.run_plan("step2", *folders)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("more than one reviewer setup", refused.stderr)
+            self.assertIn("MODEL=opencode/other-model", refused.stderr)
+            self.assertEqual(refused.stdout, "")
+            one, _ = self.b06(tmp, "--model", "opencode/qwen3.8-flash")
+            other, out = self.b06(tmp, "--model", "opencode/other-model")
+        self.assertIn("no         found in every run", one)
+        self.assertIn("yes        found 3/3 at N=1 and 0/3 at N=34", other)
+        self.assertEqual(out.count("# not counted: "), 3)  # the first model's three folders
+
+    def test_another_prompt_or_config_is_another_setup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save(tmp, self.BASE)
+            save(tmp, [review("B06", 34, False)], seeds=(630,), REVIEW_PROMPT="cccc")
+            refused = self.run_plan("step2", *sorted(str(p) for p in Path(tmp).iterdir()))
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("REVIEW_PROMPT=cccc", refused.stderr)
+
+    def test_a_second_experiment_on_a_counted_seed_leaves_the_bug_undecided(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save(tmp, self.BASE + [review("B06", 34, False)])  # a fourth N=34 review, on seed 630 again
+            line, _ = self.b06(tmp)
+        self.assertEqual(line, "# B06  undecided  N=34 has 4 reviews, not 3")
+
+    def test_other_arms_and_stray_folders(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save(tmp, self.BASE)
+            save(tmp, [review("B06", 34, False)], seeds=(630,), MODE="agentic")
+            stray = Path(tmp) / "notes"
+            (stray / "gauze_B06_N34").mkdir(parents=True)
+            (stray / "gauze_B06_N34" / "r1.json").write_text(json.dumps(review("B06", 34, False)))
+            line, out = self.b06(tmp)
+        self.assertIn("3/3 at N=1 and 3/3 at N=34", line)
+        self.assertRegex(out, r"# not counted: \S+/notes \(no settings.txt")
+        self.assertEqual(out.count("# not counted: "), 1)  # the agentic folder is another arm: no line
+
+    def test_folder_filter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save(tmp, self.BASE)
+            folders = sorted(Path(tmp).iterdir())
+            sha = plan.sha16(SUITE_PATH)
+            self.assertEqual(plan.step1_folders(folders, [630, 632, 637], sha), (folders, []))
+            kept, left = plan.step1_folders(folders, [630], sha)
+            self.assertEqual(([f.name for f in kept], len(left)), (["qwen3.8-flash-B06-s630-0"], 2))
+            self.assertEqual(plan.step1_folders(folders, [630, 632, 637], "other")[0], [])
+            self.assertEqual(len(plan.setups(folders)), 1)
 
 
 class ScoreSummary(unittest.TestCase):

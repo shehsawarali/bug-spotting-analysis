@@ -10,8 +10,9 @@ given by --python (default: the one running this script):
     pip install -r <clean-repo>/requirements.lock
     pip install pytest==8.3.4 pytest-cov==6.0.0 ruff==0.16.10 mypy==2.4.0
 
-Never touches <clean-repo>: every check runs on a throwaway copy. For each bug, applied
-alone:
+Never touches <clean-repo>: every check runs on a throwaway copy, with llm-gauze's DATA_DIR
+(where it creates its recording folder on import, /data by default) set inside that copy.
+For each bug, applied alone:
   - ruff check and ruff format --check stay clean
   - mypy reports no errors
   - the failing tests are exactly the bug's failing_tests (so at least one fails)
@@ -28,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -57,8 +59,13 @@ def run_checks(repo: Path, python: str, bugs: list[dict]) -> dict:
             path.write_text(text.replace(bug["edit"]["old"], bug["edit"]["new"]))
         shutil.copy(REPRO, work / "tests" / REPRO.name)
 
+        # llm-gauze creates its recording folder (DATA_DIR, default /data) when app.main is
+        # imported, which the tests do. Where / is read-only (macOS) that fails test
+        # collection, and elsewhere it would write outside the copy; so point it inside.
+        env = {**os.environ, "DATA_DIR": str(tmp / "data")}
+
         def tool(*args: str) -> subprocess.CompletedProcess:
-            return subprocess.run([python, "-m", *args], cwd=work, capture_output=True, text=True)
+            return subprocess.run([python, "-m", *args], cwd=work, capture_output=True, text=True, env=env)
 
         problems = []
         if tool("ruff", "check", "source").returncode:
