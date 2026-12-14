@@ -287,13 +287,13 @@ To score several experiments together, for example teammates' repeats of the sam
 ./exp.sh score results/alice-qwen3.8-flash-s630 results/bob-qwen3.8-flash-s630
 ```
 
-Only combine folders whose `settings.txt` files match, apart from `SEED` and, for single-bug experiments, `BUG_SET`: the single-bug arm's step 1 is 111 folders (25 bugs × 3 seeds, and 12 control-file runs × 3 seeds), scored together with a glob.
+The tables go to `scores/` (or `--out <folder>`). Only combine folders whose `settings.txt` files match, apart from `SEED` and, in the single-bug arm, `BUG_SET`, `CONTEXT_FIRST` and `N_LIST`. The single-bug arm is many folders: step 1 is 111 (25 bugs × 3 seeds, and 12 control-file runs × 3 seeds), and step 2 adds one per picked bug and seed. All of them, and no other arm's, have `-n<sizes>` in their name, so one glob scores them together:
 
 ```bash
-./exp.sh score results/alice-qwen3.8-flash-fulldiff-B*-s*
+./exp.sh score results/alice-qwen3.8-flash-fulldiff-*-n*
 ```
 
-If the folders come from more than one arm, `score` keeps them apart: mean recall and the per-bug grid are printed once per arm (mode, and bugs per pull request), never averaged across arms. `scores.csv` and `bug_scores.csv` carry `mode`, the bug IDs or the number of bugs in the pull request, and `staged_tokens_est`.
+If the folders come from more than one arm, `score` keeps them apart: mean recall and the per-bug grid are printed once per arm (mode, and bugs per pull request), with the low-severity bugs and the control-file runs each under a heading of their own, never averaged together. `scores.csv` and `bug_scores.csv` carry `mode`, the bug IDs or the number of bugs in the pull request, `first_files` and `staged_tokens_est`; `scores.csv` also has `low_severity`.
 
 ## Folders
 
