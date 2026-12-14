@@ -100,7 +100,7 @@ Where the mix is thin:
 
 In single-bug pull requests the context files are the first files added (`CONTEXT_FIRST`, on automatically for a single bug), so N=1 is the bug file alone and N=2 adds its context file.
 
-`control_files` names, for each of those twelve bugs, one unrelated file close in size to the first context file. `CONTEXT_FIRST=control` adds that file first instead. Running a bug both ways compares "a related file was added" with "an unrelated file of similar size was added" on the same bug. `context_tokens_est` and `control_tokens_est` give the two sizes; the match is close for most bugs and poor for B01, whose context file is `proxy.py` (about 15,300 tokens against 6,900 for the largest unrelated file).
+`control_files` names, for each of those twelve bugs, one unrelated file close in size to the first context file. `CONTEXT_FIRST=control` adds that file first instead. Step 1 of the single-bug arm runs every one of the twelve both ways at N=2. Running a bug both ways compares "a related file was added" with "an unrelated file of similar size was added" on the same bug. `context_tokens_est` and `control_tokens_est` give the two sizes; the match is close for most bugs and poor for B01, whose context file is `proxy.py` (about 15,300 tokens against 6,900 for the largest unrelated file).
 
 ## Bugs considered and rejected
 

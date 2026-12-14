@@ -11,4 +11,14 @@ state/
 # and saved outputs.
 results/**/.xdg-config-empty/
 
+# Tables from scoring several experiments together (./exp.sh score results/*). Scratch: every
+# such call overwrites them. To keep a set, score with --out <your folder> and commit that.
+/scores/
+
+# Logs of a detached arm 1 plan (RUNBOOK, sections 6 and 7). The plans themselves, step1.sh
+# and step2.sh, are not ignored: step2.sh is the record of which bugs were picked.
+/step1.log
+/step2.log
+nohup.out
+
 __pycache__/

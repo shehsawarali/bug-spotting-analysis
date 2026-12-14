@@ -12,8 +12,9 @@ review's mode (agentic or fulldiff) and staged_tokens_est, the size of the pull 
 in tokens: files differ a lot in length, so analyse size in tokens, not in files.
 The bug rows also say how many of the bug's context_files were in the pull request
 (context_staged of context_files): a cross-file bug can't be seen without them.
---csv also has low_severity (1 for a single-bug review of a low-severity bug); those
-reviews get their own summary, apart from the core and extra bugs'.
+--csv also has low_severity (1 for a single-bug review of a low-severity bug) and
+first_files; low-severity reviews and control-file reviews (first_files = control) each
+get their own summary, apart from the rest.
 context_first is 1 when at least one of the pull request's leading added files was put
 there as a context or control file. It is 0 at N=1 and for a bug without context files,
 so it does not select the reviews of an experiment built with CONTEXT_FIRST on:
@@ -242,7 +243,10 @@ def main() -> int:
         # Low-severity bugs measure the reporting threshold, not detection, so their
         # single-bug reviews are summarised apart from the core and extra bugs'.
         low = bool(ids) and all(bugs[i].get("group") == "low-severity" for i in ids)
-        arm = (run.get("mode", "agentic"), len(ids), low)
+        # Control-file runs (an unrelated file first, in place of the context file) are another
+        # pull request at the same N, so they are summarised apart as well.
+        control = bool(ids) and run.get("first_files") == "control"
+        arm = (run.get("mode", "agentic"), len(ids), low, control)
         known = known_for(known_list, bugs, ids)
         found, found2, fps, fps2, other, symptoms, nears = set(), set(), [], [], [], [], []
         first_row = len(finding_rows)
@@ -345,6 +349,7 @@ def main() -> int:
             "mode": run.get("mode", "agentic"),
             "bug_ids": " ".join(ids),
             "low_severity": int(low),
+            "first_files": run.get("first_files", ""),
         })
 
     rows.sort(key=lambda r: (r["clean"], r["n"], str(r["repeat"])))
@@ -377,12 +382,14 @@ def main() -> int:
     by_arm = defaultdict(lambda: defaultdict(list))
     for r in rows:
         if not r["clean"]:
-            by_arm[(r["mode"], r["injected"], bool(r["low_severity"]))][r["n"]].append(r)
+            by_arm[(r["mode"], r["injected"], bool(r["low_severity"]),
+                    r["first_files"] == "control")][r["n"]].append(r)
     for arm in sorted(by_arm):
         by_n = by_arm[arm]
         # With one arm the output is what it always was; with several, each gets a heading.
         title = (f" [{arm[0]}, {arm[1]} bug{'s' if arm[1] != 1 else ''} per pull request"
-                 f"{', low-severity bugs' if arm[2] else ''}]") if len(by_arm) > 1 else ""
+                 f"{', low-severity bugs' if arm[2] else ''}"
+                 f"{', control file first' if arm[3] else ''}]") if len(by_arm) > 1 else ""
         # Recall is reported with coverage: the share of bug lines the reviewer was shown, and
         # the share of reviews where OpenCode truncated a git diff. A drop in recall that tracks
         # a drop in coverage is a system-level effect (what the harness showed the agent).

@@ -83,11 +83,26 @@ def seen(runs: list[dict], **rulings) -> dict:
 
 class Step1(unittest.TestCase):
     def setUp(self):
-        self.plan = plan.step1(SUITE, SEEDS)
+        whole = plan.step1(SUITE, SEEDS)
+        self.plan = [e for e in whole if e.get("first") != "control"]     # each bug at its sizes
+        self.control = [e for e in whole if e.get("first") == "control"]  # the control-file runs
+        self.whole = whole
 
     def test_one_experiment_per_bug_and_seed(self):
         self.assertEqual(sorted((e["bug"], e["seed"]) for e in self.plan),
                          sorted((b["id"], s) for b in SUITE for s in SEEDS))
+
+    def test_every_bug_with_context_files_gets_a_control_file_run_at_n2(self):
+        # All of them, on every seed: which bugs get the control is not chosen from results.
+        with_context = [b["id"] for b in SUITE if b["context_files"]]
+        self.assertEqual(len(with_context), 12)
+        self.assertEqual(sorted((e["bug"], e["seed"]) for e in self.control),
+                         sorted((i, s) for i in with_context for s in SEEDS))
+        for e in self.control:
+            self.assertEqual((e["sizes"], e["clean_sizes"]), ((2,), ()))
+            self.assertTrue(BUGS[e["bug"]]["control_files"], e["bug"])
+        line = plan.command(self.control[0])
+        self.assertIn('CONTEXT_FIRST=control N_LIST="2" CLEAN_NS=""', line)
 
     def test_every_bug_gets_both_ends_and_context_bugs_also_n2(self):
         for e in self.plan:
@@ -101,19 +116,22 @@ class Step1(unittest.TestCase):
         self.assertEqual(sorted(files), sorted({b["file"] for b in SUITE}))
 
     def test_review_count(self):
-        # 13 bugs x 2 sizes + 12 bugs x 3 sizes = 62 per seed, and 18 distinct bug files.
+        # 13 bugs x 2 sizes + 12 bugs x 3 sizes = 62 per seed, and 18 distinct bug files;
+        # then 12 control-file reviews per seed.
         self.assertEqual(plan.reviews(self.plan), 62 * 3 + 18)
-        self.assertEqual(plan.reviews(plan.step1(SUITE, [630])), 62 + 18)
+        self.assertEqual(plan.reviews(self.control), 12 * 3)
+        self.assertEqual((len(self.whole), plan.reviews(self.whole)), (111, 240))
+        self.assertEqual(plan.reviews(plan.step1(SUITE, [630])), 62 + 18 + 12)
 
     def test_a_clean_size_is_always_one_of_the_experiment_s_sizes(self):
         # exp.sh refuses a CLEAN_NS that is not a pull-request size.
-        for e in self.plan:
+        for e in self.whole:
             self.assertLessEqual(set(e["clean_sizes"]), set(e["sizes"]))
 
     def test_command_sets_every_design_setting(self):
         line = plan.command({"seed": 632, "bug": "B26", "sizes": (1, 2, 34), "clean_sizes": ()})
-        for part in ('MODE=fulldiff', 'REPEATS=1', 'SEED=632', 'BUG_SET=B26', 'N_LIST="1 2 34"',
-                     'CLEAN_NS=""', './exp.sh build && ./exp.sh run --wait'):
+        for part in ('MODE=fulldiff', 'REPEATS=1', 'SEED=632', 'BUG_SET=B26', 'CONTEXT_FIRST=auto',
+                     'N_LIST="1 2 34"', 'CLEAN_NS=""', './exp.sh build && ./exp.sh run --wait'):
             self.assertIn(part, line)
         self.assertNotIn("\n", line)
 
@@ -252,9 +270,10 @@ class CommandLine(unittest.TestCase):
 
     def test_step1_prints_one_command_per_experiment_and_a_comment_with_the_count(self):
         lines = self.run_plan("step1").splitlines()
-        self.assertEqual(lines[0], "# step 1: 25 bugs x 3 seeds = 75 experiments, 204 reviews "
-                                   "(186 with a bug, 18 clean controls)")
-        self.assertEqual(len(lines), 76)
+        self.assertEqual(lines[0], "# step 1: 111 experiments, 240 reviews (186 of a bug at its sizes, "
+                                   "18 clean controls, 36 with the control file at N=2)")
+        self.assertEqual(len(lines), 112)
+        self.assertEqual(sum("CONTEXT_FIRST=control" in line for line in lines), 36)
         self.assertTrue(all(line.startswith("(export MODE=fulldiff ") for line in lines[1:]))
 
     def test_step2_marks_a_bug_to_check_and_takes_a_ruling(self):
@@ -269,7 +288,7 @@ class CommandLine(unittest.TestCase):
             self.assertIn("# B06  no         found in every run at both ends (3/3 at N=1 and 3/3 at N=34)", credited)
             self.assertIn(f"# credited by hand: {paths[5]}", credited)
             ruled = self.run_plan("step2", *folders, "--miss", paths[5])
-            self.assertEqual(ruled.count('BUG_SET=B06 N_LIST="4 8 16"'), 3)
+            self.assertEqual(ruled.count('BUG_SET=B06 CONTEXT_FIRST=auto N_LIST="4 8 16"'), 3)
             self.assertIn(f"# ruled a miss by hand: {paths[5]}", ruled)
             # A ruling on a review that has nothing to check is refused.
             with self.assertRaises(subprocess.CalledProcessError):
@@ -284,7 +303,7 @@ class CommandLine(unittest.TestCase):
             out = self.run_plan("step2", *sorted(str(p) for p in Path(tmp).iterdir())).splitlines()
         commands = [line for line in out if not line.startswith("#")]
         self.assertEqual(len(commands), 3)
-        self.assertTrue(all('BUG_SET=B06 N_LIST="4 8 16" CLEAN_NS=""' in line for line in commands))
+        self.assertTrue(all('BUG_SET=B06 CONTEXT_FIRST=auto N_LIST="4 8 16" CLEAN_NS=""' in line for line in commands))
         self.assertIn("# B06  yes        found 3/3 at N=1 and 0/3 at N=34", out)
         self.assertIn("# B08  no         found in every run at both ends (3/3 at N=1 and 3/3 at N=34)", out)
         # A review that failed is reported, not counted.
@@ -462,6 +481,18 @@ class ScoreSummary(unittest.TestCase):
         self.assertIn("reviewed B19, not in this bug suite", err.getvalue())
         self.assertNotIn("B06", out)
         self.assertIn("B08", out)
+
+    def test_control_file_runs_get_their_own_summary(self):
+        # Same bug, same N=2, another second file: averaged together they would hide the contrast.
+        context = [review("B26", 2, True) for _ in range(3)]
+        control = [review("B26", 2, False, first_files="control") for _ in range(3)]
+        tables: dict = {}
+        out = self.score(context + control, tables)
+        plain = "[fulldiff, 1 bug per pull request]"
+        marked = "[fulldiff, 1 bug per pull request, control file first]"
+        self.assertRegex(out.split(f"mean recall by N, with coverage {plain}:")[1], r"\n\s+2\s+1\.000")
+        self.assertRegex(out.split(f"mean recall by N, with coverage {marked}:")[1], r"\n\s+2\s+0\.000")
+        self.assertEqual(sorted(r["first_files"] for r in tables["reviews"]), ["context"] * 3 + ["control"] * 3)
 
     def test_one_arm_keeps_the_plain_headings(self):
         out = self.score([review("B06", 1, True), review("B08", 1, False)])

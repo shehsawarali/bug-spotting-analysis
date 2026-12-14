@@ -366,6 +366,45 @@ class ArmsStayApart(unittest.TestCase):
         for field in ("name", "workspaces", "results"):
             self.assertNotEqual(control[field], context[field])
 
+    def test_scores_of_several_experiments_do_not_go_into_the_first_folder(self):
+        # ./exp.sh score results/* once wrote the combined tables into whichever folder sorted
+        # first, replacing that experiment's own.
+        def run(name: str, n: int) -> None:
+            folder = Path(self.root) / name / f"gauze_all_N{n}"
+            folder.mkdir(parents=True)
+            (folder / "r1.json").write_text(json.dumps({"status": "ok", "n": n, "clean": True, "findings": []}))
+
+        run("first", 14)
+        run("second", 34)
+        first, second, out = (Path(self.root) / d for d in ("first", "second", "out"))
+        env = {k: v for k, v in os.environ.items() if k != "RUN_NAME"}
+        env.update({"USER": "tester", "WORKSPACES_ROOT": self.root})
+
+        def score(*args: str) -> str:
+            return subprocess.run(["bash", str(EXP / "exp.sh"), "score", *args], env=env, check=True,
+                                  capture_output=True, text=True).stdout
+
+        text = score("--out", str(out), str(first), str(second))
+        self.assertEqual(sorted(p.name for p in out.iterdir()), ["scores.csv"])  # clean reviews: no bug or finding rows
+        self.assertEqual(len((out / "scores.csv").read_text().splitlines()), 3)
+        self.assertIn(f"wrote {out}/scores.csv", text)
+        self.assertEqual([p.name for p in first.iterdir()], ["gauze_all_N14"])
+        # One experiment keeps its tables in its own folder.
+        score(str(first))
+        self.assertTrue((first / "scores.csv").exists())
+        self.assertEqual(len((first / "scores.csv").read_text().splitlines()), 2)
+        # --out works after the folders too, and a wrong argument is an error message, not a traceback.
+        late = Path(self.root) / "late"
+        score(str(first), str(second), "--out", str(late))
+        self.assertTrue((late / "scores.csv").exists())
+        for bad, message in ((["--out"], "--out needs a folder"),
+                             ([str(first), str(Path(self.root) / "missing")], "no such results folder"),
+                             (["--outt", str(first)], "unknown option")):
+            failed = subprocess.run(["bash", str(EXP / "exp.sh"), "score", *bad], env=env, capture_output=True, text=True)
+            self.assertNotEqual(failed.returncode, 0, bad)
+            self.assertIn(message, failed.stderr)
+            self.assertNotIn("Traceback", failed.stderr)
+
     def test_unknown_mode_is_refused(self):
         with self.assertRaises(subprocess.CalledProcessError):
             self.settings({"MODE": "both"})
