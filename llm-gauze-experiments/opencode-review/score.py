@@ -12,11 +12,15 @@ review's mode (agentic or fulldiff) and staged_tokens_est, the size of the pull 
 in tokens: files differ a lot in length, so analyse size in tokens, not in files.
 The bug rows also say how many of the bug's context_files were in the pull request
 (context_staged of context_files): a cross-file bug can't be seen without them.
-context_first is 1 when the pull request was built with the context files placed first.
+context_first is 1 when the pull request was built with the context files placed first
+(first_files says whether those were the context files or the control files). The
+bug's group, type, evidence_scope, edit_kind and severity_proposed are copied from the
+suite.
 --findings-csv writes every finding, one per row, for manual scoring.
 
 Recall has two automatic tiers (see bug_suite.json "taxonomy"):
-  tier 1  the finding names the bug's file and a line inside line_range: the exact
+  tier 1  the finding names the bug's file and a line inside line_range (or a line in the
+          bug's accepted_locations, the other side of a two-file mismatch): the exact
           line for single-line and token-level bugs, any changed line for multi-line
           edits, within 3 lines of the gap for statement-level omissions.
   tier 2  tier 1, or a line of the enclosing function's signature or docstring
@@ -116,6 +120,29 @@ def known_for(known: list, bugs: dict, ids: list) -> list[tuple[str, int, int, d
     return out
 
 
+def accepted_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
+    """The injected bug that lists (file, line) as an accepted location, if any.
+
+    accepted_locations are other places where a finding is the same bug: the other side
+    of a mismatch between two files (B03: verdicts.py writes "stall_aborted", classify.py
+    still lists "stalled"; either line is the defect). They are given in clean-file line
+    numbers and shifted like known issues, for bugs injected above them in that file.
+    """
+    def shifted(n: int) -> int:
+        for i in ids:
+            b = bugs[i]
+            if b["file"] == file and b["line"] < n:
+                n += b["edit"]["new"].count("\n") - b["edit"]["old"].count("\n")
+        return n
+
+    for i in ids:
+        for loc in bugs[i].get("accepted_locations") or []:
+            lo, hi = loc.get("lines") or (loc["line"], loc["line"])
+            if loc["file"] == file and shifted(lo) <= line <= shifted(hi):
+                return i
+    return None
+
+
 def known_at(known: list, file: str, line: int) -> dict | None:
     return next((k for f, lo, hi, k in known if f == file and lo <= line <= hi), None)
 
@@ -151,6 +178,9 @@ def main() -> int:
         for f in findings_of(run):
             key = (f["file"], int(f["line"]))
             hit, hit2 = bug_at(bugs, ids, *key), bug_at(bugs, ids, *key, tier=2)
+            # A finding on the other side of a two-file mismatch is the same bug.
+            accepted = accepted_at(bugs, ids, *key)
+            hit, hit2 = hit or accepted, hit2 or accepted
             entry = known_at(known, *key)
             kind = entry["kind"] if entry else ""
             known_of = (entry or {}).get("of", "")
@@ -200,6 +230,13 @@ def main() -> int:
                 "context_files": len(bugs[i].get("context_files") or []),
                 # 1 if the pull request's leading distractors were the bugs' context files.
                 "context_first": int(bool(run.get("context_first"))),
+                "first_files": run.get("first_files", ""),
+                # The bug's design labels, so the rows can be analysed without the suite file.
+                "group": bugs[i].get("group", ""),
+                "type": bugs[i].get("type", ""),
+                "evidence_scope": bugs[i].get("evidence_scope", ""),
+                "edit_kind": bugs[i].get("edit_kind", ""),
+                "severity_proposed": bugs[i].get("severity_proposed", ""),
             })
         rows.append({
             "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],

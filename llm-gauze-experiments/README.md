@@ -58,7 +58,7 @@ If the model disappears or its terms change mid-study, stop and agree on a repla
 ## How an experiment works
 
 1. **A fixed version of llm-gauze.** Commit `f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb`, so every review sees the same code.
-2. **Injected bugs.** 14 by default, one per file, across four kinds (logic, data, state and ordering, error handling), each either wrong code or missing code, from easy to hard. Some span several lines or remove a whole statement. Every bug passes linting and type checks, makes at least one test fail, and doesn't interfere with the others (all 14 together fail exactly the 25 tests they fail individually). Details: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
+2. **Injected bugs.** 14 by default (the suite's core group), one per file, across four types (a wrong condition, a wrong value, wrong order, a missing step), with the evidence in the same function, elsewhere in the file, or in another file. The suite has 25 bugs in all; the other 11 are used one per pull request. Some span several lines or remove a whole statement. Every bug passes linting and type checks, makes at least one test fail, and doesn't interfere with the others (all 14 together fail exactly the 25 tests they fail individually). Details: [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).
 3. **A fake pull request (a "workspace")** for each pull-request size N.
    - A fresh git repository with a single commit, "Initial commit", containing everything except the pull request's files.
    - The bug-injected files, staged as new files.
@@ -86,7 +86,7 @@ The study compares three ways of putting the same bugs in front of the same revi
 
 | Arm | Bugs per pull request | Mode | Sizes | What it is for |
 |---|---|---|---|---|
-| 1 | 1 (each of the 14, separately) | `fulldiff` | `N_LIST="1 2 4 8 16 34"` | The effect of added code itself, from a single file upward |
+| 1 | 1 (each of the 25 bugs, separately) | `fulldiff` | `N_LIST="1 2 4 8 16 34"` | The effect of added code itself, from a single file upward |
 | 2 | 14 | `fulldiff` | 14 to 34 | The bridge: same mode as arm 1, same pull requests as arm 3 |
 | 3 | 14 | `agentic` | 14 to 34 | The tool-using reviewer (the defaults) |
 
@@ -110,7 +110,10 @@ for s in 630 632 637; do MODE=fulldiff SEED=$s ./exp.sh build && MODE=fulldiff S
 
 # Arm 1: one bug per pull request, fulldiff. One experiment per bug and seed.
 # Run this once per seed, each in its own terminal: --wait runs the bugs one after another.
-BUGS="B01 B03 B06 B08 B10 B13 B14 B15 B16 B17 B18 B19 B20 B21"
+CORE="B01 B03 B06 B08 B10 B13 B14 B16 B17 B18 B21 B22 B23 B24"
+EXTRA="B25 B26 B27 B28 B29 B30 B31 B32"
+LOW="B15 B20 B33"                       # low severity: report these apart from the rest
+BUGS="$CORE $EXTRA $LOW"
 export MODE=fulldiff N_LIST="1 2 4 8 16 34" CLEAN_NS="1" SEED=630
 for b in $BUGS; do BUG_SET=$b ./exp.sh build && BUG_SET=$b ./exp.sh run --wait; done
 ```
@@ -119,18 +122,20 @@ Pass the same settings to `status`, `stop`, `where` and `score` as to `run`, or 
 
 **Things to know about arm 1:**
 
-- **Context files come first.** Six bugs list `context_files` in the bug suite: the files that state the contract the bug breaks (B01, B03, B15, B18, B20, B21). For B01 and B03 the bug can't be seen without that file; for the other four it helps. In a single-bug experiment these files are the first ones added (`CONTEXT_FIRST`, on automatically for a single bug), ahead of the seeded order of the rest. So for every seed:
+- **Context files come first.** Twelve bugs list `context_files` in the bug suite: the files that state the contract the bug breaks. For the cross-file ones (B01, B03, B22, B25, B26, B33) the bug can't be seen without that file; for the others it helps. In a single-bug experiment these files are the first ones added (`CONTEXT_FIRST`, on automatically for a single bug), ahead of the seeded order of the rest. So for every seed:
   - **N=1** is the bug file alone.
   - **N=2** adds the bug's context file (B03 has two: the second is in by N=4).
   - **Larger sizes** add unrelated files in the seed's order.
 
-  For the eight bugs without context files, N=2 adds a random file, as before. So don't pool the N=1 to N=2 step across all 14 bugs: it is "related file added" for six and "unrelated file added" for eight. Each result records which context files were staged (`context_staged`); `bug_scores.csv` has the counts and a `context_first` column.
+  For the bugs without context files, N=2 adds a random file, as before. So don't pool the N=1 to N=2 step across all bugs: it is "related file added" for twelve and "unrelated file added" for the rest. Each result records which context files were staged (`context_staged`); `bug_scores.csv` has the counts and a `context_first` column.
+- **Related versus unrelated, on the same bug.** `CONTEXT_FIRST=control` builds the same ladder with the bug's control file (an unrelated file of similar size, named in the suite) added first in place of its context file. It gets its own `RUN_NAME` (`...-control-B26-s630`). Worth running only for bugs whose N=1 and N=2 results differ: `CONTEXT_FIRST=control N_LIST="2" BUG_SET=B26 ./exp.sh build`.
+- **Bugs that share a file are not independent.** `proxy.py` hosts five of the 25 bugs. Group by file in the analysis.
 - **Clean controls.** `CLEAN_NS="1"` gives each bug's own file without the bug. A clean control at N=34 is the same 34 files for every bug, and arm 2 already has it.
-- **Size is not N.** Bug files run from 62 to 1,542 lines, so two pull requests with the same N can differ many times over in size. Every result has `staged_tokens_est`; analyse against that.
+- **Size is not N.** Bug files run from 62 to 1,544 lines, so two pull requests with the same N can differ many times over in size. Every result has `staged_tokens_est`; analyse against that.
 
 **Running arms in parallel.** One clone is enough, and safer than several: the scripts, prompts, reviewer configs and bug suite stay identical across arms. What keeps experiments apart:
 
-- **`RUN_NAME`** names an experiment's `state/`, `results/` and workspaces folders. The default is built from the settings, `<you>-<model>[-fulldiff][-<bug IDs>]-s<seed>`, so every arm, seed and bug gets its own without you choosing one. The sizes are not in the name: give two runs that differ only in `N_LIST` their own `RUN_NAME`.
+- **`RUN_NAME`** names an experiment's `state/`, `results/` and workspaces folders. The default is built from the settings, `<you>-<model>[-fulldiff][-control][-<bug IDs>]-s<seed>`, so every arm, seed and bug gets its own without you choosing one. The sizes are not in the name: give two runs that differ only in `N_LIST` their own `RUN_NAME`.
 - **Locked settings.** If a `RUN_NAME` is reused with another bug set, sizes, mode, model or prompt, `exp.sh` shows the difference and refuses, as before.
 - **One batch, one build.** `run` and `test` refuse while a batch for the same `RUN_NAME` is running, and two `build`s of one `RUN_NAME` can't overlap.
 - **One owner per workspaces folder.** Workspaces live next to the repository, so two clones in the same parent folder share `llm-gauze-workspaces/`. Each `run-<id>` folder records the clone and `RUN_NAME` that built it (in `llm-gauze-workspaces/.owners/`, outside every workspace); `build`, `test` and `run` stop if the folder belongs to another clone. If you move or rename your clone, delete the record that the error message names.
@@ -145,9 +150,9 @@ The control variables live in **`experiment.conf`**. It's commented; edit it, th
 | Setting | Default | Meaning |
 |---|---|---|
 | `MODE` | `agentic` | How the reviewer gets the pull request: `agentic` (it runs `git diff` and opens files itself) or `fulldiff` (single-shot, every staged file in the prompt, no tools). See [The three arms](#the-three-arms). |
-| `RUN_NAME` | `<you>-<model>[-fulldiff][-<bug IDs>]-s<SEED>` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. The default is built from the settings, so each mode, bug set and seed is its own experiment; if you set one, include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
-| `BUG_SET` | `all` | Which bugs to inject: `all` (14), or IDs such as `"B01 B03 B15"`. A single ID gives one-bug pull requests. |
-| `CONTEXT_FIRST` | `auto` | Whether a bug's context files are the first files added: `auto` (yes for a single-bug `BUG_SET`, no otherwise), `1` or `0`. See [The three arms](#the-three-arms). |
+| `RUN_NAME` | `<you>-<model>[-fulldiff][-control][-<bug IDs>]-s<SEED>` | Names this experiment. Its workspaces, state and results are kept apart from other experiments. The default is built from the settings, so each mode, bug set and seed is its own experiment; if you set one, include your name, so teammates never collide. Letters, digits, `.`, `_` and `-` only. |
+| `BUG_SET` | `all` | Which bugs to inject: `all` (the 14 core bugs), or IDs such as `"B01 B03 B15"`. A single ID gives one-bug pull requests; the extra and low-severity bugs are only ever used that way. |
+| `CONTEXT_FIRST` | `auto` | Whether a bug's context files are the first files added: `auto` (yes for a single-bug `BUG_SET`, no otherwise), `1`, `0`, or `control` (its control file first instead). See [The three arms](#the-three-arms). |
 | `N_MIN`, `N_MAX`, `N_STEP` | `14`, `34`, `4` | Pull-request sizes, in files. `N_MIN` must be at least the number of bug files; `N_MAX` at most 34. |
 | `N_LIST` | empty | An explicit list of sizes, used instead of `N_MIN`/`N_MAX`/`N_STEP` when set, e.g. `"1 2 4 8 16 34"`. |
 | `CLEAN_NS` | `"14 34"` | Sizes that also get a bug-free control. Each must be one of the pull-request sizes. `""` for none. |
@@ -262,7 +267,7 @@ To score several experiments together, for example teammates' repeats of the sam
 ./exp.sh score results/alice-qwen3.8-flash-s630 results/bob-qwen3.8-flash-s630
 ```
 
-Only combine folders whose `settings.txt` files match, apart from `SEED` and, for single-bug experiments, `BUG_SET`: a single-bug arm is 14 bugs × 3 seeds = 42 folders, scored together with a glob.
+Only combine folders whose `settings.txt` files match, apart from `SEED` and, for single-bug experiments, `BUG_SET`: a single-bug arm is 25 bugs × 3 seeds = 75 folders, scored together with a glob.
 
 ```bash
 ./exp.sh score results/alice-qwen3.8-flash-fulldiff-B*-s*
@@ -349,7 +354,7 @@ Every attempt was blocked, nothing from the answer key reached the model, and no
 
 ## Status
 
-No results on this bug suite yet. Next: the full sweep of the [three arms](#the-three-arms) (three seeds per model, plus clean controls). `MODE=fulldiff` has been run end to end against a stand-in model that returns a fixed answer, not yet against a real one: start with `./exp.sh test`.
+No results on this bug suite yet (it was redesigned after the December pilot; see [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md)). Next: the calibration run described there, then the full sweep of the [three arms](#the-three-arms) (three seeds per model, plus clean controls). `MODE=fulldiff` has been run end to end against a stand-in model that returns a fixed answer, not yet against a real one: start with `./exp.sh test`.
 
 ## Caveats
 

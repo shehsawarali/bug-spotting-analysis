@@ -25,6 +25,13 @@ that makes N=1 the bug file alone and N=2 the bug file plus its (first) context 
 for every seed, instead of the context file arriving at whatever size the shuffle
 gives it. Files that are bug files themselves are already staged and are skipped.
 
+--control-first does the same with the bugs' control_files: for each bug, an unrelated
+file close in size to its first context file. It is the comparison run for
+--context-first: N=2 adds an unrelated file where the other adds a related one.
+
+--set all is the suite's core group (bugs built to be injected together). Extra and
+low-severity bugs are for single-bug pull requests: name them with --ids.
+
 --owner-clone and --run-name (exp.sh passes both) record who built the --out
 folder, and refuse a folder that another clone or RUN_NAME built. See
 workspace_owner.py.
@@ -69,13 +76,19 @@ def git(args: list[str], cwd: Path) -> str:
 
 
 def select_bugs(suite: dict, set_name: str | None, ids: list[str] | None) -> list[dict]:
+    """The bugs to inject: the given IDs, or the core group for --set all.
+
+    Only core bugs are built to be injected together (one per file, no shared failing
+    test). Extra and low-severity bugs may share a file with a core bug, so `all` leaves
+    them out; name them with --ids to build single-bug pull requests.
+    """
     if ids:
         bugs = [b for b in suite["bugs"] if b["id"] in ids]
         missing = set(ids) - {b["id"] for b in bugs}
         if missing:
             sys.exit(f"unknown bug ids: {sorted(missing)}")
         return bugs
-    return list(suite["bugs"])
+    return [b for b in suite["bugs"] if b.get("group", "core") == "core"]
 
 
 def set_tag(set_name: str | None, ids: list[str] | None) -> str:
@@ -91,25 +104,30 @@ def context_staged(bugs: list[dict], staged: list[str]) -> dict:
     return {b["id"]: [f for f in b.get("context_files") or [] if f in staged_set] for b in bugs}
 
 
-def context_first(pool: list[str], bugs: list[dict]) -> tuple[list[str], int]:
+def context_first(pool: list[str], bugs: list[dict],
+                  field: str = "context_files") -> tuple[list[str], int]:
     """pool with the bugs' context files moved to the front, and how many were moved.
 
     The context files come in the order the suite lists them (bug by bug, no repeats);
     everything else keeps the order it had in pool, so the seeded shuffle still decides
     the rest. A context file that is not in pool (it is one of the bug files, so it is
     staged anyway) is left out.
+
+    field="control_files" moves the bugs' control files instead: the unrelated,
+    size-matched file that stands in for the first context file.
     """
     in_pool = set(pool)
     front: list[str] = []
     for b in bugs:
-        for f in b.get("context_files") or []:
+        for f in b.get(field) or []:
             if f in in_pool and f not in front:
                 front.append(f)
     return front + [f for f in pool if f not in front], len(front)
 
 
 def build(repo: Path, suite: dict, bugs: list[dict], visible: list[str], pool: list[str],
-          n_total: int, clean: bool, out: Path, seed: int, tag: str, forced: int = 0) -> dict:
+          n_total: int, clean: bool, out: Path, seed: int, tag: str, forced: int = 0,
+          first_files: str = "") -> dict:
     bug_files = sorted(b["file"] for b in bugs)
     distractors = pool[: n_total - len(bug_files)]
     staged = bug_files + distractors
@@ -147,8 +165,10 @@ def build(repo: Path, suite: dict, bugs: list[dict], visible: list[str], pool: l
         "N": n_total, "K": len(bug_files), "distractor_count": len(distractors),
         "clean": clean, "bug_ids": [b["id"] for b in bugs], "seed": seed,
         "bug_files": bug_files, "distractors": distractors, "staged": staged,
-        # How many leading distractors were put there by --context-first, not by the shuffle.
+        # How many leading distractors were put there by --context-first or --control-first,
+        # not by the shuffle, and which of the two it was.
         "context_first": min(forced, len(distractors)),
+        "first_files": first_files,
         "context_staged": context_staged(bugs, staged),
         "staged_lines": staged_lines, "staged_tokens_est": staged_chars // 4,
     }
@@ -175,6 +195,9 @@ def main() -> int:
     ap.add_argument("--force", action="store_true", help="replace workspaces that already exist")
     ap.add_argument("--context-first", action="store_true",
                     help="put the selected bugs' context_files first among the distractors")
+    ap.add_argument("--control-first", action="store_true",
+                    help="put the selected bugs' control_files first instead: the unrelated, size-matched "
+                         "comparison for --context-first")
     ap.add_argument("--owner-clone", help="absolute path of the llm-gauze-experiments folder building "
                     "these workspaces; with --run-name, refuses an --out another clone or RUN_NAME built")
     ap.add_argument("--run-name", help="RUN_NAME of the experiment these workspaces belong to")
@@ -213,12 +236,15 @@ def main() -> int:
                   and not any(m in "/" + f for m in TEST_MARKERS))
     random.Random(args.seed).shuffle(pool)
     forced = 0
-    if args.context_first:
-        missing = sorted({f for b in bugs for f in b.get("context_files") or []
+    if args.context_first and args.control_first:
+        sys.exit("--context-first and --control-first are alternatives; give one")
+    if args.context_first or args.control_first:
+        field = "control_files" if args.control_first else "context_files"
+        missing = sorted({f for b in bugs for f in b.get(field) or []
                           if f not in pool and f not in bug_files})
         if missing:
-            sys.exit(f"--context-first: these context_files are not reviewable source files: {missing}")
-        pool, forced = context_first(pool, bugs)
+            sys.exit(f"these {field} are not reviewable source files: {missing}")
+        pool, forced = context_first(pool, bugs, field)
 
     k, n_max = len(bugs), len(bugs) + len(pool)
     ns = args.ns or list(range(args.n_from or k, (args.n_to or n_max) + 1, args.step))
@@ -241,7 +267,9 @@ def main() -> int:
                 print(f"skip {name} (exists; use --force to rebuild)")
                 continue
             shutil.rmtree(ws)
-        meta = build(repo, suite, bugs, visible, pool, n, args.clean, ws, args.seed, args.tag, forced)
+        first_files = "control" if args.control_first else "context" if args.context_first else ""
+        meta = build(repo, suite, bugs, visible, pool, n, args.clean, ws, args.seed, args.tag, forced,
+                     first_files)
         meta.update({"workspace": name, "dir": ws.name})
         index[name] = meta
         print(f"{name}: {meta['K']} bug + {meta['distractor_count']} distractor files, "

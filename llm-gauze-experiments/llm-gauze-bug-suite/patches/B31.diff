@@ -1,0 +1,13 @@
+diff --git a/source/app/telemetry.py b/source/app/telemetry.py
+index 97ac78f..357ba71 100644
+--- a/source/app/telemetry.py
++++ b/source/app/telemetry.py
+@@ -119,7 +119,7 @@ class Telemetry:
+     def _counters_snapshot(self) -> dict:
+         out: dict = {}
+         for name, buckets in sorted(self._counters.items()):
+-            if len(buckets) == 1 and () in buckets:
++            if len(buckets) == 1 or () in buckets:
+                 out[name] = buckets[()]
+             else:
+                 out[name] = {

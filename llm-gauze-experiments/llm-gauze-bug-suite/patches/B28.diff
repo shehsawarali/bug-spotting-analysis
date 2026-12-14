@@ -1,0 +1,13 @@
+diff --git a/source/app/analysis/reader.py b/source/app/analysis/reader.py
+index 2f14fc6..836a824 100644
+--- a/source/app/analysis/reader.py
++++ b/source/app/analysis/reader.py
+@@ -59,7 +59,7 @@ def discover_record_files(target: str | Path, *, include_rotated: bool = True) -
+     directory = live.parent
+     files: list[Path] = []
+     if include_rotated and directory.exists():
+-        prefix = f"{live.stem}-"
++        prefix = f"{live.name}-"
+         for candidate in directory.iterdir():
+             if candidate == live or not candidate.is_file():
+                 continue

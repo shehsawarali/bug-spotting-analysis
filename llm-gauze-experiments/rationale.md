@@ -13,13 +13,76 @@ The second half is about **the experiment settings**: why each setting in `exper
 Full references are at the end; in the text they appear as (Author Year).
 
 **Contents**
-- Bug suite: [Why varied bugs](#why-varied-bugs-not-mutations) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
+- Bug suite: [The redesigned suite](#the-redesigned-suite-groups-type-evidence-scope-severity) · [Why varied bugs](#why-varied-bugs-not-mutations) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
 - Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [Review modes and arms](#two-review-modes-and-three-arms-mode) · [Context files first](#context-files-first-in-single-bug-pull-requests-context_first) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
 - [Threats to validity](#threats-to-validity) · [References](#references)
 
 ---
 
 # Bug suite
+
+## The redesigned suite: groups, type, evidence scope, severity
+
+**Status: Implemented** (`bug_suite.json`, `"schema": 2`). This section describes the suite as it is now. The sections after it give the reasoning and references behind the first version; where they describe labels that no longer exist, they say so.
+
+### What the first version got wrong
+
+The December 11 pilot (PR #12) and a code review of the suite (issue #13) found:
+
+- **Three bugs a careful reviewer could decline to report.** For B15, B19 and B20 the visible code did not clearly say the behaviour was wrong, or the consequence was minor. In the pilot the reviewer noticed B15 and B20 and wrote "minor design; skip" and "Minor, skip". A miss on such a bug measures the reviewer's reporting threshold, not whether it saw the bug.
+- **Buckets on two axes.** Buckets 1-3 said what was wrong; bucket 4 (error handling & cleanup) said where the code sat. B14 is a wrong identifier that happens to be on an error path.
+- **"Missing" meant two things.** A dropped token leaves a visible wrong line; a dropped statement leaves nothing wrong on the page. Only the second is the omission case the argument below is about. Pilot: 15 of 18 against 8 of 24 found.
+- **Difficulty labels that did not predict detection.** "Hard" B01 was found 5 of 6 times, "easy" B17 3 of 6.
+- **A tell** (B08 left `haystack = text`), and **a finding that could not score** (the other side of B03's mismatch, at `classify.py:23`).
+
+### Three groups
+
+| Group | Bugs | Used in |
+|---|---|---|
+| core | 14, one per file | 14-bug pull requests and single-bug ones |
+| extra | 8 | single-bug pull requests only |
+| low-severity | 3 | single-bug pull requests only, reported apart |
+
+- **Why extras exist.** With one bug per pull request, two bugs can live in the same file, so the suite can grow past 14 without using up the files that serve as distractors. 22 core and extra bugs generalise better than 14.
+- **Why not more.** llm-gauze is 34 files and about 7,700 lines. Past roughly 22 the remaining candidates were weaker: low-severity, already covered by an existing bug's failing tests, or the same slip as a bug already in the suite.
+- **Why a low-severity group and not deletion.** B15 and B20 are real defects. Labelled and kept apart, they let the study measure "noticed but not reported" on purpose instead of having it leak into the main result. B33 was added as a third, timing-only one.
+- **Why B19 was retired, not moved.** Its problem was not severity. The only statement that a vanished file must be tolerated was the comment the injection deleted, so nothing visible said the code was wrong.
+
+### The labels
+
+- **`type`** replaces `bucket`. Four values, all defined by what is wrong: `condition`, `value`, `order`, `missing-step`. The research behind the buckets ([Bug taxonomy](#bug-taxonomy-4-buckets--2-modes)) still motivates covering several kinds; only the cut changed.
+- **`edit_kind`** replaces `mode`: `incorrect`, `missing-token`, `missing-statement`.
+- **`evidence_scope`** replaces `scope` and the reasoning part of `difficulty`: `function`, `file`, `cross-file`. It is how far the reviewer must look to see that the code is wrong, which is the property added code should interfere with: unrelated files do little to a bug whose proof is three lines away, and more to one whose proof is in another file. This is the "delocalized defect" dimension of Baum et al. (2019), kept as a label instead of being folded into "hard". It is not the bug's position in its file.
+- **`severity_proposed`**, with `severity_reason`: `high`, `medium`, `low`. One author's proposal against the rubric in `bug_suite.json`; two people should rate each bug independently before it is used.
+- **`solo_detection`** replaces `difficulty` as a label: the bug's measured detection rate when reviewed alone. It is empty until run (see "Calibration" in the suite README). Bugs should be kept in the main analysis on that measurement, with the calibration runs then discarded.
+
+### What changed in the bugs
+
+- **Kept as core, unchanged:** B01, B03, B06, B10, B13, B14, B16, B17, B18, B21.
+- **B08:** the edit no longer leaves an alias.
+- **New core bugs** in the three files that lost theirs: B22 (`telemetry.py`), B23 (`analysis/reader.py`), B24 (`proxy.py`). The 14 core files are the same as before, so the distractor pool and the seeded orders are unchanged.
+- **Extra:** B25 to B32. **Low severity:** B15, B20 (moved), B33 (new). **Retired:** B19.
+- **Two files, two right answers.** B03 and B22 are a name two files disagree on. `accepted_locations` credits a finding on the other side.
+
+### A constraint that shaped the core group
+
+A cross-file bug can only be seen next to its context file. In single-bug pull requests `CONTEXT_FIRST` puts that file in at N=2. In the 14-bug pull requests nothing is forced in, so a core cross-file bug's context file must itself be one of the 14 bug files, or the bug would be invisible in the fulldiff arm until the seeded order happened to add it. That is true of B01, B03 and B22, and it is why B25 and B26, which are cross-file, are extra bugs. A test enforces it.
+
+### Control files
+
+Each bug with context files names one unrelated file of similar size (`control_files`). `CONTEXT_FIRST=control` adds it at N=2 in place of the context file. This is what makes "a related file helps" testable on the same bug: without it, the comparison is between the bugs that have context files and the bugs that don't.
+
+Run it only where it can show something: for a bug whose N=1 and N=2 results differ and are not both at 0% or 100%.
+
+### What the suite still lacks
+
+- **Thin cells.** Type by evidence scope has 12 cells and 22 bugs; order bugs all have function-level evidence, and no missing-step bug is cross-file.
+- **Three cross-file bugs in core**, for the reason above.
+- **Unmeasured difficulty.** Five of the kept core bugs (B06, B08, B10, B14, B18) were found 6 of 6 times in the pilot, among 13 others. If they are also found every time alone they can only act as anchors.
+- **Severity is unrated**, and it overlaps with type: the three low-severity bugs are a missing step, a cleanup order and a timing value.
+- **One author, one codebase.** All bugs are injected by hand into one small Python project, and written by an LLM.
+
+---
 
 ## Why varied bugs, not mutations
 
@@ -35,6 +98,8 @@ The simplest bug suite is single-token edits: an operator swap, a dropped call, 
 ---
 
 ## Bug taxonomy: 4 buckets × 2 modes
+
+> **Superseded for the labels, kept for the reasoning.** The suite now labels bugs by `type` and `edit_kind` (see [The redesigned suite](#the-redesigned-suite-groups-type-evidence-scope-severity)). The research below is why the suite covers several kinds of bug and why omissions matter; the bucket and mode names are those of the first version.
 
 **Status: Decided** (at most 4 buckets, each covering several kinds of bug, plus bugs of omission). Using "mode" as a second dimension rather than a fifth bucket is the recommended way to fit omission in; see the alternative at the end of this section.
 
@@ -129,7 +194,7 @@ The supporting numbers:
 
 ### Coverage of the suite
 
-**Status: Implemented.** The suite covers every cell:
+**Status: Superseded.** This is the first version's coverage; for the current mix see "The mix" in [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md). The first version covered every cell:
 
 | Bucket | Incorrect | Missing |
 |---|---|---|
@@ -146,7 +211,7 @@ That's 4/4/3/3 across the buckets, close to the real-world ordering above, and 7
 
 ## Difficulty
 
-**Status: Implemented.** Every bug is labelled with the rubric below (`difficulty` in `bug_suite.json`): 4 easy, 6 medium, 4 hard.
+**Status: Superseded.** The `difficulty` label has been removed: the pilot contradicted it (see [The redesigned suite](#the-redesigned-suite-groups-type-evidence-scope-severity)). What it tried to capture is now two things: `evidence_scope`, a property of the code, and `solo_detection`, a measurement. The first version's rubric was:
 
 Difficulty is assigned from observable properties of the bug, not from intuition, so it can be reported and challenged:
 
@@ -186,6 +251,7 @@ Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first
 
 **Status: Implemented.**
 
+- **Both sides of a mismatch score.** When a bug is a disagreement between two files, a finding on the other file is the same defect. `accepted_locations` lists those lines (B03: `analysis/classify.py:23`; B22: `remediation/verdicts.py:67`) and they count at tier 1.
 - **Range scoring.** `score.py` counts a finding as a hit if it names the bug's file and a line inside its `line_range`: the exact line for single-line and token-level bugs, and any changed line for multi-line edits (B16 spans lines 78–79).
 - **Omission bugs are scored at the gap.** There is no wrong line to point at, so a statement-level omission counts as found within **±3 lines** of the gap (B15, B18, B21), or for a missing `try`/`except` around a block, within 3 lines of that block (B19). Token-level omissions (B08, B10, B17) still need the exact line.
 - **Two automatic tiers, plus manual.** Tier 1 is the range rule above. Tier 2 also accepts the enclosing function's signature and docstring (`signature_range`), because a reviewer who describes the right bug often points at the function. Each tier has its own false-positive count, so a finding credited at tier 2 isn't also a tier-2 false positive. Neither tier can credit a correct finding placed elsewhere (a fix at another line of the function, or in a caller), so every finding is also exported to `findings.csv` for manual judgment against the bugs' `root_cause`. Tier 1 is the strict lower bound; the gap between tier 1, tier 2 and manual shows how much the result depends on location scoring.
@@ -199,13 +265,14 @@ Buckets 1, 2 and 4 apply throughout. Bucket 3 applies, but less of it than first
 
 | Question | Decision | Status |
 |---|---|---|
-| How many bugs? | **14**. More bugs per PR would make bug density even less realistic, and bugs in one review are correlated, so extra power is better bought with more reviews (a repeat or a seed) | Decided, implemented |
+| How many bugs? | **14 per pull request** (the core group). More bugs per PR would make bug density even less realistic, and bugs in one review are correlated. **8 extra and 3 low-severity bugs** are used one per pull request only | Decided, implemented |
 | Which files? | **14 files, one bug each.** The smallest PR is the 14 bug files; the distractor pool, `N_STEP=4` (sizes 14–34) and the pre-registered seeds (630, 632, 637) are set for these files | Decided, implemented |
-| Two bugs per file? | Allowed if needed, but no file needed one | Decided, not used |
+| Two bugs per file? | Never in one pull request. Across single-bug pull requests, yes: extra and low-severity bugs may share a file with a core bug (`proxy.py` hosts five). Such bugs are not independent samples; group by file | Decided, implemented |
 | Include concurrency? | Include one only if it is testable and real; it was not real in these files (see [What fits llm-gauze](#what-fits-llm-gauze)) | Decided: none |
 | Omission tolerance | ±3 lines of the gap | Decided, implemented |
 | Real bugs from upstream history? | Synthetic only, or also revert real fixes. The repo has only a few fix commits (e.g. `3022573`, `1831229`, `c2af025`), not yet checked for clean reverts at the pinned commit. Even one or two would ease the "LLM-written bugs" threat | **Open** |
-| Empirical difficulty check | Run one strong model on each bug alone at the smallest PR, to confirm the labels (see [Difficulty](#difficulty)) | **Open** |
+| Empirical difficulty check | Run each bug alone, several times, and record the rate in `solo_detection`; it replaces the difficulty label (see "Calibration" in the suite README) | **Open**: not yet run |
+| Severity ratings | `severity_proposed` is one author's reading of the rubric. Two people should rate independently and report agreement | **Open** |
 
 ---
 
@@ -323,30 +390,30 @@ The research question is what adding code to the reviewer's context does to dete
 
 **Status: Implemented** (on automatically when `BUG_SET` is a single bug).
 
-**The problem.** Six bugs list `context_files`: the files that state the contract the bug breaks. For B01 and B03 (scope `cross-file`) the bug cannot be seen without that file; for B15, B18, B20 and B21 it helps. In a 14-bug pull request this does not matter: B01's and B03's context files are bug files, so they are always staged. In a single-bug pull request the context file is a distractor like any other, and the seeded shuffle decides at which size it arrives: with seed 630 on the sizes 1, 2, 4, 8, 16, 34, `proxy.py` first appeared in B01's pull request at N=16 and `classify.py` in B03's at N=8. That skews the size curve two ways:
+**The problem.** Some bugs list `context_files`: the files that state the contract the bug breaks. For the cross-file ones (B01 and B03 in the first suite) the bug cannot be seen without that file; for others (B15, B18, B20, B21) it helps. In a 14-bug pull request this does not matter: B01's and B03's context files are bug files, so they are always staged. In a single-bug pull request the context file is a distractor like any other, and the seeded shuffle decides at which size it arrives: with seed 630 on the sizes 1, 2, 4, 8, 16, 34, `proxy.py` first appeared in B01's pull request at N=16 and `classify.py` in B03's at N=8. That skews the size curve two ways:
 
 - For these bugs detection *rises* when the file arrives, the opposite of the hypothesis, and in a pooled curve it cancels part of any real decline.
 - The rise lands at a different size for each seed, so averaged over seeds it reads as noise.
 
 **The rule.** In a single-bug experiment the bug's context files are the first files added, in the order the suite lists them; the seeded shuffle orders the rest. So N=1 is always the bug file alone, and N=2 always adds the context file.
 
-**Why all six bugs, not only the two cross-file ones.**
+**Why every bug with context files, not only the cross-file ones.** (The numbers below are for the redesigned suite: 12 of its 25 bugs list context files, and for B01, B03, B22, B25, B26 and B33 the bug cannot be seen without them.)
 
-- **The same skew, smaller.** If a context file helps at all, leaving it to the shuffle adds seed-dependent variation for the other four bugs too.
+- **The same skew, smaller.** If a context file helps at all, leaving it to the shuffle adds seed-dependent variation for the other bugs too.
 - **A mechanical rule.** "If the suite lists context files, they come first" needs no judgement about which bugs are cross-file enough.
-- **More data on the proposal's related-versus-unrelated question.** N=1 against N=2 is a "related file added" step for six bugs, not two.
+- **More data on the proposal's related-versus-unrelated question.** N=1 against N=2 is a "related file added" step for twelve bugs, not only the cross-file ones.
 
-**Why N still starts at 1 for these bugs.** N=1 is the buggy file alone, the proposal's minimal-context baseline, and for these six bugs N=1 against N=2 is the only place the design adds a related file on purpose.
+**Why N still starts at 1 for these bugs.** N=1 is the buggy file alone, the proposal's minimal-context baseline, and for these bugs N=1 against N=2 is the only place the design adds a related file on purpose.
 
 **What follows for the analysis.**
 
-- **Don't pool the N=1 to N=2 step across all 14 bugs.** It adds a related file for six bugs and an unrelated one for eight. Report the two groups side by side.
-- **From the point a bug's context files are staged, every further file is unrelated**, for all 14 bugs. That part of the curve can be pooled; for B01 and B03 it starts at N=2.
-- **The comparison is between different bugs**, so a difference between the six and the eight can come from the bugs, not from the file. It is suggestive, not a controlled test. A controlled one would run each of the six with its context file and with an unrelated file of similar size at N=2.
+- **Don't pool the N=1 to N=2 step across all bugs.** It adds a related file for the twelve bugs with context files and an unrelated one for the rest. Report the two groups side by side.
+- **From the point a bug's context files are staged, every further file is unrelated**, for every bug. That part of the curve can be pooled; for the cross-file bugs it starts at N=2.
+- **Between the two groups the comparison is across different bugs**, so a difference can come from the bugs, not from the file. The controlled version is `CONTEXT_FIRST=control`: the same bug at N=2 with its control file, an unrelated file of similar size (see [Control files](#control-files)).
 - **For these bugs N=2 is identical in every seed**, since nothing in it is random. It gives true repeats, as N=1 does.
 - **Sizes at N=2 differ a lot**: `main.py` is 73 lines, `config.py` about 7,600 tokens, `proxy.py` about 15,300. Use `staged_tokens_est`.
 
-**Why it is off for `BUG_SET=all`.** B01's and B03's context files are already staged at every size, and forcing the other four bugs' context files to the front would change the pull requests of the 14-bug arms, which the December pilot and the seeds were set up for.
+**Why it is off for `BUG_SET=all`.** The core cross-file bugs' context files (for B01, B03 and B22) are bug files, so they are staged at every size. Forcing the other core bugs' context files to the front would change the pull requests of the 14-bug arms, which the seeds were set up for.
 
 ## File order in the pull request
 
@@ -358,9 +425,9 @@ Without shuffling, the reviewer's `git diff --cached` lists files **alphabetical
 
 | N | Bug file positions in the diff |
 |---|---|
-| 14 | B13 1st, B19 2nd, B20 3rd … B03 13th, B15 14th (last) |
-| 22 | B13 3rd, B19 6th, B20 8th … B03 21st, B15 22nd (last) |
-| 34 | B13 4th, B19 10th, B20 15th … B03 33rd, B15 34th (last) |
+| 14 | B13 1st, B23 2nd, B24 3rd … B03 13th, B22 14th (last) |
+| 22 | B13 3rd, B23 6th, B24 8th … B03 21st, B22 22nd (last) |
+| 34 | B13 4th, B23 10th, B24 15th … B03 33rd, B22 34th (last) |
 
 That causes three confounds:
 

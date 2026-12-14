@@ -1,0 +1,13 @@
+diff --git a/source/app/proxy.py b/source/app/proxy.py
+index b59c0b6..6623f82 100644
+--- a/source/app/proxy.py
++++ b/source/app/proxy.py
+@@ -1168,7 +1168,7 @@ class Proxy:
+                 )
+ 
+             # HTTP error status -> retry or return it.
+-            if status is not None and status >= 400:
++            if status is not None and status > 400:
+                 diagnosis = (
+                     None
+                     if invalid_response

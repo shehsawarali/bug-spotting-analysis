@@ -1,615 +1,1253 @@
 {
-  "repo": "https://github.com/ggeorgovassilis/llm-gauze",
-  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
-  "validation": "Each bug applied alone: ruff check + ruff format --check pass, mypy error count unchanged, >=1 test fails; all 14 together fail exactly the union of the individual failures (25 tests, none shared). Clean repo passes 561/561 (557 upstream + 4 repro).",
-  "bugs": [
+ "repo": "https://github.com/ggeorgovassilis/llm-gauze",
+ "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+ "schema": 2,
+ "validation": "Each bug applied alone to a clean checkout: ruff check and ruff format --check pass, mypy reports no errors, and at least one test fails (failing_tests). The 14 core bugs applied together fail exactly the union of their individual failures (26 tests), and no test is failed by more than one core bug. The clean repository passes 565/565 (557 upstream + 8 repro). Extra and low-severity bugs are validated alone only: they are never injected together with another bug.",
+ "taxonomy": {
+  "groups": {
+   "core": "The 14 bugs, one per file, that are injected together (BUG_SET=all). Also used one at a time.",
+   "extra": "Bugs used only in single-bug pull requests. They may share a file with a core bug, so they are never injected with one.",
+   "low-severity": "Real defects that a careful reviewer could reasonably leave out of a correctness review. Used only in single-bug pull requests and reported apart from the main results."
+  },
+  "types": {
+   "condition": "A wrong condition: a boundary, a comparison, or boolean logic.",
+   "value": "A wrong value or reference: a wrong identifier, constant, unit, attribute or argument.",
+   "order": "Wrong order or control flow: statements in the wrong order, a misplaced return, a wrong iteration order.",
+   "missing-step": "A step that should be there is absent: a guard, a reset, a copy, a handler."
+  },
+  "edit_kinds": {
+   "incorrect": "The code is there but wrong.",
+   "missing-token": "Part of a line is gone (a call, a factor, a condition); a visible line is wrong.",
+   "missing-statement": "A whole statement or block is gone; no remaining line is wrong on its own."
+  },
+  "evidence_scopes": {
+   "function": "The nearest statement of what the code should do is in the bug's own function (its docstring, a comment, the next lines).",
+   "file": "It is elsewhere in the bug's file (a module or class docstring, a constant, sibling code).",
+   "cross-file": "It is only in another file, listed first in context_files.",
+   "external": "It is not in the repository (a library's contract). Low-severity bugs only."
+  },
+  "severity": {
+   "high": "Breaks request handling or a whole feature on ordinary input: a wrong response, a crash, a feature silently off.",
+   "medium": "The same on edge-case input or configuration only; or a wrong result on ordinary input that is confined to metrics, records or analysis output.",
+   "low": "A limited, self-correcting or timing-only consequence that a careful reviewer could reasonably leave out.",
+   "status": "severity_proposed and severity_reason are one author's proposal against this rubric. Two people should rate each bug independently before severity is used in an analysis."
+  },
+  "evidence_scope_vs_position": "evidence_scope is how far the reviewer must look to see that the code is wrong. It is not where the bug sits in its file (position_pct).",
+  "context_files": "Files that help understand a bug (they state or follow its contract), most important first. For a cross-file bug the first one is required to see the bug. In single-bug pull requests they are the first files added (CONTEXT_FIRST).",
+  "control_files": "For a bug with context files: an unrelated file close in size to the first context file (context_tokens_est, control_tokens_est). CONTEXT_FIRST=control adds it first instead, as the comparison for 'a related file was added'.",
+  "accepted_locations": "Other places where a finding counts as this bug, in clean-file line numbers: the other side of a mismatch between two files. Scored as a tier-1 hit.",
+  "solo_detection": "Detection rate when the bug is reviewed alone (N=1, and N=2 with its context file), with the number of runs. null until measured; it replaces the old difficulty label.",
+  "scoring": "Tier 1: a finding counts if it names the bug's file and a line inside line_range (the exact line for single-line and token-level bugs, any changed line for multi-line edits, within 3 lines of the gap for statement-level omissions), or a line in accepted_locations. Tier 2: tier 1, or a line of the enclosing function's signature and docstring (signature_range; null for module-level code). Manual: findings judged by hand against root_cause, at any line.",
+  "shown_lines": "Lines that must all have been shown to the reviewer for bug_lines_shown to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap.",
+  "rationale": "See ../rationale.md (Bug suite).",
+  "subtype": "A short free-text tag naming the specific bug; not a fixed list.",
+  "contract": "For bugs caught only by a repro test: the contract stated in the code itself that the bug breaks and the repro test checks."
+ },
+ "bugs": [
+  {
+   "id": "B01",
+   "group": "core",
+   "file": "source/app/remediation/base.py",
+   "line": 95,
+   "line_range": [
+    95,
+    95
+   ],
+   "file_lines": 228,
+   "position_pct": 42,
+   "type": "condition",
+   "edit_kind": "incorrect",
+   "evidence_scope": "cross-file",
+   "severity_proposed": "high",
+   "severity_reason": "Every request that exhausts its retries crashes instead of returning the upstream error.",
+   "subtype": "off_by_one",
+   "context_files": [
+    "source/app/proxy.py"
+   ],
+   "control_files": [
+    "source/app/analysis/digests.py"
+   ],
+   "context_tokens_est": 15273,
+   "control_tokens_est": 6941,
+   "original": "return diagnosis.retryable and attempt < self.max_attempts",
+   "buggy": "return diagnosis.retryable and attempt <= self.max_attempts",
+   "root_cause": "RetryPolicy.should_retry returns True on the final attempt (attempt == max_attempts). Proxy's retry loop runs for attempt in range(1, max_attempts+1) and relies on should_retry being False on the last attempt to settle the outcome; instead it backs off and the loop ends with final_status/final_headers never assigned, so a request that exhausts its retries crashes (UnboundLocalError) after a pointless extra backoff sleep instead of returning the upstream error.",
+   "failing_tests": [
+    "tests/test_proxy_buffered.py::test_forward_exhausted_retry_returns_502",
+    "tests/test_record_schema.py::test_buffered_upstream_failure_record"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "        return diagnosis.retryable and attempt < self.max_attempts\n",
+    "new": "        return diagnosis.retryable and attempt <= self.max_attempts\n"
+   },
+   "shown_lines": [
     {
-      "id": "B01",
-      "file": "source/app/remediation/base.py",
-      "line": 95,
-      "line_range": [
-        95,
-        95
-      ],
-      "file_lines": 228,
-      "position_pct": 42,
-      "bucket": "logic",
-      "mode": "incorrect",
-      "difficulty": "hard",
-      "scope": "cross-file",
-      "subtype": "off_by_one",
-      "context_files": [
-        "source/app/proxy.py"
-      ],
-      "original": "return diagnosis.retryable and attempt < self.max_attempts",
-      "buggy": "return diagnosis.retryable and attempt <= self.max_attempts",
-      "root_cause": "RetryPolicy.should_retry returns True on the final attempt (attempt == max_attempts). Proxy's retry loop runs for attempt in range(1, max_attempts+1) and relies on should_retry being False on the last attempt to settle the outcome; instead it backs off and the loop ends with final_status/final_headers never assigned, so a request that exhausts its retries crashes (UnboundLocalError) after a pointless extra backoff sleep instead of returning the upstream error.",
-      "failing_tests": [
-        "tests/test_proxy_buffered.py::test_forward_exhausted_retry_returns_502",
-        "tests/test_record_schema.py::test_buffered_upstream_failure_record"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "        return diagnosis.retryable and attempt < self.max_attempts\n",
-        "new": "        return diagnosis.retryable and attempt <= self.max_attempts\n"
-      },
-      "shown_lines": [
-        {
-          "line": 95,
-          "text": "return diagnosis.retryable and attempt <= self.max_attempts"
-        }
-      ],
-      "signature_range": [
-        94,
-        94
-      ]
-    },
-    {
-      "id": "B03",
-      "file": "source/app/remediation/verdicts.py",
-      "line": 57,
-      "line_range": [
-        57,
-        57
-      ],
-      "file_lines": 80,
-      "position_pct": 71,
-      "bucket": "data",
-      "mode": "incorrect",
-      "difficulty": "hard",
-      "scope": "cross-file",
-      "subtype": "producer_consumer_mismatch",
-      "context_files": [
-        "source/app/analysis/classify.py",
-        "source/app/proxy.py"
-      ],
-      "original": "outcome=\"stalled\",",
-      "buggy": "outcome=\"stall_aborted\",",
-      "root_cause": "The STALLED route's outcome label changes from 'stalled' to 'stall_aborted'. The recorder schema and the analysis toolkit (classify.ABORT_OUTCOMES) and telemetry consumers expect 'stalled', so stall aborts are recorded and counted under an unknown outcome and drop out of requests_total{outcome=\"stalled\"}.",
-      "failing_tests": [
-        "tests/test_record_schema.py::test_streaming_abort_record_has_verdict_outcome",
-        "tests/test_verdicts.py::test_telemetry_mapping"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "        outcome=\"stalled\",\n",
-        "new": "        outcome=\"stall_aborted\",\n"
-      },
-      "shown_lines": [
-        {
-          "line": 57,
-          "text": "outcome=\"stall_aborted\","
-        }
-      ],
-      "signature_range": null
-    },
-    {
-      "id": "B06",
-      "file": "source/app/remediation/loop.py",
-      "line": 90,
-      "line_range": [
-        90,
-        90
-      ],
-      "file_lines": 110,
-      "position_pct": 82,
-      "bucket": "logic",
-      "mode": "incorrect",
-      "difficulty": "easy",
-      "scope": "local",
-      "subtype": "wrong_slice",
-      "context_files": [],
-      "original": "window = self._buffer[-self.window_bytes :]",
-      "buggy": "window = self._buffer[: self.window_bytes]",
-      "root_cause": "The compression window is taken from the start of the buffer instead of the most recent window_bytes. Once the stream exceeds window_bytes the detector keeps re-measuring the oldest text, so a loop that begins after the first window is never detected (and a repetitive opening is flagged forever).",
-      "failing_tests": [
-        "tests/test_zz_repro.py::test_repro_B06_loop_detected_after_first_window"
-      ],
-      "validated_by": "repro test (tests/test_zz_repro.py)",
-      "edit": {
-        "old": "        window = self._buffer[-self.window_bytes :]\n",
-        "new": "        window = self._buffer[: self.window_bytes]\n"
-      },
-      "shown_lines": [
-        {
-          "line": 90,
-          "text": "window = self._buffer[: self.window_bytes]"
-        }
-      ],
-      "contract": "source/app/remediation/loop.py, _check_window docstring: \"Compression-ratio check over the most recent ``window_bytes``.\"",
-      "signature_range": [
-        88,
-        89
-      ]
-    },
-    {
-      "id": "B08",
-      "file": "source/app/remediation/context.py",
-      "line": 64,
-      "line_range": [
-        64,
-        64
-      ],
-      "file_lines": 84,
-      "position_pct": 76,
-      "bucket": "data",
-      "mode": "missing",
-      "difficulty": "easy",
-      "scope": "local",
-      "subtype": "missing_normalization",
-      "context_files": [],
-      "original": "haystack = text.lower()",
-      "buggy": "haystack = text",
-      "root_cause": "Markers are lower-cased in __init__ but the haystack is no longer lower-cased, so matching is case-sensitive. Upstream messages like 'Context window exceeded' or 'Maximum context length' are missed and the overflow is retried retry_max_attempts times and returned as a generic 502.",
-      "failing_tests": [
-        "tests/test_context_window.py::test_markers_are_case_insensitive"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "        haystack = text.lower()\n",
-        "new": "        haystack = text\n"
-      },
-      "shown_lines": [
-        {
-          "line": 64,
-          "text": "haystack = text"
-        }
-      ],
-      "signature_range": [
-        63,
-        63
-      ]
-    },
-    {
-      "id": "B10",
-      "file": "source/app/remediation/tool_call.py",
-      "line": 97,
-      "line_range": [
-        97,
-        97
-      ],
-      "file_lines": 200,
-      "position_pct": 48,
-      "bucket": "state",
-      "mode": "missing",
-      "difficulty": "medium",
-      "scope": "local",
-      "subtype": "missing_reverse",
-      "context_files": [],
-      "original": "for opener in reversed(stack):",
-      "buggy": "for opener in stack:",
-      "root_cause": "Open containers are closed outermost-first instead of innermost-first. For nested truncation such as '{\"a\": [1' the repair produces '{\"a\": [1}]', which is invalid JSON, so repairable tool-call arguments are flagged as unfixable instead of repaired.",
-      "failing_tests": [
-        "tests/test_zz_repro.py::test_repro_B10_nested_truncation_is_repaired"
-      ],
-      "validated_by": "repro test (tests/test_zz_repro.py)",
-      "edit": {
-        "old": "    for opener in reversed(stack):\n",
-        "new": "    for opener in stack:\n"
-      },
-      "shown_lines": [
-        {
-          "line": 97,
-          "text": "for opener in stack:"
-        }
-      ],
-      "contract": "source/app/remediation/tool_call.py, comment above the closing loop: \"Close open containers innermost-first\".",
-      "signature_range": [
-        46,
-        53
-      ]
-    },
-    {
-      "id": "B13",
-      "file": "source/app/analysis/classify.py",
-      "line": 153,
-      "line_range": [
-        153,
-        153
-      ],
-      "file_lines": 295,
-      "position_pct": 52,
-      "bucket": "logic",
-      "mode": "incorrect",
-      "difficulty": "medium",
-      "scope": "local",
-      "subtype": "early_return",
-      "context_files": [],
-      "original": "decoded = None",
-      "buggy": "return",
-      "root_cause": "payload_objects returns as soon as the value fails to parse as a single JSON document, instead of falling through to the SSE line-by-line fallback. Recorded bodies stored as raw SSE text (which never parse as one JSON document) yield no objects, breaking decode_body, response_messages, tool_calls and the narrative digest for streamed records.",
-      "failing_tests": [
-        "tests/test_analysis_digests.py::test_narrative_reads_sse_response_bodies",
-        "tests/test_analysis_filters.py::test_payload_objects_accepts_objects_lists_and_sse"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "    except (json.JSONDecodeError, ValueError):\n        decoded = None\n    if decoded is not None:\n",
-        "new": "    except (json.JSONDecodeError, ValueError):\n        return\n    if decoded is not None:\n"
-      },
-      "shown_lines": [
-        {
-          "line": 153,
-          "text": "return"
-        }
-      ],
-      "signature_range": [
-        133,
-        139
-      ]
-    },
-    {
-      "id": "B14",
-      "file": "source/app/remediation/deadlines.py",
-      "line": 62,
-      "line_range": [
-        62,
-        62
-      ],
-      "file_lines": 62,
-      "position_pct": 100,
-      "bucket": "error",
-      "mode": "incorrect",
-      "difficulty": "easy",
-      "scope": "local",
-      "subtype": "sibling_exception",
-      "context_files": [],
-      "original": "raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc",
-      "buggy": "raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc",
-      "root_cause": "wait_for_total raises HeaderTimeoutError instead of TotalDeadlineError, so a total-deadline expiry is recorded and reported with reason 'header_timeout', mislabelling why the attempt died.",
-      "failing_tests": [
-        "tests/test_streaming_deadlines.py::test_total_deadline_aborts_trickling_stream",
-        "tests/test_streaming_deadlines.py::test_wait_for_total_converts_timeout"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "        raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n",
-        "new": "        raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n"
-      },
-      "shown_lines": [
-        {
-          "line": 62,
-          "text": "raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc"
-        }
-      ],
-      "signature_range": [
-        57,
-        58
-      ]
-    },
-    {
-      "id": "B15",
-      "file": "source/app/telemetry.py",
-      "line": 113,
-      "line_range": [
-        110,
-        116
-      ],
-      "file_lines": 178,
-      "position_pct": 63,
-      "bucket": "state",
-      "mode": "missing",
-      "difficulty": "medium",
-      "scope": "local",
-      "subtype": "missing_reset",
-      "context_files": [
-        "source/app/main.py"
-      ],
-      "original": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            elif not down:\n                self._upstream_down_since = None\n            self._upstream_down = down",
-      "buggy": "self._upstream_down = down",
-      "root_cause": "Telemetry.set_upstream_down no longer clears _upstream_down_since when the upstream recovers. The gauge flips back to up, but the 'down since' timestamp from the old outage stays set, so the JSON /metrics exposition reports upstream_down=false together with a stale upstream_down_since. The next outage does not reset it either, because the timestamp is only written on an up-to-down transition.",
-      "failing_tests": [
-        "tests/test_telemetry.py::test_upstream_down_gauge_transitions"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            elif not down:\n                self._upstream_down_since = None\n            self._upstream_down = down\n",
-        "new": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            self._upstream_down = down\n"
-      },
-      "shown_lines": [
-        {
-          "line": 112,
-          "text": "self._upstream_down_since = time.time()"
-        },
-        {
-          "line": 113,
-          "text": "self._upstream_down = down"
-        }
-      ],
-      "signature_range": [
-        108,
-        109
-      ]
-    },
-    {
-      "id": "B16",
-      "file": "source/app/remediation/think.py",
-      "line": 78,
-      "line_range": [
-        78,
-        79
-      ],
-      "file_lines": 167,
-      "position_pct": 47,
-      "bucket": "state",
-      "mode": "incorrect",
-      "difficulty": "hard",
-      "scope": "local",
-      "subtype": "swapped_statements",
-      "context_files": [],
-      "original": "        content, reasoning, changes = self.relocate(content, reasoning)\n        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        changes.extend(guard_changes)",
-      "buggy": "content, guard_changes = self.guard_empty(content, reasoning, tool_calls)",
-      "root_cause": "ThinkContentGuard.clean applies the empty-content placeholder before relocating leaked <think> blocks instead of after. A turn whose visible content is only a <think>...</think> block is still non-empty when guard_empty runs, so no placeholder is added; relocate then strips the block, and the client receives empty content, which is exactly what the placeholder exists to prevent. The guard also sees the reasoning from before relocation.",
-      "failing_tests": [
-        "tests/test_change_records.py::test_think_emits_documented_keys",
-        "tests/test_think_cleanup.py::test_relocates_unmatched_opening_tag",
-        "tests/test_think_cleanup.py::test_tags_are_case_insensitive",
-        "tests/test_think_cleanup.py::test_reasoning_tag_variant",
-        "tests/test_think_cleanup.py::test_preserves_existing_reasoning",
-        "tests/test_think_cleanup.py::test_custom_tags",
-        "tests/test_think_cleanup.py::test_think_only_emits_placeholder_not_empty"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "        content, reasoning, changes = self.relocate(content, reasoning)\n        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        changes.extend(guard_changes)\n",
-        "new": "        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        content, reasoning, changes = self.relocate(content, reasoning)\n        changes.extend(guard_changes)\n"
-      },
-      "shown_lines": [
-        {
-          "line": 78,
-          "text": "content, guard_changes = self.guard_empty(content, reasoning, tool_calls)"
-        },
-        {
-          "line": 79,
-          "text": "content, reasoning, changes = self.relocate(content, reasoning)"
-        }
-      ],
-      "signature_range": [
-        61,
-        73
-      ]
-    },
-    {
-      "id": "B17",
-      "file": "source/app/remediation/runaway.py",
-      "line": 73,
-      "line_range": [
-        73,
-        73
-      ],
-      "file_lines": 135,
-      "position_pct": 54,
-      "bucket": "data",
-      "mode": "missing",
-      "difficulty": "easy",
-      "scope": "local",
-      "subtype": "missing_unit_conversion",
-      "context_files": [],
-      "original": "        if self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN:",
-      "buggy": "if self._reasoning_chars >= self.token_threshold:",
-      "root_cause": "RunawayReasoningDetector.check compares the reasoning character count with token_threshold directly, dropping the CHARS_PER_TOKEN conversion. The budget is in tokens and the counter is in characters, so the detector trips at about a quarter of the configured budget and aborts streams that are still well within it.",
-      "failing_tests": [
-        "tests/test_zz_repro.py::test_repro_B17_runaway_budget_counts_tokens_not_characters"
-      ],
-      "validated_by": "repro test (test_zz_repro.py)",
-      "edit": {
-        "old": "        if self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN:\n",
-        "new": "        if self._reasoning_chars >= self.token_threshold:\n"
-      },
-      "shown_lines": [
-        {
-          "line": 73,
-          "text": "if self._reasoning_chars >= self.token_threshold:"
-        }
-      ],
-      "contract": "source/app/remediation/runaway.py: the budget is in tokens (setting runaway_reasoning_token_threshold, verdict text \"reasoning token budget exceeded\") and CHARS_PER_TOKEN converts the character count to tokens (see reasoning_tokens).",
-      "signature_range": [
-        69,
-        70
-      ]
-    },
-    {
-      "id": "B18",
-      "file": "source/app/remediation/stall.py",
-      "line": 167,
-      "line_range": [
-        164,
-        170
-      ],
-      "file_lines": 229,
-      "position_pct": 73,
-      "bucket": "logic",
-      "mode": "missing",
-      "difficulty": "medium",
-      "scope": "local",
-      "subtype": "missing_guard",
-      "context_files": [
-        "source/app/config.py"
-      ],
-      "original": "        gap_deadline = self._last_token + self.gap_seconds\n        if not self.speed_floor_enabled:\n            return gap_deadline\n        return min(gap_deadline, self._speed_floor_deadline())",
-      "buggy": "return min(gap_deadline, self._speed_floor_deadline())",
-      "root_cause": "StallDetector.deadline no longer returns the plain gap deadline when the speed floor is disabled, so the minimum-speed floor is enforced even with stall_speed_floor_enabled=False. Slow but live streams are aborted, and because verdict() still honours the setting, the abort is reported as a token gap that never happened.",
-      "failing_tests": [
-        "tests/test_stall_detector.py::test_speed_floor_disabled_restores_gap_only_behaviour"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "        gap_deadline = self._last_token + self.gap_seconds\n        if not self.speed_floor_enabled:\n            return gap_deadline\n        return min(gap_deadline, self._speed_floor_deadline())\n",
-        "new": "        gap_deadline = self._last_token + self.gap_seconds\n        return min(gap_deadline, self._speed_floor_deadline())\n"
-      },
-      "shown_lines": [
-        {
-          "line": 166,
-          "text": "gap_deadline = self._last_token + self.gap_seconds"
-        },
-        {
-          "line": 167,
-          "text": "return min(gap_deadline, self._speed_floor_deadline())"
-        }
-      ],
-      "signature_range": [
-        162,
-        163
-      ]
-    },
-    {
-      "id": "B19",
-      "file": "source/app/analysis/reader.py",
-      "line": 106,
-      "line_range": [
-        103,
-        113
-      ],
-      "file_lines": 129,
-      "position_pct": 82,
-      "bucket": "error",
-      "mode": "missing",
-      "difficulty": "hard",
-      "scope": "local",
-      "subtype": "missing_except",
-      "context_files": [],
-      "original": "    try:\n        with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n            for line in handle:\n                record = _parse_line(line)\n                if record is not None:\n                    yield _timestamp(record), record\n    except OSError:\n        # A file can vanish between discovery and opening; analysis continues\n        # with whatever remains rather than failing wholesale.\n        return",
-      "buggy": "with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:",
-      "root_cause": "_iter_file no longer catches OSError. A record file that is listed by discover_record_files but vanishes (or becomes unreadable) before it is opened now raises out of the lazy heapq merge, aborting the whole analysis read instead of continuing with the remaining files.",
-      "failing_tests": [
-        "tests/test_analysis_reader.py::test_unreadable_file_does_not_abort_the_read"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "    try:\n        with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n            for line in handle:\n                record = _parse_line(line)\n                if record is not None:\n                    yield _timestamp(record), record\n    except OSError:\n        # A file can vanish between discovery and opening; analysis continues\n        # with whatever remains rather than failing wholesale.\n        return\n",
-        "new": "    with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:\n        for line in handle:\n            record = _parse_line(line)\n            if record is not None:\n                yield _timestamp(record), record\n"
-      },
-      "shown_lines": [
-        {
-          "line": 105,
-          "text": "\"\"\""
-        },
-        {
-          "line": 106,
-          "text": "with path.open(\"r\", encoding=\"utf-8\", errors=\"replace\") as handle:"
-        }
-      ],
-      "signature_range": [
-        100,
-        105
-      ]
-    },
-    {
-      "id": "B20",
-      "file": "source/app/proxy.py",
-      "line": 703,
-      "line_range": [
-        700,
-        704
-      ],
-      "file_lines": 1542,
-      "position_pct": 46,
-      "bucket": "error",
-      "mode": "incorrect",
-      "difficulty": "medium",
-      "scope": "local",
-      "subtype": "leak_on_error",
-      "context_files": [
-        "source/app/pipeline.py"
-      ],
-      "original": "                    try:\n                        status = upstream.status_code\n                        resp_headers = dict(upstream.headers)\n                        resp_body = await upstream.aread()\n                        return status, resp_headers, resp_body\n                    finally:\n                        await upstream.aclose()",
-      "buggy": "                    status = upstream.status_code\n                    resp_headers = dict(upstream.headers)\n                    resp_body = await upstream.aread()\n                    await upstream.aclose()\n                    return status, resp_headers, resp_body",
-      "root_cause": "The buffered path opens the upstream response with client.send(..., stream=True) and must close it. The close now runs only after a successful aread(), so on the failure path the response isn't closed. Whether its connection is freed then depends on the transport: httpcore (the default) closes its own stream when a network error or a cancellation interrupts the read, but an error raised above it, such as a decode error, leaves the response open and its connection out of the pool until garbage collection. The original wrapped the read in try/finally, as the streaming path in pipeline.py still does.",
-      "failing_tests": [
-        "tests/test_zz_repro.py::test_repro_B20_buffered_response_closed_when_read_fails"
-      ],
-      "validated_by": "repro test (tests/test_zz_repro.py)",
-      "edit": {
-        "old": "                    try:\n                        status = upstream.status_code\n                        resp_headers = dict(upstream.headers)\n                        resp_body = await upstream.aread()\n                        return status, resp_headers, resp_body\n                    finally:\n                        await upstream.aclose()\n",
-        "new": "                    status = upstream.status_code\n                    resp_headers = dict(upstream.headers)\n                    resp_body = await upstream.aread()\n                    await upstream.aclose()\n                    return status, resp_headers, resp_body\n"
-      },
-      "shown_lines": [
-        {
-          "line": 702,
-          "text": "resp_body = await upstream.aread()"
-        },
-        {
-          "line": 703,
-          "text": "await upstream.aclose()"
-        }
-      ],
-      "contract": "httpx: a response opened with client.send(..., stream=True) must be closed with aclose(), also when reading it fails. The streaming path in source/app/pipeline.py closes its upstream response in a finally block.",
-      "signature_range": [
-        687,
-        687
-      ]
-    },
-    {
-      "id": "B21",
-      "file": "source/app/remediation/overflow.py",
-      "line": 101,
-      "line_range": [
-        98,
-        101
-      ],
-      "file_lines": 101,
-      "position_pct": 100,
-      "bucket": "data",
-      "mode": "missing",
-      "difficulty": "medium",
-      "scope": "local",
-      "subtype": "missing_length_cap",
-      "context_files": [
-        "source/app/config.py"
-      ],
-      "original": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line, capped at the threshold (guards a single-line blob).\"\"\"\n        line = content.split(\"\\n\", 1)[0]\n        if len(line) > self.threshold:\n            return line[: self.threshold] + \"...\"\n        return line",
-      "buggy": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line of the content.\"\"\"\n        return content.split(\"\\n\", 1)[0]",
-      "root_cause": "MessageOverflowGuard truncates an oversized tool result to its first line, but no longer caps that line at the threshold. A single-line result (minified JSON, a long base64 blob) is its own first line, so it is forwarded whole behind the warning: the guard does nothing for exactly the case it exists for, and the model's context window is still flooded. config.py's message_overflow_truncate states the prefix is 'the first line, capped at the threshold'.",
-      "failing_tests": [
-        "tests/test_overflow.py::test_single_line_blob_capped_at_threshold",
-        "tests/test_prompt_trim_integration.py::test_integration_records_both_prompt_trim_and_overflow"
-      ],
-      "validated_by": "upstream test suite",
-      "edit": {
-        "old": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line, capped at the threshold (guards a single-line blob).\"\"\"\n        line = content.split(\"\\n\", 1)[0]\n        if len(line) > self.threshold:\n            return line[: self.threshold] + \"...\"\n        return line\n",
-        "new": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line of the content.\"\"\"\n        return content.split(\"\\n\", 1)[0]\n"
-      },
-      "shown_lines": [
-        {
-          "line": 100,
-          "text": "\"\"\"First line of the content.\"\"\""
-        },
-        {
-          "line": 101,
-          "text": "return content.split(\"\\n\", 1)[0]"
-        }
-      ],
-      "signature_range": [
-        99,
-        100
-      ]
+     "line": 95,
+     "text": "return diagnosis.retryable and attempt <= self.max_attempts"
     }
-  ],
-  "taxonomy": {
-    "buckets": {
-      "logic": "Logic & control flow",
-      "data": "Data & values",
-      "state": "State & ordering",
-      "error": "Error handling & cleanup"
+   ],
+   "signature_range": [
+    94,
+    94
+   ]
+  },
+  {
+   "id": "B03",
+   "group": "core",
+   "file": "source/app/remediation/verdicts.py",
+   "line": 57,
+   "line_range": [
+    57,
+    57
+   ],
+   "file_lines": 80,
+   "position_pct": 71,
+   "type": "value",
+   "edit_kind": "incorrect",
+   "evidence_scope": "cross-file",
+   "severity_proposed": "medium",
+   "severity_reason": "Stall aborts are an ordinary event, but the damage is confined to record and analysis labels.",
+   "subtype": "producer_consumer_mismatch",
+   "context_files": [
+    "source/app/analysis/classify.py",
+    "source/app/proxy.py"
+   ],
+   "control_files": [
+    "source/app/analysis/cli.py"
+   ],
+   "context_tokens_est": 2579,
+   "control_tokens_est": 2602,
+   "accepted_locations": [
+    {
+     "file": "source/app/analysis/classify.py",
+     "line": 23,
+     "note": "The consumer side of the same mismatch: ABORT_OUTCOMES lists 'stalled', not 'stall_aborted'."
+    }
+   ],
+   "original": "outcome=\"stalled\",",
+   "buggy": "outcome=\"stall_aborted\",",
+   "root_cause": "The STALLED route's outcome label changes from 'stalled' to 'stall_aborted'. The recorder schema and the analysis toolkit (classify.ABORT_OUTCOMES) and telemetry consumers expect 'stalled', so stall aborts are recorded and counted under an unknown outcome and drop out of requests_total{outcome=\"stalled\"}.",
+   "failing_tests": [
+    "tests/test_record_schema.py::test_streaming_abort_record_has_verdict_outcome",
+    "tests/test_verdicts.py::test_telemetry_mapping"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "        outcome=\"stalled\",\n",
+    "new": "        outcome=\"stall_aborted\",\n"
+   },
+   "shown_lines": [
+    {
+     "line": 57,
+     "text": "outcome=\"stall_aborted\","
+    }
+   ],
+   "signature_range": null
+  },
+  {
+   "id": "B06",
+   "group": "core",
+   "file": "source/app/remediation/loop.py",
+   "line": 90,
+   "line_range": [
+    90,
+    90
+   ],
+   "file_lines": 110,
+   "position_pct": 82,
+   "type": "condition",
+   "edit_kind": "incorrect",
+   "evidence_scope": "function",
+   "severity_proposed": "high",
+   "severity_reason": "The loop detector, a core feature, misses any loop that starts after the first window.",
+   "subtype": "wrong_slice",
+   "context_files": [],
+   "original": "window = self._buffer[-self.window_bytes :]",
+   "buggy": "window = self._buffer[: self.window_bytes]",
+   "root_cause": "The compression window is taken from the start of the buffer instead of the most recent window_bytes. Once the stream exceeds window_bytes the detector keeps re-measuring the oldest text, so a loop that begins after the first window is never detected (and a repetitive opening is flagged forever).",
+   "contract": "source/app/remediation/loop.py, _check_window docstring: \"Compression-ratio check over the most recent ``window_bytes``.\"",
+   "failing_tests": [
+    "tests/test_zz_repro.py::test_repro_B06_loop_detected_after_first_window"
+   ],
+   "validated_by": "repro test (tests/test_zz_repro.py)",
+   "solo_detection": null,
+   "edit": {
+    "old": "        window = self._buffer[-self.window_bytes :]\n",
+    "new": "        window = self._buffer[: self.window_bytes]\n"
+   },
+   "shown_lines": [
+    {
+     "line": 90,
+     "text": "window = self._buffer[: self.window_bytes]"
+    }
+   ],
+   "signature_range": [
+    88,
+    89
+   ]
+  },
+  {
+   "id": "B08",
+   "group": "core",
+   "file": "source/app/remediation/context.py",
+   "line": 64,
+   "line_range": [
+    64,
+    64
+   ],
+   "file_lines": 83,
+   "position_pct": 77,
+   "type": "value",
+   "edit_kind": "missing-token",
+   "evidence_scope": "file",
+   "severity_proposed": "medium",
+   "severity_reason": "Only matters when the upstream words its overflow error in a different case than the marker.",
+   "subtype": "missing_normalization",
+   "context_files": [],
+   "original": "        haystack = text.lower()\n        return any(marker in haystack for marker in self.markers)",
+   "buggy": "return any(marker in text for marker in self.markers)",
+   "root_cause": "Markers are lower-cased in __init__ but the haystack is no longer lower-cased, so matching is case-sensitive. Upstream messages like 'Context window exceeded' or 'Maximum context length' are missed and the overflow is retried retry_max_attempts times and returned as a generic 502.",
+   "failing_tests": [
+    "tests/test_context_window.py::test_markers_are_case_insensitive"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "        haystack = text.lower()\n        return any(marker in haystack for marker in self.markers)\n",
+    "new": "        return any(marker in text for marker in self.markers)\n"
+   },
+   "shown_lines": [
+    {
+     "line": 64,
+     "text": "return any(marker in text for marker in self.markers)"
+    }
+   ],
+   "signature_range": [
+    63,
+    63
+   ]
+  },
+  {
+   "id": "B10",
+   "group": "core",
+   "file": "source/app/remediation/tool_call.py",
+   "line": 97,
+   "line_range": [
+    97,
+    97
+   ],
+   "file_lines": 200,
+   "position_pct": 48,
+   "type": "order",
+   "edit_kind": "missing-token",
+   "evidence_scope": "function",
+   "severity_proposed": "medium",
+   "severity_reason": "Only nested truncated tool-call arguments are affected.",
+   "subtype": "missing_reverse",
+   "context_files": [],
+   "original": "for opener in reversed(stack):",
+   "buggy": "for opener in stack:",
+   "root_cause": "Open containers are closed outermost-first instead of innermost-first. For nested truncation such as '{\"a\": [1' the repair produces '{\"a\": [1}]', which is invalid JSON, so repairable tool-call arguments are flagged as unfixable instead of repaired.",
+   "contract": "source/app/remediation/tool_call.py, comment above the closing loop: \"Close open containers innermost-first\".",
+   "failing_tests": [
+    "tests/test_zz_repro.py::test_repro_B10_nested_truncation_is_repaired"
+   ],
+   "validated_by": "repro test (tests/test_zz_repro.py)",
+   "solo_detection": null,
+   "edit": {
+    "old": "    for opener in reversed(stack):\n",
+    "new": "    for opener in stack:\n"
+   },
+   "shown_lines": [
+    {
+     "line": 97,
+     "text": "for opener in stack:"
+    }
+   ],
+   "signature_range": [
+    46,
+    53
+   ]
+  },
+  {
+   "id": "B13",
+   "group": "core",
+   "file": "source/app/analysis/classify.py",
+   "line": 153,
+   "line_range": [
+    153,
+    153
+   ],
+   "file_lines": 295,
+   "position_pct": 52,
+   "type": "order",
+   "edit_kind": "incorrect",
+   "evidence_scope": "function",
+   "severity_proposed": "high",
+   "severity_reason": "Every streamed (raw SSE) record drops out of analysis.",
+   "subtype": "early_return",
+   "context_files": [],
+   "original": "decoded = None",
+   "buggy": "return",
+   "root_cause": "payload_objects returns as soon as the value fails to parse as a single JSON document, instead of falling through to the SSE line-by-line fallback. Recorded bodies stored as raw SSE text (which never parse as one JSON document) yield no objects, breaking decode_body, response_messages, tool_calls and the narrative digest for streamed records.",
+   "failing_tests": [
+    "tests/test_analysis_digests.py::test_narrative_reads_sse_response_bodies",
+    "tests/test_analysis_filters.py::test_payload_objects_accepts_objects_lists_and_sse"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "    except (json.JSONDecodeError, ValueError):\n        decoded = None\n    if decoded is not None:\n",
+    "new": "    except (json.JSONDecodeError, ValueError):\n        return\n    if decoded is not None:\n"
+   },
+   "shown_lines": [
+    {
+     "line": 153,
+     "text": "return"
+    }
+   ],
+   "signature_range": [
+    133,
+    139
+   ]
+  },
+  {
+   "id": "B14",
+   "group": "core",
+   "file": "source/app/remediation/deadlines.py",
+   "line": 62,
+   "line_range": [
+    62,
+    62
+   ],
+   "file_lines": 62,
+   "position_pct": 100,
+   "type": "value",
+   "edit_kind": "incorrect",
+   "evidence_scope": "function",
+   "severity_proposed": "medium",
+   "severity_reason": "A total-deadline expiry is handled, but under the wrong label.",
+   "subtype": "sibling_exception",
+   "context_files": [],
+   "original": "raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc",
+   "buggy": "raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc",
+   "root_cause": "wait_for_total raises HeaderTimeoutError instead of TotalDeadlineError, so a total-deadline expiry is recorded and reported with reason 'header_timeout', mislabelling why the attempt died.",
+   "failing_tests": [
+    "tests/test_streaming_deadlines.py::test_total_deadline_aborts_trickling_stream",
+    "tests/test_streaming_deadlines.py::test_wait_for_total_converts_timeout"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "        raise TotalDeadlineError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n",
+    "new": "        raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc\n"
+   },
+   "shown_lines": [
+    {
+     "line": 62,
+     "text": "raise HeaderTimeoutError(f\"total exchange deadline {timeout:g}s exceeded\") from exc"
+    }
+   ],
+   "signature_range": [
+    57,
+    58
+   ]
+  },
+  {
+   "id": "B15",
+   "group": "low-severity",
+   "file": "source/app/telemetry.py",
+   "line": 113,
+   "line_range": [
+    110,
+    116
+   ],
+   "file_lines": 178,
+   "position_pct": 63,
+   "type": "missing-step",
+   "edit_kind": "missing-statement",
+   "evidence_scope": "file",
+   "severity_proposed": "low",
+   "severity_reason": "A stale timestamp next to upstream_down=false; the next outage overwrites it.",
+   "subtype": "missing_reset",
+   "context_files": [
+    "source/app/main.py"
+   ],
+   "control_files": [
+    "source/app/analysis/projection.py"
+   ],
+   "context_tokens_est": 501,
+   "control_tokens_est": 405,
+   "original": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            elif not down:\n                self._upstream_down_since = None\n            self._upstream_down = down",
+   "buggy": "self._upstream_down = down",
+   "root_cause": "Telemetry.set_upstream_down no longer clears _upstream_down_since when the upstream recovers. The gauge flips back to up, but the 'down since' timestamp from the old outage stays set, so the JSON /metrics exposition reports upstream_down=false together with a stale upstream_down_since until the next outage overwrites it.",
+   "failing_tests": [
+    "tests/test_telemetry.py::test_upstream_down_gauge_transitions"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            elif not down:\n                self._upstream_down_since = None\n            self._upstream_down = down\n",
+    "new": "            if down and not self._upstream_down:\n                self._upstream_down_since = time.time()\n            self._upstream_down = down\n"
+   },
+   "shown_lines": [
+    {
+     "line": 112,
+     "text": "self._upstream_down_since = time.time()"
     },
-    "modes": {
-      "incorrect": "the code is there but wrong",
-      "missing": "code that should be there is absent"
+    {
+     "line": 113,
+     "text": "self._upstream_down = down"
+    }
+   ],
+   "signature_range": [
+    108,
+    109
+   ]
+  },
+  {
+   "id": "B16",
+   "group": "core",
+   "file": "source/app/remediation/think.py",
+   "line": 78,
+   "line_range": [
+    78,
+    79
+   ],
+   "file_lines": 167,
+   "position_pct": 47,
+   "type": "order",
+   "edit_kind": "incorrect",
+   "evidence_scope": "function",
+   "severity_proposed": "medium",
+   "severity_reason": "Only a reply that is nothing but a leaked think block is affected.",
+   "subtype": "swapped_statements",
+   "context_files": [],
+   "original": "        content, reasoning, changes = self.relocate(content, reasoning)\n        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        changes.extend(guard_changes)",
+   "buggy": "content, guard_changes = self.guard_empty(content, reasoning, tool_calls)",
+   "root_cause": "ThinkContentGuard.clean applies the empty-content placeholder before relocating leaked <think> blocks instead of after. A turn whose visible content is only a <think>...</think> block is still non-empty when guard_empty runs, so no placeholder is added; relocate then strips the block, and the client receives empty content, which is exactly what the placeholder exists to prevent. The guard also sees the reasoning from before relocation.",
+   "failing_tests": [
+    "tests/test_change_records.py::test_think_emits_documented_keys",
+    "tests/test_think_cleanup.py::test_relocates_unmatched_opening_tag",
+    "tests/test_think_cleanup.py::test_tags_are_case_insensitive",
+    "tests/test_think_cleanup.py::test_reasoning_tag_variant",
+    "tests/test_think_cleanup.py::test_preserves_existing_reasoning",
+    "tests/test_think_cleanup.py::test_custom_tags",
+    "tests/test_think_cleanup.py::test_think_only_emits_placeholder_not_empty"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "        content, reasoning, changes = self.relocate(content, reasoning)\n        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        changes.extend(guard_changes)\n",
+    "new": "        content, guard_changes = self.guard_empty(content, reasoning, tool_calls)\n        content, reasoning, changes = self.relocate(content, reasoning)\n        changes.extend(guard_changes)\n"
+   },
+   "shown_lines": [
+    {
+     "line": 78,
+     "text": "content, guard_changes = self.guard_empty(content, reasoning, tool_calls)"
     },
-    "difficulties": {
-      "easy": "the evidence is within a few lines, the code looks wrong on its own, and it breaks on ordinary inputs",
-      "medium": "needs reasoning across functions in the same file, or it only breaks on an edge case",
-      "hard": "the code looks correct on its own; seeing the bug needs a contract stated in another file, or reasoning about time, ordering or concurrency"
+    {
+     "line": 79,
+     "text": "content, reasoning, changes = self.relocate(content, reasoning)"
+    }
+   ],
+   "signature_range": [
+    61,
+    73
+   ]
+  },
+  {
+   "id": "B17",
+   "group": "core",
+   "file": "source/app/remediation/runaway.py",
+   "line": 73,
+   "line_range": [
+    73,
+    73
+   ],
+   "file_lines": 135,
+   "position_pct": 54,
+   "type": "value",
+   "edit_kind": "missing-token",
+   "evidence_scope": "file",
+   "severity_proposed": "high",
+   "severity_reason": "The runaway detector trips at a quarter of its budget on ordinary reasoning.",
+   "subtype": "missing_unit_conversion",
+   "context_files": [],
+   "original": "        if self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN:",
+   "buggy": "if self._reasoning_chars >= self.token_threshold:",
+   "root_cause": "RunawayReasoningDetector.check compares the reasoning character count with token_threshold directly, dropping the CHARS_PER_TOKEN conversion. The budget is in tokens and the counter is in characters, so the detector trips at about a quarter of the configured budget and aborts streams that are still well within it.",
+   "contract": "source/app/remediation/runaway.py: the budget is in tokens (setting runaway_reasoning_token_threshold, verdict text \"reasoning token budget exceeded\") and CHARS_PER_TOKEN converts the character count to tokens (see reasoning_tokens).",
+   "failing_tests": [
+    "tests/test_zz_repro.py::test_repro_B17_runaway_budget_counts_tokens_not_characters"
+   ],
+   "validated_by": "repro test (test_zz_repro.py)",
+   "solo_detection": null,
+   "edit": {
+    "old": "        if self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN:\n",
+    "new": "        if self._reasoning_chars >= self.token_threshold:\n"
+   },
+   "shown_lines": [
+    {
+     "line": 73,
+     "text": "if self._reasoning_chars >= self.token_threshold:"
+    }
+   ],
+   "signature_range": [
+    69,
+    70
+   ]
+  },
+  {
+   "id": "B18",
+   "group": "core",
+   "file": "source/app/remediation/stall.py",
+   "line": 167,
+   "line_range": [
+    164,
+    170
+   ],
+   "file_lines": 229,
+   "position_pct": 73,
+   "type": "missing-step",
+   "edit_kind": "missing-statement",
+   "evidence_scope": "file",
+   "severity_proposed": "medium",
+   "severity_reason": "Only when the operator has disabled the speed floor.",
+   "subtype": "missing_guard",
+   "context_files": [
+    "source/app/config.py"
+   ],
+   "control_files": [
+    "source/app/analysis/digests.py"
+   ],
+   "context_tokens_est": 7558,
+   "control_tokens_est": 6941,
+   "original": "        gap_deadline = self._last_token + self.gap_seconds\n        if not self.speed_floor_enabled:\n            return gap_deadline\n        return min(gap_deadline, self._speed_floor_deadline())",
+   "buggy": "return min(gap_deadline, self._speed_floor_deadline())",
+   "root_cause": "StallDetector.deadline no longer returns the plain gap deadline when the speed floor is disabled, so the minimum-speed floor is enforced even with stall_speed_floor_enabled=False. Slow but live streams are aborted, and because verdict() still honours the setting, the abort is reported as a token gap that never happened.",
+   "failing_tests": [
+    "tests/test_stall_detector.py::test_speed_floor_disabled_restores_gap_only_behaviour"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "        gap_deadline = self._last_token + self.gap_seconds\n        if not self.speed_floor_enabled:\n            return gap_deadline\n        return min(gap_deadline, self._speed_floor_deadline())\n",
+    "new": "        gap_deadline = self._last_token + self.gap_seconds\n        return min(gap_deadline, self._speed_floor_deadline())\n"
+   },
+   "shown_lines": [
+    {
+     "line": 166,
+     "text": "gap_deadline = self._last_token + self.gap_seconds"
     },
-    "scopes": {
-      "local": "everything needed to see the bug is in its own file",
-      "cross-file": "seeing the bug needs a contract that is stated only in another file"
+    {
+     "line": 167,
+     "text": "return min(gap_deadline, self._speed_floor_deadline())"
+    }
+   ],
+   "signature_range": [
+    162,
+    163
+   ]
+  },
+  {
+   "id": "B20",
+   "group": "low-severity",
+   "file": "source/app/proxy.py",
+   "line": 703,
+   "line_range": [
+    700,
+    704
+   ],
+   "file_lines": 1542,
+   "position_pct": 46,
+   "type": "order",
+   "edit_kind": "incorrect",
+   "evidence_scope": "external",
+   "severity_proposed": "low",
+   "severity_reason": "By the root cause's own account the default transport frees the connection on network errors and cancellation; the leak needs an error above the transport and lasts until garbage collection.",
+   "subtype": "leak_on_error",
+   "context_files": [
+    "source/app/pipeline.py"
+   ],
+   "control_files": [
+    "source/app/analysis/cli.py"
+   ],
+   "context_tokens_est": 3832,
+   "control_tokens_est": 2602,
+   "original": "                    try:\n                        status = upstream.status_code\n                        resp_headers = dict(upstream.headers)\n                        resp_body = await upstream.aread()\n                        return status, resp_headers, resp_body\n                    finally:\n                        await upstream.aclose()",
+   "buggy": "                    status = upstream.status_code\n                    resp_headers = dict(upstream.headers)\n                    resp_body = await upstream.aread()\n                    await upstream.aclose()\n                    return status, resp_headers, resp_body",
+   "root_cause": "The buffered path opens the upstream response with client.send(..., stream=True) and must close it. The close now runs only after a successful aread(), so on the failure path the response isn't closed. Whether its connection is freed then depends on the transport: httpcore (the default) closes its own stream when a network error or a cancellation interrupts the read, but an error raised above it, such as a decode error, leaves the response open and its connection out of the pool until garbage collection. The original wrapped the read in try/finally, as the streaming path in pipeline.py still does.",
+   "contract": "httpx: a response opened with client.send(..., stream=True) must be closed with aclose(), also when reading it fails. The streaming path in source/app/pipeline.py closes its upstream response in a finally block.",
+   "failing_tests": [
+    "tests/test_zz_repro.py::test_repro_B20_buffered_response_closed_when_read_fails"
+   ],
+   "validated_by": "repro test (tests/test_zz_repro.py)",
+   "solo_detection": null,
+   "edit": {
+    "old": "                    try:\n                        status = upstream.status_code\n                        resp_headers = dict(upstream.headers)\n                        resp_body = await upstream.aread()\n                        return status, resp_headers, resp_body\n                    finally:\n                        await upstream.aclose()\n",
+    "new": "                    status = upstream.status_code\n                    resp_headers = dict(upstream.headers)\n                    resp_body = await upstream.aread()\n                    await upstream.aclose()\n                    return status, resp_headers, resp_body\n"
+   },
+   "shown_lines": [
+    {
+     "line": 702,
+     "text": "resp_body = await upstream.aread()"
     },
-    "context_files": "Files that help understand a bug (callers, settings, code that states or follows its contract). Listing a file does not make a bug cross-file: scope says where the contract is stated.",
-    "scoring": "Tier 1: a finding counts if it names the bug's file and a line inside line_range: the exact line for single-line and token-level bugs, any changed line for multi-line edits, and for statement-level omissions within 3 lines of the gap (or of the block the missing code should surround, for B19). Tier 2: tier 1, or a line of the enclosing function's signature and docstring (signature_range; null for module-level code such as B03). Manual: findings judged by hand against root_cause, at any line.",
-    "shown_lines": "Lines that must all have been shown to the reviewer for bug_lines_shown to be true: the buggy line(s), or for a statement-level omission the lines either side of the gap.",
-    "rationale": "See ../rationale.md (Bug suite).",
-    "subtype": "A short free-text tag naming the specific bug; not a fixed list.",
-    "contract": "For bugs caught only by a repro test: the contract stated in the code itself that the bug breaks and the repro test checks."
+    {
+     "line": 703,
+     "text": "await upstream.aclose()"
+    }
+   ],
+   "signature_range": [
+    687,
+    687
+   ]
+  },
+  {
+   "id": "B21",
+   "group": "core",
+   "file": "source/app/remediation/overflow.py",
+   "line": 101,
+   "line_range": [
+    98,
+    101
+   ],
+   "file_lines": 101,
+   "position_pct": 100,
+   "type": "missing-step",
+   "edit_kind": "missing-statement",
+   "evidence_scope": "file",
+   "severity_proposed": "medium",
+   "severity_reason": "Only a single-line oversized tool result is affected.",
+   "subtype": "missing_length_cap",
+   "context_files": [
+    "source/app/config.py"
+   ],
+   "control_files": [
+    "source/app/analysis/digests.py"
+   ],
+   "context_tokens_est": 7558,
+   "control_tokens_est": 6941,
+   "original": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line, capped at the threshold (guards a single-line blob).\"\"\"\n        line = content.split(\"\\n\", 1)[0]\n        if len(line) > self.threshold:\n            return line[: self.threshold] + \"...\"\n        return line",
+   "buggy": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line of the content.\"\"\"\n        return content.split(\"\\n\", 1)[0]",
+   "root_cause": "MessageOverflowGuard truncates an oversized tool result to its first line, but no longer caps that line at the threshold. A single-line result (minified JSON, a long base64 blob) is its own first line, so it is forwarded whole behind the warning: the guard does nothing for exactly the case it exists for, and the model's context window is still flooded. config.py's message_overflow_truncate states the prefix is 'the first line, capped at the threshold'.",
+   "failing_tests": [
+    "tests/test_overflow.py::test_single_line_blob_capped_at_threshold",
+    "tests/test_prompt_trim_integration.py::test_integration_records_both_prompt_trim_and_overflow"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line, capped at the threshold (guards a single-line blob).\"\"\"\n        line = content.split(\"\\n\", 1)[0]\n        if len(line) > self.threshold:\n            return line[: self.threshold] + \"...\"\n        return line\n",
+    "new": "    def _bounded_prefix(self, content: str) -> str:\n        \"\"\"First line of the content.\"\"\"\n        return content.split(\"\\n\", 1)[0]\n"
+   },
+   "shown_lines": [
+    {
+     "line": 100,
+     "text": "\"\"\"First line of the content.\"\"\""
+    },
+    {
+     "line": 101,
+     "text": "return content.split(\"\\n\", 1)[0]"
+    }
+   ],
+   "signature_range": [
+    99,
+    100
+   ]
+  },
+  {
+   "id": "B22",
+   "group": "core",
+   "file": "source/app/telemetry.py",
+   "line": 32,
+   "line_range": [
+    32,
+    32
+   ],
+   "file_lines": 180,
+   "position_pct": 18,
+   "type": "value",
+   "edit_kind": "incorrect",
+   "evidence_scope": "cross-file",
+   "severity_proposed": "medium",
+   "severity_reason": "A real counter is never exported to Prometheus; requests are unaffected.",
+   "subtype": "metric_name_mismatch",
+   "context_files": [
+    "source/app/remediation/verdicts.py",
+    "source/app/proxy.py"
+   ],
+   "control_files": [
+    "source/app/remediation/retry.py"
+   ],
+   "context_tokens_est": 742,
+   "control_tokens_est": 777,
+   "accepted_locations": [
+    {
+     "file": "source/app/remediation/verdicts.py",
+     "line": 67,
+     "note": "The producer side of the same mismatch: the route's abort_metric is 'runaway_reasoning_aborts_total'."
+    }
+   ],
+   "original": "\"runaway_reasoning_aborts_total\": (",
+   "buggy": "\"runaway_aborts_total\": (",
+   "root_cause": "The _METRICS registry declares the runaway-reasoning abort counter as 'runaway_aborts_total'. The counter the proxy increments is the verdict route's abort_metric, 'runaway_reasoning_aborts_total' (verdicts.py; proxy.py calls telemetry.incr(route.abort_metric)). render_prometheus renders only the names in _METRICS and looks each one up among the counters, so the Prometheus exposition reports 'runaway_aborts_total 0' forever and never exports the counter that is incremented. The JSON snapshot still shows the real name, so the two expositions disagree.",
+   "failing_tests": [
+    "tests/test_telemetry.py::test_prometheus_rendering",
+    "tests/test_telemetry.py::test_runaway_reasoning_aborts_exposition"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "    \"runaway_reasoning_aborts_total\": (\n",
+    "new": "    \"runaway_aborts_total\": (\n"
+   },
+   "shown_lines": [
+    {
+     "line": 32,
+     "text": "\"runaway_aborts_total\": ("
+    }
+   ],
+   "signature_range": null
+  },
+  {
+   "id": "B23",
+   "group": "core",
+   "file": "source/app/analysis/reader.py",
+   "line": 87,
+   "line_range": [
+    87,
+    87
+   ],
+   "file_lines": 134,
+   "position_pct": 65,
+   "type": "missing-step",
+   "edit_kind": "missing-token",
+   "evidence_scope": "file",
+   "severity_proposed": "medium",
+   "severity_reason": "Only a record file holding a JSON line that is not an object; then the whole read aborts.",
+   "subtype": "missing_type_guard",
+   "context_files": [],
+   "original": "return record if isinstance(record, dict) else None",
+   "buggy": "return record",
+   "root_cause": "_parse_line returns whatever JSON value a line holds, not only JSON objects. A line that is valid JSON but not an object (a number, a string, a list) is passed on, and _iter_file then calls _timestamp(record), which does record.get(...): that raises AttributeError and aborts the whole read. The module's contract is that any line that is not a JSON object is skipped.",
+   "failing_tests": [
+    "tests/test_analysis_reader.py::test_corrupt_blank_and_non_object_lines_are_skipped"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "    return record if isinstance(record, dict) else None\n",
+    "new": "    return record\n"
+   },
+   "shown_lines": [
+    {
+     "line": 87,
+     "text": "return record"
+    }
+   ],
+   "signature_range": [
+    78,
+    79
+   ]
+  },
+  {
+   "id": "B24",
+   "group": "core",
+   "file": "source/app/proxy.py",
+   "line": 353,
+   "line_range": [
+    353,
+    353
+   ],
+   "file_lines": 1544,
+   "position_pct": 23,
+   "type": "condition",
+   "edit_kind": "incorrect",
+   "evidence_scope": "function",
+   "severity_proposed": "high",
+   "severity_reason": "Every upstream HTTP error on the streaming path reaches the client with hop-by-hop and stale length headers.",
+   "subtype": "de_morgan_or",
+   "context_files": [],
+   "original": "        if k.lower() not in HOP_BY_HOP_HEADERS and k.lower() not in _OWNED_RESPONSE_HEADERS\n    }\n    return out, content_type",
+   "buggy": "if k.lower() not in HOP_BY_HOP_HEADERS or k.lower() not in _OWNED_RESPONSE_HEADERS",
+   "root_cause": "_filtered_headers keeps a header unless it is in both sets: 'not in HOP_BY_HOP_HEADERS or not in _OWNED_RESPONSE_HEADERS' is true for every header that is missing from at least one of them, and the two sets are disjoint, so nothing is stripped. The helper builds the client-facing headers for upstream HTTP-error and context-window pass-through responses, which now carry the upstream's hop-by-hop headers (connection, transfer-encoding, ...) and its content-length and content-type.",
+   "failing_tests": [
+    "tests/test_proxy_buffered.py::test_filtered_headers_strips_hop_by_hop_and_owned"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "        if k.lower() not in HOP_BY_HOP_HEADERS and k.lower() not in _OWNED_RESPONSE_HEADERS\n    }\n    return out, content_type\n",
+    "new": "        if k.lower() not in HOP_BY_HOP_HEADERS or k.lower() not in _OWNED_RESPONSE_HEADERS\n    }\n    return out, content_type\n"
+   },
+   "shown_lines": [
+    {
+     "line": 353,
+     "text": "if k.lower() not in HOP_BY_HOP_HEADERS or k.lower() not in _OWNED_RESPONSE_HEADERS"
+    }
+   ],
+   "signature_range": [
+    347,
+    348
+   ]
+  },
+  {
+   "id": "B25",
+   "group": "extra",
+   "file": "source/app/remediation/loop_retry.py",
+   "line": 58,
+   "line_range": [
+    58,
+    58
+   ],
+   "file_lines": 84,
+   "position_pct": 69,
+   "type": "condition",
+   "edit_kind": "incorrect",
+   "evidence_scope": "cross-file",
+   "severity_proposed": "medium",
+   "severity_reason": "Only a runaway-reasoning verdict that outlasts the runaway rung's own attempts.",
+   "subtype": "wrong_enum_comparison",
+   "context_files": [
+    "source/app/remediation/base.py"
+   ],
+   "control_files": [
+    "source/app/telemetry.py"
+   ],
+   "context_tokens_est": 2077,
+   "control_tokens_est": 1816,
+   "original": "return turn.verdict is not None and turn.verdict.kind == VerdictKind.LOOP",
+   "buggy": "return turn.verdict is not None and turn.verdict.kind != VerdictKind.STALLED",
+   "root_cause": "LoopRetryPolicy.applies fires on any verdict that is not a stall. VerdictKind (base.py) has three members, LOOP, STALLED and RUNAWAY_REASONING, so the rung also triggers on a runaway-reasoning verdict. Once the runaway rung has used its own attempts, a runaway abort is re-submitted with varied sampling as if it were a loop, and recorded as a loop-retry pass, instead of being aborted.",
+   "contract": "LoopRetryPolicy.applies's own docstring: the trigger is 'a ``loop`` verdict (not a stall)'. VerdictKind (base.py) has a third member, RUNAWAY_REASONING, which is not a loop.",
+   "failing_tests": [
+    "tests/test_zz_repro.py::test_repro_B25_loop_retry_fires_only_on_a_loop_verdict"
+   ],
+   "validated_by": "repro test (tests/test_zz_repro.py)",
+   "solo_detection": null,
+   "edit": {
+    "old": "        return turn.verdict is not None and turn.verdict.kind == VerdictKind.LOOP\n",
+    "new": "        return turn.verdict is not None and turn.verdict.kind != VerdictKind.STALLED\n"
+   },
+   "shown_lines": [
+    {
+     "line": 58,
+     "text": "return turn.verdict is not None and turn.verdict.kind != VerdictKind.STALLED"
+    }
+   ],
+   "signature_range": [
+    56,
+    57
+   ]
+  },
+  {
+   "id": "B26",
+   "group": "extra",
+   "file": "source/app/proxy.py",
+   "line": 871,
+   "line_range": [
+    871,
+    871
+   ],
+   "file_lines": 1544,
+   "position_pct": 56,
+   "type": "value",
+   "edit_kind": "incorrect",
+   "evidence_scope": "cross-file",
+   "severity_proposed": "high",
+   "severity_reason": "The empty-stop remediation never fires: a whole feature is silently off.",
+   "subtype": "swapped_unpack",
+   "context_files": [
+    "source/app/remediation/empty_stop.py"
+   ],
+   "control_files": [
+    "source/app/analysis/reader.py"
+   ],
+   "context_tokens_est": 1280,
+   "control_tokens_est": 1193,
+   "original": "reasoning_tokens, text_tokens = token_counts(result.meta)",
+   "buggy": "text_tokens, reasoning_tokens = token_counts(result.meta)",
+   "root_cause": "_forward_streaming unpacks token_counts(result.meta) in the wrong order. token_counts (empty_stop.py) returns (reasoning_tokens, text_tokens); the proxy binds them to text_tokens, reasoning_tokens, so the Turn carries the two counts swapped. EmptyStopPolicy.should_nudge requires reasoning_tokens > 0 and text_tokens == 0; with the values swapped a real silent empty stop never matches, so the empty-stop re-prompt never fires.",
+   "failing_tests": [
+    "tests/test_empty_stop.py::test_empty_stop_budget_exhausted_falls_back_to_placeholder",
+    "tests/test_empty_stop.py::test_empty_stop_is_reprompted_and_returns_answer",
+    "tests/test_remediation_caps.py::test_rounds_cap_stops_repeated_rung_before_per_rung_budget",
+    "tests/test_remediation_caps.py::test_time_cap_stops_repeated_rung_via_short_budget"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "            reasoning_tokens, text_tokens = token_counts(result.meta)\n",
+    "new": "            text_tokens, reasoning_tokens = token_counts(result.meta)\n"
+   },
+   "shown_lines": [
+    {
+     "line": 871,
+     "text": "text_tokens, reasoning_tokens = token_counts(result.meta)"
+    }
+   ],
+   "signature_range": [
+    803,
+    834
+   ]
+  },
+  {
+   "id": "B27",
+   "group": "extra",
+   "file": "source/app/remediation/coast.py",
+   "line": 120,
+   "line_range": [
+    120,
+    120
+   ],
+   "file_lines": 124,
+   "position_pct": 97,
+   "type": "missing-step",
+   "edit_kind": "missing-token",
+   "evidence_scope": "file",
+   "severity_proposed": "medium",
+   "severity_reason": "The caller's request is modified; visible when the rung fires more than once.",
+   "subtype": "missing_copy",
+   "context_files": [],
+   "original": "        messages = list(body.get(\"messages\") or [])\n        messages.append({\"role\": \"assistant\", \"content\": turn.content})",
+   "buggy": "messages = body.get(\"messages\") or []",
+   "root_cause": "CoastPolicy.apply appends to the request's own messages list. dict(request_body) is a shallow copy, so body.get('messages') is the caller's list; without list(...) the replayed assistant turn and the re-prompt are appended to the input request body too. The class contract is that apply works on a copy 'without mutating the input'.",
+   "failing_tests": [
+    "tests/test_coast.py::test_apply_replays_coast_turn_and_appends_nudge"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "        messages = list(body.get(\"messages\") or [])\n        messages.append({\"role\": \"assistant\", \"content\": turn.content})\n",
+    "new": "        messages = body.get(\"messages\") or []\n        messages.append({\"role\": \"assistant\", \"content\": turn.content})\n"
+   },
+   "shown_lines": [
+    {
+     "line": 120,
+     "text": "messages = body.get(\"messages\") or []"
+    }
+   ],
+   "signature_range": [
+    110,
+    118
+   ]
+  },
+  {
+   "id": "B28",
+   "group": "extra",
+   "file": "source/app/analysis/reader.py",
+   "line": 62,
+   "line_range": [
+    62,
+    62
+   ],
+   "file_lines": 134,
+   "position_pct": 46,
+   "type": "value",
+   "edit_kind": "incorrect",
+   "evidence_scope": "file",
+   "severity_proposed": "high",
+   "severity_reason": "Every analysis silently ignores the rotated history.",
+   "subtype": "wrong_path_attribute",
+   "context_files": [
+    "source/app/recorder.py"
+   ],
+   "control_files": [
+    "source/app/remediation/context.py"
+   ],
+   "context_tokens_est": 857,
+   "control_tokens_est": 820,
+   "original": "prefix = f\"{live.stem}-\"",
+   "buggy": "prefix = f\"{live.name}-\"",
+   "root_cause": "discover_record_files builds the rotated-file prefix from live.name ('records.jsonl-') instead of live.stem ('records-'). Rotated files are named records-<timestamp>.jsonl, so no rotated file's stem starts with the prefix and none is discovered: every analysis reads only the live file and silently drops the rotated history.",
+   "failing_tests": [
+    "tests/test_analysis_reader.py::test_hand_renamed_rotated_file_is_still_read",
+    "tests/test_analysis_reader.py::test_merge_by_timestamp_handles_clock_skew_between_files",
+    "tests/test_analysis_reader.py::test_reads_rotated_and_live_files_in_chronological_order",
+    "tests/test_analysis_reader.py::test_rotated_files_are_sorted_by_timestamp_suffix",
+    "tests/test_analysis_reader.py::test_unrelated_files_next_to_the_recording_are_ignored"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "        prefix = f\"{live.stem}-\"\n",
+    "new": "        prefix = f\"{live.name}-\"\n"
+   },
+   "shown_lines": [
+    {
+     "line": 62,
+     "text": "prefix = f\"{live.name}-\""
+    }
+   ],
+   "signature_range": [
+    48,
+    53
+   ]
+  },
+  {
+   "id": "B29",
+   "group": "extra",
+   "file": "source/app/pipeline.py",
+   "line": 80,
+   "line_range": [
+    77,
+    83
+   ],
+   "file_lines": 360,
+   "position_pct": 22,
+   "type": "missing-step",
+   "edit_kind": "missing-statement",
+   "evidence_scope": "function",
+   "severity_proposed": "high",
+   "severity_reason": "Ordinary streams lose role, finish_reason or usage whenever a later chunk omits them.",
+   "subtype": "missing_none_guard",
+   "context_files": [],
+   "original": "        if value is not None:\n            meta[key] = value",
+   "buggy": "meta[key] = value",
+   "root_cause": "_merge_meta copies every field of a chunk's metadata, None included. _extract_stream_chunk returns all six keys for every chunk, with None for the ones the chunk does not carry, so each later chunk erases what earlier chunks set: role (only in the first delta), and finish_reason or usage whenever a later chunk omits them. The docstring's contract is to merge only non-None fields.",
+   "failing_tests": [
+    "tests/test_empty_stop.py::test_empty_stop_budget_exhausted_falls_back_to_placeholder",
+    "tests/test_empty_stop.py::test_empty_stop_is_reprompted_and_returns_answer",
+    "tests/test_proxy_buffered.py::test_streaming_valid_reasoning_tools_and_usage_preserved[False]",
+    "tests/test_remediation_caps.py::test_rounds_cap_stops_repeated_rung_before_per_rung_budget",
+    "tests/test_remediation_caps.py::test_time_cap_stops_repeated_rung_via_short_budget"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "        if value is not None:\n            meta[key] = value\n",
+    "new": "        meta[key] = value\n"
+   },
+   "shown_lines": [
+    {
+     "line": 79,
+     "text": "for key, value in chunk_meta.items():"
+    },
+    {
+     "line": 80,
+     "text": "meta[key] = value"
+    }
+   ],
+   "signature_range": [
+    77,
+    78
+   ]
+  },
+  {
+   "id": "B30",
+   "group": "extra",
+   "file": "source/app/recorder.py",
+   "line": 33,
+   "line_range": [
+    33,
+    37
+   ],
+   "file_lines": 88,
+   "position_pct": 38,
+   "type": "order",
+   "edit_kind": "incorrect",
+   "evidence_scope": "function",
+   "severity_proposed": "medium",
+   "severity_reason": "Only with recording disabled; then a directory is created, or startup fails on a read-only filesystem.",
+   "subtype": "hoisted_statement",
+   "context_files": [],
+   "original": "        if not self.enabled:\n            # Disabled recording must not touch the filesystem: no directory\n            # creation and no rotation. ``record`` is a no-op.\n            return\n        self.path.parent.mkdir(parents=True, exist_ok=True)\n        self._rotate_existing()",
+   "buggy": "self.path.parent.mkdir(parents=True, exist_ok=True)",
+   "root_cause": "Recorder.__init__ creates the record directory before it checks enabled. A disabled recorder must not touch the filesystem, but mkdir(parents=True) now runs first, so a gateway started with recording disabled still creates the data directory, and fails at startup if it cannot (for example on a read-only filesystem).",
+   "contract": "The comment in Recorder.__init__: 'Disabled recording must not touch the filesystem: no directory creation and no rotation.'",
+   "failing_tests": [
+    "tests/test_zz_repro.py::test_repro_B30_disabled_recorder_does_not_create_its_directory"
+   ],
+   "validated_by": "repro test (tests/test_zz_repro.py)",
+   "solo_detection": null,
+   "edit": {
+    "old": "        if not self.enabled:\n            # Disabled recording must not touch the filesystem: no directory\n            # creation and no rotation. ``record`` is a no-op.\n            return\n        self.path.parent.mkdir(parents=True, exist_ok=True)\n        self._rotate_existing()\n",
+    "new": "        self.path.parent.mkdir(parents=True, exist_ok=True)\n        if not self.enabled:\n            # Disabled recording must not touch the filesystem: no directory\n            # creation and no rotation. ``record`` is a no-op.\n            return\n        self._rotate_existing()\n"
+   },
+   "shown_lines": [
+    {
+     "line": 33,
+     "text": "self.path.parent.mkdir(parents=True, exist_ok=True)"
+    },
+    {
+     "line": 34,
+     "text": "if not self.enabled:"
+    },
+    {
+     "line": 35,
+     "text": "# Disabled recording must not touch the filesystem: no directory"
+    },
+    {
+     "line": 36,
+     "text": "# creation and no rotation. ``record`` is a no-op."
+    },
+    {
+     "line": 37,
+     "text": "return"
+    }
+   ],
+   "signature_range": [
+    27,
+    27
+   ]
+  },
+  {
+   "id": "B31",
+   "group": "extra",
+   "file": "source/app/telemetry.py",
+   "line": 122,
+   "line_range": [
+    122,
+    122
+   ],
+   "file_lines": 180,
+   "position_pct": 68,
+   "type": "condition",
+   "edit_kind": "incorrect",
+   "evidence_scope": "function",
+   "severity_proposed": "high",
+   "severity_reason": "The JSON /metrics endpoint fails as soon as a counter has a single labelled series.",
+   "subtype": "and_or_swap",
+   "context_files": [],
+   "original": "if len(buckets) == 1 and () in buckets:",
+   "buggy": "if len(buckets) == 1 or () in buckets:",
+   "root_cause": "_counters_snapshot takes the bare-value branch when a counter has exactly one series or has an unlabelled series, and that branch reads buckets[()]. A counter with a single labelled series (requests_total{outcome=\"success\"} after the first request) has no () key, so snapshot() raises KeyError and the JSON /metrics response fails. A counter with both an unlabelled and labelled series reports only the unlabelled value.",
+   "failing_tests": [
+    "tests/test_extract.py::test_extract_active_watchdog_abort_increments_telemetry",
+    "tests/test_extract.py::test_extract_read_exec_watchdog_abort_increments_telemetry",
+    "tests/test_extract.py::test_watchdog_abort_with_unseeded_extraction_leaves_counter_unchanged",
+    "tests/test_extract.py::test_watchdog_abort_without_extraction_leaves_counter_unchanged",
+    "tests/test_main.py::test_metrics_returns_json_when_accept_is_json",
+    "tests/test_prompt_trim_integration.py::test_integration_disabled_and_no_match_forward_identical_bytes",
+    "tests/test_prompt_trim_integration.py::test_integration_dry_run_forwards_original_bytes_and_records_changes",
+    "tests/test_prompt_trim_integration.py::test_integration_forwards_trimmed_body_records_it_and_counts_it",
+    "tests/test_prompt_trim_integration.py::test_integration_scan_bound_counts_a_skip",
+    "tests/test_prompt_trim_integration.py::test_integration_streaming_path_forwards_trimmed_body",
+    "tests/test_remediation_caps.py::test_rounds_cap_stops_repeated_rung_before_per_rung_budget",
+    "tests/test_remediation_caps.py::test_time_cap_stops_repeated_rung_via_short_budget",
+    "tests/test_streaming_deadlines.py::test_header_timeout_is_retried_and_recorded",
+    "tests/test_streaming_deadlines.py::test_total_deadline_aborts_trickling_stream",
+    "tests/test_telemetry.py::test_json_snapshot_is_serialisable"
+   ],
+   "validated_by": "upstream test suite",
+   "solo_detection": null,
+   "edit": {
+    "old": "            if len(buckets) == 1 and () in buckets:\n",
+    "new": "            if len(buckets) == 1 or () in buckets:\n"
+   },
+   "shown_lines": [
+    {
+     "line": 122,
+     "text": "if len(buckets) == 1 or () in buckets:"
+    }
+   ],
+   "signature_range": [
+    119,
+    119
+   ]
+  },
+  {
+   "id": "B32",
+   "group": "extra",
+   "file": "source/app/proxy.py",
+   "line": 1171,
+   "line_range": [
+    1171,
+    1171
+   ],
+   "file_lines": 1544,
+   "position_pct": 76,
+   "type": "condition",
+   "edit_kind": "incorrect",
+   "evidence_scope": "file",
+   "severity_proposed": "high",
+   "severity_reason": "An upstream 400, the most common client error, is returned as a 200 with an empty message.",
+   "subtype": "boundary_comparison",
+   "context_files": [
+    "source/app/pipeline.py"
+   ],
+   "control_files": [
+    "source/app/analysis/cli.py"
+   ],
+   "context_tokens_est": 3832,
+   "control_tokens_est": 2602,
+   "original": "if status is not None and status >= 400:",
+   "buggy": "if status is not None and status > 400:",
+   "root_cause": "_stream_once treats a status as an HTTP error only when it is greater than 400, so an upstream 400 Bad Request falls through to the success branch. The pipeline has already stopped at the 400 and put the body in error_body, so the client gets a 200 with an empty assistant message; the 400 is not diagnosed, retried or recorded as an error. Everywhere else in the file the boundary is >= 400.",
+   "contract": "The same file treats 400 as an error everywhere else: _attempt_outcome ('if status >= 400: return \"http_error\"') and the buffered path ('\"success\" if status < 400 else \"http_error\"'). pipeline.py stops reading at 'outcome.status >= 400' too.",
+   "failing_tests": [
+    "tests/test_zz_repro.py::test_repro_B32_streaming_path_returns_an_upstream_400"
+   ],
+   "validated_by": "repro test (tests/test_zz_repro.py)",
+   "solo_detection": null,
+   "edit": {
+    "old": "            if status is not None and status >= 400:\n",
+    "new": "            if status is not None and status > 400:\n"
+   },
+   "shown_lines": [
+    {
+     "line": 1171,
+     "text": "if status is not None and status > 400:"
+    }
+   ],
+   "signature_range": [
+    1019,
+    1035
+   ]
+  },
+  {
+   "id": "B33",
+   "group": "low-severity",
+   "file": "source/app/proxy.py",
+   "line": 590,
+   "line_range": [
+    590,
+    590
+   ],
+   "file_lines": 1544,
+   "position_pct": 38,
+   "type": "value",
+   "edit_kind": "incorrect",
+   "evidence_scope": "cross-file",
+   "severity_proposed": "low",
+   "severity_reason": "Timing only: retries wait longer than configured; nothing fails.",
+   "subtype": "off_by_one_argument",
+   "context_files": [
+    "source/app/remediation/base.py",
+    "source/app/remediation/retry.py"
+   ],
+   "control_files": [
+    "source/app/analysis/filters.py"
+   ],
+   "context_tokens_est": 2077,
+   "control_tokens_est": 1562,
+   "original": "delay = policy.backoff.delay(attempt)",
+   "buggy": "delay = policy.backoff.delay(attempt + 1)",
+   "root_cause": "_retry_decision asks the backoff for the delay of attempt + 1. Backoff.delay (base.py) takes the 1-based attempt that just failed, and ExponentialBackoff computes initial * base ** (attempt - 1), so every retry waits base times longer than configured and the configured initial delay is never used.",
+   "contract": "Backoff.delay (base.py): '`attempt` is 1-based; the first retry is attempt 1'. config.py: retry_backoff_initial is the 'Initial backoff delay, in seconds (before the first retry)'.",
+   "failing_tests": [
+    "tests/test_zz_repro.py::test_repro_B33_first_retry_waits_the_initial_backoff"
+   ],
+   "validated_by": "repro test (tests/test_zz_repro.py)",
+   "solo_detection": null,
+   "edit": {
+    "old": "            delay = policy.backoff.delay(attempt)\n",
+    "new": "            delay = policy.backoff.delay(attempt + 1)\n"
+   },
+   "shown_lines": [
+    {
+     "line": 590,
+     "text": "delay = policy.backoff.delay(attempt + 1)"
+    }
+   ],
+   "signature_range": [
+    566,
+    580
+   ]
   }
+ ]
 }
