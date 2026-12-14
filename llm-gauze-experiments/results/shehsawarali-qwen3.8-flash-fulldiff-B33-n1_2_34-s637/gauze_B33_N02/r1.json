@@ -1,0 +1,99 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B33_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B33"
+  ],
+  "staged_lines": 1772,
+  "staged_tokens_est": 17352,
+  "context_staged": {
+    "B33": [
+      "source/app/remediation/base.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 14141298090191941515,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/remediation/base.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:05:03+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 254.5,
+  "prompt_chars": 80059,
+  "prompt_sha256": "ca9b6eb6fb316a50eb839d5b62a0d5c7d93bc0f846316667b4c4996e12981bd5",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "_streaming_feature_enabled() omits settings.empty_stop_detection_enabled even though the empty-stop rung is built into the remediation ladder only reachable through the streaming path (line 985-986). If empty-stop detection is the only enabled streaming feature, _forward_streaming is never entered and the feature silently does nothing."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 590,
+      "explanation": "The Backoff contract in app/remediation/base.py:79-83 states the first retry is attempt 1, but this call passes attempt + 1 (2 on the very first retry). The first retry therefore waits the second step of the backoff sequence (initial*base) and the configured initial delay is never used; every retry is delayed one exponent too long."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is unguarded: a request to a chat-completions URL with a non-JSON or empty body raises JSONDecodeError out of _forward_streaming (500 crash). Everywhere else in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim) non-JSON bodies are explicitly tolerated and forwarded, and the buffered path handles them without ever parsing."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 882,
+      "explanation": "The ladder is consulted before checking result.response, including for _stream_once's terminal outcomes (transport failure, HTTP >=400, context-window) whose _StreamResult carries an empty Turn with the default finish_reason \"stop\". A trigger such as EmptyStopPolicy matches exactly that shape, so a failed exchange is re-submitted as \"remediation\" and finally recorded/returned as a placeholder success, masking the upstream failure that _stream_once deliberately made terminal (and violating the documented \"a stall is never remediated\" invariant for stalled verdicts with no partial content)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1446,
+      "explanation": "When extract is exhausted the branch sets tool_calls = None without appending a cleanup_changes entry (the placeholder only fires when content is empty). If the final turn has non-empty content plus internal read tool calls, mutated at line 1521 stays False, so a streaming client receives the raw result.sse_lines, which still contain the internal tool-call deltas \u2014 the very values the comment says \"must never reach the client\"."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B33": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 19622,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 25361,
+    "peak_context": 44989
+  },
+  "cost_usd": 0.014295,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"_streaming_feature_enabled() omits settings.empty_stop_detection_enabled even though the empty-stop rung is built into the remediation ladder only reachable through the streaming path (line 985-986). If empty-stop detection is the only enabled streaming feature, _forward_streaming is never entered and the feature silently does nothing.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 590, \"explanation\": \"The Backoff contract in app/remediation/base.py:79-83 states the first retry is attempt 1, but this call passes attempt + 1 (2 on the very first retry). The first retry therefore waits the second step of the backoff sequence (initial*base) and the configured initial delay is never used; every retry is delayed one exponent too long.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is unguarded: a request to a chat-completions URL with a non-JSON or empty body raises JSONDecodeError out of _forward_streaming (500 crash). Everywhere else in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim) non-JSON bodies are explicitly tolerated and forwarded, and the buffered path handles them without ever parsing.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 882, \"explanation\": \"The ladder is consulted before checking result.response, including for _stream_once's terminal outcomes (transport failure, HTTP >=400, context-window) whose _StreamResult carries an empty Turn with the default finish_reason \\\"stop\\\". A trigger such as EmptyStopPolicy matches exactly that shape, so a failed exchange is re-submitted as \\\"remediation\\\" and finally recorded/returned as a placeholder success, masking the upstream failure that _stream_once deliberately made terminal (and violating the documented \\\"a stall is never remediated\\\" invariant for stalled verdicts with no partial content).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1446, \"explanation\": \"When extract is exhausted the branch sets tool_calls = None without appending a cleanup_changes entry (the placeholder only fires when content is empty). If the final turn has non-empty content plus internal read tool calls, mutated at line 1521 stays False, so a streaming client receives the raw result.sse_lines, which still contain the internal tool-call deltas \u2014 the very values the comment says \\\"must never reach the client\\\".\"}\nDONE"
+}

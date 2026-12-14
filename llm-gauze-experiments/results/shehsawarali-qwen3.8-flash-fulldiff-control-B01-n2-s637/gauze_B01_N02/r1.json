@@ -1,0 +1,77 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B01_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B01"
+  ],
+  "staged_lines": 1008,
+  "staged_tokens_est": 9019,
+  "context_staged": {
+    "B01": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2741189011847518662,
+  "presented_order": [
+    "source/app/remediation/base.py",
+    "source/app/analysis/digests.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:26:05+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 166.7,
+  "prompt_chars": 42372,
+  "prompt_sha256": "f5590c84f813f2b6fb2d31d2665593bdc256a13ee06daf8b2157b48123315892",
+  "findings": [
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 429,
+      "explanation": "Any request with a final ladder-summary record is unconditionally labelled as success: `chain` gets \"success\" appended (line 425) and `status` becomes \"remediated\"/\"clean\", feeding `totals.resolved`. But the same file's `_final_summary` and the include_idle filter (lines 464-473) explicitly read `remediation_exhausted` and per-rung `outcome == \"exhausted\"` from final records, proving a final record can represent an exhausted/failed ladder. Such requests are therefore misreported as resolved and successful."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B01": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 14724,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 14927,
+    "peak_context": 29657
+  },
+  "cost_usd": 0.009907,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/digests.py\", \"line\": 429, \"explanation\": \"Any request with a final ladder-summary record is unconditionally labelled as success: `chain` gets \\\"success\\\" appended (line 425) and `status` becomes \\\"remediated\\\"/\\\"clean\\\", feeding `totals.resolved`. But the same file's `_final_summary` and the include_idle filter (lines 464-473) explicitly read `remediation_exhausted` and per-rung `outcome == \\\"exhausted\\\"` from final records, proving a final record can represent an exhausted/failed ladder. Such requests are therefore misreported as resolved and successful.\"}\nDONE"
+}

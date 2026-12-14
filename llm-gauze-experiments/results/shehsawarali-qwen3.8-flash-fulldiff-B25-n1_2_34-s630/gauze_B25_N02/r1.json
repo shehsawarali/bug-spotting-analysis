@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B25_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B25"
+  ],
+  "staged_lines": 312,
+  "staged_tokens_est": 2998,
+  "context_staged": {
+    "B25": [
+      "source/app/remediation/base.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 11373216006796580220,
+  "presented_order": [
+    "source/app/remediation/base.py",
+    "source/app/remediation/loop_retry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T10:23:10+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 32.0,
+  "prompt_chars": 14828,
+  "prompt_sha256": "e97acd152f9d00a101ccc856179f2c34ee7b8f3da946cc4bb52cb1295a820337",
+  "findings": [
+    {
+      "file": "source/app/remediation/loop_retry.py",
+      "line": 58,
+      "explanation": "applies() triggers on any non-STALLED verdict (kind != VerdictKind.STALLED) instead of only kind == VerdictKind.LOOP, so a RUNAWAY_REASONING StreamVerdict will incorrectly fire the loop-retry rung and re-submit with nudged sampling even though the docstring states the trigger is a loop verdict."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B25": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 2848,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 6339,
+    "peak_context": 9193
+  },
+  "cost_usd": 0.002607,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/loop_retry.py\", \"line\": 58, \"explanation\": \"applies() triggers on any non-STALLED verdict (kind != VerdictKind.STALLED) instead of only kind == VerdictKind.LOOP, so a RUNAWAY_REASONING StreamVerdict will incorrectly fire the loop-retry rung and re-submit with nudged sampling even though the docstring states the trigger is a loop verdict.\"}\nDONE"
+}

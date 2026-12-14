@@ -1,0 +1,77 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B32_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B32"
+  ],
+  "staged_lines": 1820,
+  "staged_tokens_est": 17875,
+  "context_staged": {
+    "B32": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6058089911729240532,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/analysis/cli.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:23:18+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 107.2,
+  "prompt_chars": 82388,
+  "prompt_sha256": "b50d03e58b8c663a27118dcfeb0ef353eb14853cab7a668cc471d820e446ec8f",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The streaming HTTP-error check uses `status > 400` instead of `status >= 400`. A 400 Bad Request (or any status exactly 400) from the upstream is therefore not detected as an error and falls through to the success handler in `_stream_once`/`_finalize_success`, which hardcodes a 200 response and reconstructs an empty chat completion. The client gets a bogus successful 200 with no content instead of the upstream's 400 error. The rest of the module treats errors consistently as `>= 400` (see `_attempt_outcome` line 147 and the buffered path line 777), confirming this boundary is wrong here."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 16699,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 26092,
+    "peak_context": 42797
+  },
+  "cost_usd": 0.013068,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The streaming HTTP-error check uses `status > 400` instead of `status >= 400`. A 400 Bad Request (or any status exactly 400) from the upstream is therefore not detected as an error and falls through to the success handler in `_stream_once`/`_finalize_success`, which hardcodes a 200 response and reconstructs an empty chat completion. The client gets a bogus successful 200 with no content instead of the upstream's 400 error. The rest of the module treats errors consistently as `>= 400` (see `_attempt_outcome` line 147 and the buffered path line 777), confirming this boundary is wrong here.\"}\nDONE"
+}

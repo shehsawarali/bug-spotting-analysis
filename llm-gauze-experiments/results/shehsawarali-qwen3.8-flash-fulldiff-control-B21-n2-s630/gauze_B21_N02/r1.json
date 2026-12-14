@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 881,
+  "staged_tokens_est": 7971,
+  "context_staged": {
+    "B21": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16524645361686712802,
+  "presented_order": [
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/digests.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:09:42+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 87.3,
+  "prompt_chars": 37548,
+  "prompt_sha256": "c3e3d8227a947e98fab775b2274151d7652f31ea575d24ee2e31111368e46986",
+  "findings": [
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix ignores self.threshold and returns the first line, so a single-line oversized tool result (or one with a first line longer than the threshold) is passed through completely untruncated; the guard fails to bound the content size or reclaim context as documented."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 343,
+      "explanation": "error_entry(record) is treated as possibly falsy elsewhere (endpoint guards with 'if error:' at line 255), but _error_summary calls error_entry(record).get(\"type\") unconditionally, raising AttributeError for error attempts whose record has no error entry."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 7722,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 13356,
+    "peak_context": 21084
+  },
+  "cost_usd": 0.006301,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix ignores self.threshold and returns the first line, so a single-line oversized tool result (or one with a first line longer than the threshold) is passed through completely untruncated; the guard fails to bound the content size or reclaim context as documented.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 343, \"explanation\": \"error_entry(record) is treated as possibly falsy elsewhere (endpoint guards with 'if error:' at line 255), but _error_summary calls error_entry(record).get(\\\"type\\\") unconditionally, raising AttributeError for error attempts whose record has no error entry.\"}\nDONE"
+}

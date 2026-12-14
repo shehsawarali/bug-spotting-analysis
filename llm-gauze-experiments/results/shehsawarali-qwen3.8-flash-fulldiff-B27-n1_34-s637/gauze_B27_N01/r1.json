@@ -1,0 +1,76 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B27_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B27"
+  ],
+  "staged_lines": 124,
+  "staged_tokens_est": 1280,
+  "context_staged": {
+    "B27": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 9733733172858460983,
+  "presented_order": [
+    "source/app/remediation/coast.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T12:40:04+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 76.9,
+  "prompt_chars": 7038,
+  "prompt_sha256": "9b26160a5a9f5f863a7d2abbddb4ba23dd8fa66aba7e78a102fbef8ee69ba3b6",
+  "findings": [
+    {
+      "file": "source/app/remediation/coast.py",
+      "line": 119,
+      "explanation": "`body = dict(request_body)` is only a shallow copy, so `body['messages']` (read at line 120) aliases the caller's `request_body['messages']` list. The `messages.append(...)` calls on lines 121-122 therefore mutate the input list in place, violating the documented 'without mutating the input (pure, unit-testable)' guarantee: the original request body ends up with the coasted assistant turn and the re-prompt user message injected, corrupting the caller's data and causing incorrect re-submission behavior on retries. The messages list should be copied (e.g. `list(body.get('messages') or [])`) or the body deep-copied."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B27": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 6048,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 3996,
+    "peak_context": 10050
+  },
+  "cost_usd": 0.003643,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/coast.py\", \"line\": 119, \"explanation\": \"`body = dict(request_body)` is only a shallow copy, so `body['messages']` (read at line 120) aliases the caller's `request_body['messages']` list. The `messages.append(...)` calls on lines 121-122 therefore mutate the input list in place, violating the documented 'without mutating the input (pure, unit-testable)' guarantee: the original request body ends up with the coasted assistant turn and the re-prompt user message injected, corrupting the caller's data and causing incorrect re-submission behavior on retries. The messages list should be copied (e.g. `list(body.get('messages') or [])`) or the body deep-copied.\"}\nDONE"
+}

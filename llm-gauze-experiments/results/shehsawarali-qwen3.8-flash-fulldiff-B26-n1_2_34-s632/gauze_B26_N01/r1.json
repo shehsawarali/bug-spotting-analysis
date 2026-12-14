@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B26_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B26"
+  ],
+  "staged_lines": 1544,
+  "staged_tokens_est": 15273,
+  "context_staged": {
+    "B26": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 3250886895172464506,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T11:38:11+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 101.4,
+  "prompt_chars": 70646,
+  "prompt_sha256": "19568ab859be15fe20cdfed709942448ba0972f2c7958eb4ca1e4eec65549ba2",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "_streaming_feature_enabled() omits settings.empty_stop_detection_enabled, so when EmptyStopPolicy is the only streaming-path feature turned on, _forward_streaming is never entered (line 663) and empty-stop re-prompts silently never run, despite the function's docstring promising every streaming feature has its own switch that triggers the path."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1521,
+      "explanation": "When extract_outcome == 'exhausted', tool_calls are dropped from the response (line 1446) because 'those tool calls must never reach the client', but this drop is not recorded in cleanup_changes, so mutated is False and the raw upstream sse_lines (which still contain the leaked read-tool-call deltas) are forwarded verbatim to a stream:true client at line 1529, leaking exactly what the code intends to suppress."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B26": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 10138,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 22500,
+    "peak_context": 32644
+  },
+  "cost_usd": 0.009266,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"_streaming_feature_enabled() omits settings.empty_stop_detection_enabled, so when EmptyStopPolicy is the only streaming-path feature turned on, _forward_streaming is never entered (line 663) and empty-stop re-prompts silently never run, despite the function's docstring promising every streaming feature has its own switch that triggers the path.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1521, \"explanation\": \"When extract_outcome == 'exhausted', tool_calls are dropped from the response (line 1446) because 'those tool calls must never reach the client', but this drop is not recorded in cleanup_changes, so mutated is False and the raw upstream sse_lines (which still contain the leaked read-tool-call deltas) are forwarded verbatim to a stream:true client at line 1529, leaking exactly what the code intends to suppress.\"}\nDONE"
+}

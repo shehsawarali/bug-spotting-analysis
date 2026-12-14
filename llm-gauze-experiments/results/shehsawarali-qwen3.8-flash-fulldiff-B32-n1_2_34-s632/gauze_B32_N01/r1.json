@@ -1,0 +1,86 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B32_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B32"
+  ],
+  "staged_lines": 1544,
+  "staged_tokens_est": 15273,
+  "context_staged": {
+    "B32": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 10983263682525023943,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T11:47:23+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 112.9,
+  "prompt_chars": 70645,
+  "prompt_sha256": "3b4930916a15377bbb5d0abaa75f34c31da88312820b8860f5f77093c5905e10",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "HTTP error statuses are checked with `status > 400` instead of `>= 400`, so a 400 response (Bad Request) is never diagnosed or returned as an error; it falls through to the success branch and is converted into a 200 response with empty/placeholder content. The buffered path and _attempt_outcome both use `>= 400`."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 410,
+      "explanation": "`DiagnosisCode.CONTEXT_WINDOW_EXCEEDED` (an Enum member) is placed directly into a dict passed to json.dumps, which raises TypeError since Enum is not JSON-serializable; everywhere else the code uses `.value` (lines 142, 585). This crashes when synthesizing the context-window error because the upstream body was empty."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`json.loads(current_body)` is called with no try/except, so a chat-completion request whose body is not valid JSON raises JSONDecodeError out of forward() and returns a 500. Every other body-parse in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim) guards against invalid JSON, and the buffered path forwards the malformed body upstream instead of crashing."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 9313,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 22508,
+    "peak_context": 31827
+  },
+  "cost_usd": 0.00888,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"HTTP error statuses are checked with `status > 400` instead of `>= 400`, so a 400 response (Bad Request) is never diagnosed or returned as an error; it falls through to the success branch and is converted into a 200 response with empty/placeholder content. The buffered path and _attempt_outcome both use `>= 400`.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 410, \"explanation\": \"`DiagnosisCode.CONTEXT_WINDOW_EXCEEDED` (an Enum member) is placed directly into a dict passed to json.dumps, which raises TypeError since Enum is not JSON-serializable; everywhere else the code uses `.value` (lines 142, 585). This crashes when synthesizing the context-window error because the upstream body was empty.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`json.loads(current_body)` is called with no try/except, so a chat-completion request whose body is not valid JSON raises JSONDecodeError out of forward() and returns a 500. Every other body-parse in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim) guards against invalid JSON, and the buffered path forwards the malformed body upstream instead of crashing.\"}\nDONE"
+}

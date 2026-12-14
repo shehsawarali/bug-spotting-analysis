@@ -1,0 +1,77 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B32_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B32"
+  ],
+  "staged_lines": 1820,
+  "staged_tokens_est": 17875,
+  "context_staged": {
+    "B32": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 353783302861576965,
+  "presented_order": [
+    "source/app/analysis/cli.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:13:02+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 109.5,
+  "prompt_chars": 82388,
+  "prompt_sha256": "fcea5e434a86bfa18eff86695f58f7c4baf77e5e6a090c2f1b0af2d02da38925",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The streaming path treats upstream HTTP errors with `status > 400` instead of `status >= 400`. A 400 response from the upstream falls through to the success branch, so it is assembled as a normal turn and finally served to the client as a 200 with a reconstructed body (losing the upstream error), and it is recorded/telemetered as a success instead of an http_error. This contradicts `_attempt_outcome` (line 147) and the buffered path (line 777), which both use `>= 400`."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 11434,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 26094,
+    "peak_context": 37534
+  },
+  "cost_usd": 0.010594,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The streaming path treats upstream HTTP errors with `status > 400` instead of `status >= 400`. A 400 response from the upstream falls through to the success branch, so it is assembled as a normal turn and finally served to the client as a 200 with a reconstructed body (losing the upstream error), and it is recorded/telemetered as a success instead of an http_error. This contradicts `_attempt_outcome` (line 147) and the buffered path (line 777), which both use `>= 400`.\"}\nDONE"
+}

@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B15_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B15"
+  ],
+  "staged_lines": 225,
+  "staged_tokens_est": 2203,
+  "context_staged": {
+    "B15": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12333466369635084452,
+  "presented_order": [
+    "source/app/analysis/projection.py",
+    "source/app/telemetry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:27:05+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 53.4,
+  "prompt_chars": 11239,
+  "prompt_sha256": "2210d1b3c92839026b804192a2ffd5d64046f95bfccdc6d949984d4aad8b410d",
+  "findings": [
+    {
+      "file": "source/app/analysis/projection.py",
+      "line": 34,
+      "explanation": "A single string like \"diagnosis.reason\" satisfies the declared Iterable[str] type and takes the else branch, iterating characters and producing per-character projection keys with single-letter path lookups instead of the intended field."
+    },
+    {
+      "file": "source/app/telemetry.py",
+      "line": 113,
+      "explanation": "set_upstream_down(False) never resets _upstream_down_since, so snapshots keep reporting a stale outage-start timestamp even after the upstream has recovered, giving consumers a wrong value for when the current down window began."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B15": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 4267,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 5308,
+    "peak_context": 9581
+  },
+  "cost_usd": 0.003068,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/projection.py\", \"line\": 34, \"explanation\": \"A single string like \\\"diagnosis.reason\\\" satisfies the declared Iterable[str] type and takes the else branch, iterating characters and producing per-character projection keys with single-letter path lookups instead of the intended field.\"}\n{\"file\": \"source/app/telemetry.py\", \"line\": 113, \"explanation\": \"set_upstream_down(False) never resets _upstream_down_since, so snapshots keep reporting a stale outage-start timestamp even after the upstream has recovered, giving consumers a wrong value for when the current down window began.\"}\nDONE"
+}

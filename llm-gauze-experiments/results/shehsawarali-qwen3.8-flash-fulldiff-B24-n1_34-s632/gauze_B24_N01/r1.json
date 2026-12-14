@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B24_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B24"
+  ],
+  "staged_lines": 1544,
+  "staged_tokens_est": 15273,
+  "context_staged": {
+    "B24": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 1206498697866462368,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T11:33:26+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 140.1,
+  "prompt_chars": 70645,
+  "prompt_sha256": "2264806cecbad7ee1951c639354c76d4437ece6a0b30cc67dbc8c733919a21a5",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 353,
+      "explanation": "_filtered_headers uses `or` instead of `and` in the keep condition: `k.lower() not in HOP_BY_HOP_HEADERS or k.lower() not in _OWNED_RESPONSE_HEADERS` is True for every header whose name is not in both sets, so it strips nothing. Hop-by-hop headers (connection, transfer-encoding, host, etc.) and self-managed headers (content-length, content-type) get copied into the outgoing Response. The buffered path's equivalent filter at line 785 correctly uses `and`, confirming the intended semantics; a stale upstream content-length can also conflict with the body FastAPI actually sends."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`request_payload = json.loads(current_body)` is unguarded: a POST to a /chat/completions path with an empty or non-JSON body still enters _forward_streaming (entry is gated only on path + enabled features, not on body validity), so json.loads raises JSONDecodeError and the request crashes with a 500 instead of being forwarded to the upstream (where the buffered path returns the upstream's 400). Other body-handling helpers in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard) explicitly tolerate non-JSON bodies."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B24": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 10968,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 22504,
+    "peak_context": 33478
+  },
+  "cost_usd": 0.009657,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 353, \"explanation\": \"_filtered_headers uses `or` instead of `and` in the keep condition: `k.lower() not in HOP_BY_HOP_HEADERS or k.lower() not in _OWNED_RESPONSE_HEADERS` is True for every header whose name is not in both sets, so it strips nothing. Hop-by-hop headers (connection, transfer-encoding, host, etc.) and self-managed headers (content-length, content-type) get copied into the outgoing Response. The buffered path's equivalent filter at line 785 correctly uses `and`, confirming the intended semantics; a stale upstream content-length can also conflict with the body FastAPI actually sends.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`request_payload = json.loads(current_body)` is unguarded: a POST to a /chat/completions path with an empty or non-JSON body still enters _forward_streaming (entry is gated only on path + enabled features, not on body validity), so json.loads raises JSONDecodeError and the request crashes with a 500 instead of being forwarded to the upstream (where the buffered path returns the upstream's 400). Other body-handling helpers in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard) explicitly tolerate non-JSON bodies.\"}\nDONE"
+}

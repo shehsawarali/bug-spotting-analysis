@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B26_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B26"
+  ],
+  "staged_lines": 1678,
+  "staged_tokens_est": 16466,
+  "context_staged": {
+    "B26": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 5319751236152545867,
+  "presented_order": [
+    "source/app/analysis/reader.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:34:14+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 259.3,
+  "prompt_chars": 76045,
+  "prompt_sha256": "022b3e2a61d9635122490767bbf2a42a8a664fd50a955157b3b08973e0c7cc33",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is unguarded. The request-side transforms (_apply_prompt_trim/_apply_overflow_guard) swallow JSONDecodeError and return the original bytes unchanged, and _ensure_stream does the same, so current_body can be empty or invalid JSON (e.g. an empty-body or malformed chat-completion). Reaching line 860 then raises an uncaught json.JSONDecodeError, turning a request the buffered path would simply forward into a 500."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 882,
+      "explanation": "_first_applicable_step is consulted unconditionally, even when result.response is already set. Per _StreamResult, a set response means a terminal outcome (transport error, HTTP error, context-window, stall). The Turn built from such a result has empty content/reasoning, default finish_reason \"stop\", and no verdict, which can satisfy an empty/low-content rung (e.g. empty_stop/coast). That rung then fires, the loop continues with a re-submission, and the real terminal error response is dropped/overwritten, so the client gets a bogus success instead of the intended error."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B26": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 23102,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 24166,
+    "peak_context": 47274
+  },
+  "cost_usd": 0.015692,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is unguarded. The request-side transforms (_apply_prompt_trim/_apply_overflow_guard) swallow JSONDecodeError and return the original bytes unchanged, and _ensure_stream does the same, so current_body can be empty or invalid JSON (e.g. an empty-body or malformed chat-completion). Reaching line 860 then raises an uncaught json.JSONDecodeError, turning a request the buffered path would simply forward into a 500.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 882, \"explanation\": \"_first_applicable_step is consulted unconditionally, even when result.response is already set. Per _StreamResult, a set response means a terminal outcome (transport error, HTTP error, context-window, stall). The Turn built from such a result has empty content/reasoning, default finish_reason \\\"stop\\\", and no verdict, which can satisfy an empty/low-content rung (e.g. empty_stop/coast). That rung then fires, the loop continues with a re-submission, and the real terminal error response is dropped/overwritten, so the client gets a bogus success instead of the intended error.\"}\nDONE"
+}

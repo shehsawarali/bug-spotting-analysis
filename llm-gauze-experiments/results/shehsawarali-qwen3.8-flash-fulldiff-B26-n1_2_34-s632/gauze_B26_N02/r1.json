@@ -1,0 +1,89 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B26_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B26"
+  ],
+  "staged_lines": 1675,
+  "staged_tokens_est": 16554,
+  "context_staged": {
+    "B26": [
+      "source/app/remediation/empty_stop.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7354612490693937104,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/remediation/empty_stop.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T11:40:50+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 153.8,
+  "prompt_chars": 76388,
+  "prompt_sha256": "ce7c0cbf7fdf7617f68817bbab0984f79fcb05fc16857a6d248e7cc7a0bee198",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 177,
+      "explanation": "_streaming_feature_enabled() omits settings.empty_stop_detection_enabled, so if the empty-stop rung is the only streaming feature enabled, forward() takes the buffered path and EmptyStopPolicy is never consulted, silently disabling the feature."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is unguarded here, but elsewhere invalid/empty bodies are handled by catching (JSONDecodeError, UnicodeDecodeError); an empty or non-JSON chat-completions body with streaming features enabled raises an unhandled exception instead of a proper error response."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 871,
+      "explanation": "token_counts returns (reasoning_tokens, text_tokens) but the result is unpacked as (text_tokens, reasoning_tokens), swapping the values fed into Turn, so EmptyStopPolicy.should_nudge sees the wrong token counts and the empty-stop rung never triggers on a real silent empty stop (and may trigger on turns with the opposite token profile)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B26": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 12173,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 24182,
+    "peak_context": 36361
+  },
+  "cost_usd": 0.010559,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 177, \"explanation\": \"_streaming_feature_enabled() omits settings.empty_stop_detection_enabled, so if the empty-stop rung is the only streaming feature enabled, forward() takes the buffered path and EmptyStopPolicy is never consulted, silently disabling the feature.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is unguarded here, but elsewhere invalid/empty bodies are handled by catching (JSONDecodeError, UnicodeDecodeError); an empty or non-JSON chat-completions body with streaming features enabled raises an unhandled exception instead of a proper error response.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 871, \"explanation\": \"token_counts returns (reasoning_tokens, text_tokens) but the result is unpacked as (text_tokens, reasoning_tokens), swapping the values fed into Turn, so EmptyStopPolicy.should_nudge sees the wrong token counts and the empty-stop rung never triggers on a real silent empty stop (and may trigger on turns with the opposite token profile).\"}\nDONE"
+}

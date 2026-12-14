@@ -1,0 +1,186 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N14",
+  "n": 14,
+  "K": 14,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B16",
+    "B17",
+    "B18",
+    "B21",
+    "B22",
+    "B28",
+    "B29",
+    "B32"
+  ],
+  "staged_lines": 3846,
+  "staged_tokens_est": 37402,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B16": [],
+    "B17": [],
+    "B18": [],
+    "B21": [],
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ],
+    "B28": [],
+    "B29": [],
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 0,
+  "first_files": "",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 11214274880939236247,
+  "presented_order": [
+    "source/app/remediation/base.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/context.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/overflow.py",
+    "source/app/proxy.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T09:46:40+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 43.0,
+  "prompt_chars": 170163,
+  "prompt_sha256": "16fb7255e150d936e1903245f211b6e2bbcaae55809d7743d50201ff92feb7ca",
+  "findings": [
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "`window = self._buffer[: self.window_bytes]` takes the *first* window_bytes of the accumulated buffer instead of the most recent `self._buffer[-self.window_bytes:]`. Once the buffer exceeds the window the slice is frozen, so the 'sliding byte window' never slides: a loop that starts after the first 32KB is never detected, and an initial repetitive prefix can keep re-tripping forever."
+    },
+    {
+      "file": "source/app/remediation/runaway.py",
+      "line": 73,
+      "explanation": "`self._reasoning_chars >= self.token_threshold` compares a character count against a token budget; it should compare `self.reasoning_tokens` (chars/4). With the default token_threshold=2000 the watchdog trips at 2000 characters (~500 tokens), aborting legitimate reasoning 4x early, and the verdict reason reports `reasoning_tokens` (500) as having exceeded the threshold (2000)."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "`deadline()` always folds in `_speed_floor_deadline()` without checking `self.speed_floor_enabled` (only `verdict()` at line 197 honors the flag). With the speed floor disabled but `min_speed_tps` still positive, `remaining()`/`check()` use a floor-derived deadline, so a legitimately slow stream is timed out and aborted even though the operator turned the floor off; the mismatch also makes the abort be reported as a gap stall."
+    },
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 60,
+      "explanation": "`from_settings` loads markers directly from `settings.context_window_markers` with no fallback for an empty/unset value: `markers or _DEFAULT_MARKERS` only rescues the all-whitespace case, and if the setting is empty string the tuple is empty, if None the `.split` raises AttributeError. With `self.markers = ()`, `matches()` (line 64) returns False for every body/exception, silently disabling context-window detection instead of falling back to defaults."
+    },
+    {
+      "file": "source/app/pipeline.py",
+      "line": 213,
+      "explanation": "`payload = line[5:].strip()` is wrong for `data:` frames without a space after the colon (legal SSE, e.g. `data:{\"choices\":...}` produced by some servers): the first payload character `{` is chopped off, `json.loads` then raises JSONDecodeError which is swallowed, so every content/reasoning/tool-call delta of such a stream is dropped \u2014 `seen_choices` stays False and the whole exchange is misclassified as an invalid upstream response (502)."
+    },
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "`_merge_meta` unconditionally does `meta[key] = value`, so any later chunk with a None field (e.g. the final `finish_reason`-bearing chunk when a provider emits it as null, or chunks lacking `id`/`model`/`usage`) wipes previously accumulated metadata, violating the documented 'Merge non-None metadata fields' contract; it makes `_classify_length`'s `finish_reason == 'length'` check (line 335) miss and nulls the reconstructed response's id/model/usage."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "`if status is not None and status > 400:` must be `>= 400`: an upstream HTTP 400 (which the retry policy is configured to classify, e.g. a context-window overflow returned as 400) falls through to the 'Success' branch, gets recorded/telemetered as `success` and is delivered to the client as a 200 response containing the error JSON body."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1527,
+      "explanation": "`mutated = bool(cleanup_changes or tool_changes)` (line 1521) does not account for the request-side `prompt_trim`/`overflow_changes` transforms, and the success recorder entry (line 1497) never records them at all \u2014 so when the ladder re-submits `current_body` (a JSON re-serialization of the *untransformed* `json.loads(body)` at line 860), the oversized tool results and trimmed preambles are sent upstream verbatim and neither the re-submission's behavior nor its changes are auditable."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 154,
+      "explanation": "`if decoded is not None: ... return` short-circuits whenever `json.loads` succeeds, including when the result is a plain string/number/list-of-non-dicts. An SSE stream recorded as a JSON-encoded string (the `\\n`-escaped form `_decode` produces) parses to a str here, so the `data:` line fallback (lines 162-174) never runs and `payload_objects`/`decode_body` yield nothing for every streamed record, breaking response parsing and tool-call extraction."
+    },
+    {
+      "file": "source/app/telemetry.py",
+      "line": 160,
+      "explanation": "Prometheus histogram buckets must be cumulative (`le=\"5\"` counts all samples \u2264 5s), but each `le` line emits only the exact-bucket count. Every bucket in the exposition is wrong: e.g. a 3s sample appears only under `le=\"5\"` and not under `le=\"10\"`/`le=\"30\"`/etc., so consumers computing quantiles/rates over the buckets get incorrect values."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 2,
+  "malformed_findings": [
+    "{\"file\": \"source/app/remediation/think.py\", \"line\": 112, \"explanation\": \"The relocation pattern is built as a literal `<tag>` with no optional leading `/` and no attributes, so `<thinking>` never matches (the alternatives are anchored: `think` is followed by `>`, not `ing>`) and `<think >`, `<thinki",
+    "{\"file\": \"source/app/remediation/think.py\", \"line\": 79, \"explanation\": \"`clean()` applies the placeholder floor *before* relocating leaked tags (line 78 then 79). A turn whose content is only `\n{\"file\": \"source/app/remediation/context.py\", \"line\": 60, \"explanation\": \"`from_settings` loads markers di"
+  ],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B21": true,
+    "B22": true,
+    "B28": true,
+    "B29": true,
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 3378,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 51757,
+    "peak_context": 55141
+  },
+  "cost_usd": 0.01194,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"`window = self._buffer[: self.window_bytes]` takes the *first* window_bytes of the accumulated buffer instead of the most recent `self._buffer[-self.window_bytes:]`. Once the buffer exceeds the window the slice is frozen, so the 'sliding byte window' never slides: a loop that starts after the first 32KB is never detected, and an initial repetitive prefix can keep re-tripping forever.\"}\n{\"file\": \"source/app/remediation/runaway.py\", \"line\": 73, \"explanation\": \"`self._reasoning_chars >= self.token_threshold` compares a character count against a token budget; it should compare `self.reasoning_tokens` (chars/4). With the default token_threshold=2000 the watchdog trips at 2000 characters (~500 tokens), aborting legitimate reasoning 4x early, and the verdict reason reports `reasoning_tokens` (500) as having exceeded the threshold (2000).\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"`deadline()` always folds in `_speed_floor_deadline()` without checking `self.speed_floor_enabled` (only `verdict()` at line 197 honors the flag). With the speed floor disabled but `min_speed_tps` still positive, `remaining()`/`check()` use a floor-derived deadline, so a legitimately slow stream is timed out and aborted even though the operator turned the floor off; the mismatch also makes the abort be reported as a gap stall.\"}\n{\"file\": \"source/app/remediation/think.py\", \"line\": 112, \"explanation\": \"The relocation pattern is built as a literal `<tag>` with no optional leading `/` and no attributes, so `<thinking>` never matches (the alternatives are anchored: `think` is followed by `>`, not `ing>`) and `<think >`, `<thinking only>`, or `<Think>`-with-whitespace variants slip through; the leaked tag text stays in visible content, contradicting the module's stated purpose of relocating `\n{\"file\": \"source/app/remediation/think.py\", \"line\": 79, \"explanation\": \"`clean()` applies the placeholder floor *before* relocating leaked tags (line 78 then 79). A turn whose content is only `\n{\"file\": \"source/app/remediation/context.py\", \"line\": 60, \"explanation\": \"`from_settings` loads markers directly from `settings.context_window_markers` with no fallback for an empty/unset value: `markers or _DEFAULT_MARKERS` only rescues the all-whitespace case, and if the setting is empty string the tuple is empty, if None the `.split` raises AttributeError. With `self.markers = ()`, `matches()` (line 64) returns False for every body/exception, silently disabling context-window detection instead of falling back to defaults.\"}\n{\"file\": \"source/app/pipeline.py\", \"line\": 213, \"explanation\": \"`payload = line[5:].strip()` is wrong for `data:` frames without a space after the colon (legal SSE, e.g. `data:{\\\"choices\\\":...}` produced by some servers): the first payload character `{` is chopped off, `json.loads` then raises JSONDecodeError which is swallowed, so every content/reasoning/tool-call delta of such a stream is dropped \u2014 `seen_choices` stays False and the whole exchange is misclassified as an invalid upstream response (502).\"}\n{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"`_merge_meta` unconditionally does `meta[key] = value`, so any later chunk with a None field (e.g. the final `finish_reason`-bearing chunk when a provider emits it as null, or chunks lacking `id`/`model`/`usage`) wipes previously accumulated metadata, violating the documented 'Merge non-None metadata fields' contract; it makes `_classify_length`'s `finish_reason == 'length'` check (line 335) miss and nulls the reconstructed response's id/model/usage.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"`if status is not None and status > 400:` must be `>= 400`: an upstream HTTP 400 (which the retry policy is configured to classify, e.g. a context-window overflow returned as 400) falls through to the 'Success' branch, gets recorded/telemetered as `success` and is delivered to the client as a 200 response containing the error JSON body.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1527, \"explanation\": \"`mutated = bool(cleanup_changes or tool_changes)` (line 1521) does not account for the request-side `prompt_trim`/`overflow_changes` transforms, and the success recorder entry (line 1497) never records them at all \u2014 so when the ladder re-submits `current_body` (a JSON re-serialization of the *untransformed* `json.loads(body)` at line 860), the oversized tool results and trimmed preambles are sent upstream verbatim and neither the re-submission's behavior nor its changes are auditable.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 154, \"explanation\": \"`if decoded is not None: ... return` short-circuits whenever `json.loads` succeeds, including when the result is a plain string/number/list-of-non-dicts. An SSE stream recorded as a JSON-encoded string (the `\\\\n`-escaped form `_decode` produces) parses to a str here, so the `data:` line fallback (lines 162-174) never runs and `payload_objects`/`decode_body` yield nothing for every streamed record, breaking response parsing and tool-call extraction.\"}\n{\"file\": \"source/app/telemetry.py\", \"line\": 160, \"explanation\": \"Prometheus histogram buckets must be cumulative (`le=\\\"5\\\"` counts all samples \u2264 5s), but each `le` line emits only the exact-bucket count. Every bucket in the exposition is wrong: e.g. a 3s sample appears only under `le=\\\"5\\\"` and not under `le=\\\"10\\\"`/`le=\\\"30\\\"`/etc., so consumers computing quantiles/rates over the buckets get incorrect values.\"}\nDONE"
+}

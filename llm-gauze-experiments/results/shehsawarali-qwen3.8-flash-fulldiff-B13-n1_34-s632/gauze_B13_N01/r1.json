@@ -1,0 +1,76 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B13_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B13"
+  ],
+  "staged_lines": 295,
+  "staged_tokens_est": 2577,
+  "context_staged": {
+    "B13": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 9833376654128469009,
+  "presented_order": [
+    "source/app/analysis/classify.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T11:06:20+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 87.5,
+  "prompt_chars": 13084,
+  "prompt_sha256": "46ac179e5a51c70c623a094b8a36392774b98afb4bcd5758e17b70805616d52d",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "explanation": "On JSONDecodeError the generator returns immediately, so the SSE fallback loop below (lines 162-174) is unreachable for any non-JSON string. Raw SSE bodies, which the docstring promises to tolerate, therefore yield no objects and decode_body/payload_objects silently return nothing for streamed responses."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B13": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 9551,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 6046,
+    "peak_context": 15603
+  },
+  "cost_usd": 0.005699,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 153, \"explanation\": \"On JSONDecodeError the generator returns immediately, so the SSE fallback loop below (lines 162-174) is unreachable for any non-JSON string. Raw SSE bodies, which the docstring promises to tolerate, therefore yield no objects and decode_body/payload_objects silently return nothing for streamed responses.\"}\nDONE"
+}

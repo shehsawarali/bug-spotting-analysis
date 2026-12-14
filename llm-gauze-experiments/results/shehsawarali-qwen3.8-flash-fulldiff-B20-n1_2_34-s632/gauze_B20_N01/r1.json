@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B20_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B20"
+  ],
+  "staged_lines": 1542,
+  "staged_tokens_est": 15255,
+  "context_staged": {
+    "B20": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2315562199031070585,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T11:20:30+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 193.8,
+  "prompt_chars": 70560,
+  "prompt_sha256": "2f0484a1095e0db47e9312d220f6c85c034dbce426d57b08f53fbbb82f65baac",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 747,
+      "explanation": "For retried attempts the recorded 'duration' is computed after `await self._retry_decision(...)` on line 731, which internally sleeps the backoff delay (line 603). The recorded duration therefore includes the backoff wait, not just the attempt; the streaming path records duration before deciding to retry, so the two paths disagree and buffered retry records are inflated."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 858,
+      "explanation": "`json.loads(current_body)` is unguarded: an empty or non-JSON body on /chat/completions raises json.JSONDecodeError/UnicodeDecodeError, crashing the streaming path with a 500 before the request is ever forwarded. Every other json.loads in this module (lines 187, 206, 225, 250) wraps it in try/except, and the buffered path forwards such bodies to the upstream normally."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B20": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 16043,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 22482,
+    "peak_context": 38531
+  },
+  "cost_usd": 0.012038,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 747, \"explanation\": \"For retried attempts the recorded 'duration' is computed after `await self._retry_decision(...)` on line 731, which internally sleeps the backoff delay (line 603). The recorded duration therefore includes the backoff wait, not just the attempt; the streaming path records duration before deciding to retry, so the two paths disagree and buffered retry records are inflated.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 858, \"explanation\": \"`json.loads(current_body)` is unguarded: an empty or non-JSON body on /chat/completions raises json.JSONDecodeError/UnicodeDecodeError, crashing the streaming path with a 500 before the request is ever forwarded. Every other json.loads in this module (lines 187, 206, 225, 250) wraps it in try/except, and the buffered path forwards such bodies to the upstream normally.\"}\nDONE"
+}

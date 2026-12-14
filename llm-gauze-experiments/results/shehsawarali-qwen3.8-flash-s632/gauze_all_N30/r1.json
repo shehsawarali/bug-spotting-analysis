@@ -1,0 +1,299 @@
+{
+  "mode": "agentic",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N30",
+  "n": 30,
+  "K": 14,
+  "distractor_count": 16,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B16",
+    "B17",
+    "B18",
+    "B21",
+    "B22",
+    "B28",
+    "B29",
+    "B32"
+  ],
+  "staged_lines": 7572,
+  "staged_tokens_est": 71800,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B16": [],
+    "B17": [],
+    "B18": [
+      "source/app/config.py"
+    ],
+    "B21": [
+      "source/app/config.py"
+    ],
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ],
+    "B28": [],
+    "B29": [],
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 0,
+  "first_files": "",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 4057049023548880139,
+  "presented_order": [
+    "source/app/remediation/deadlines.py",
+    "source/app/proxy.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/overflow.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/cli.py",
+    "source/app/config.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/extract.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/runaway.py",
+    "scripts/generate_config.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/coast.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/main.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/context.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/digests.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/analysis/__init__.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T10:38:23+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 460.7,
+  "prompt_chars": 1130,
+  "prompt_sha256": "87045a0ac6f188c5aeb46054070a08052ecf0f5802e14a74564817001dba1fd3",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The streamed path tests `status > 400` instead of `>= 400`, so HTTP 400 responses (the status llama.cpp/LiteLLM typically use for context-window overflow, and for ordinary bad requests) fall through to the success branch: the client receives a synthesized 200 chat completion built from an empty turn, the upstream 400 body/status is discarded, and no retry/context-window diagnosis is ever performed for 400 (the buffered path uses `status >= 400`)."
+    },
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "`should_retry` uses `attempt <= self.max_attempts` while the retry loops iterate `range(1, max_attempts + 1)`, so on the final attempt a retryable failure still returns \"retry\": the for-loop in `Proxy.forward` exits via `continue` without ever assigning `final_status`/`final_headers`, and line 781 (`final_headers.get(...)`) then raises UnboundLocalError, turning a flaky upstream (even with the documented `retry_max_attempts=1` = no-retry setting) into a 500 crash instead of an error response."
+    },
+    {
+      "file": "source/app/remediation/runaway.py",
+      "line": 73,
+      "explanation": "Unit mismatch: `_reasoning_chars` accumulates characters while `token_threshold` is configured in tokens (~4 chars/token, as the class's own CHARS_PER_TOKEN and `reasoning_tokens` property show). Comparing raw chars to the token budget trips the runaway abort 4x early (default 2000 'tokens' actually fires at 2000 characters \u2248 500 tokens), spuriously aborting healthy reasoning streams."
+    },
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "`window = self._buffer[: self.window_bytes]` always takes the leading bytes of the stream instead of the most recent `window_bytes` (the docstring says 'over the most recent window_bytes' and the design describes a sliding window). Once the buffer exceeds the window the inspected slice never advances, so loops that begin after the first 32KB of a stream (the common case, since detection only arms partway through) are never seen and cannot be flagged."
+    },
+    {
+      "file": "source/app/remediation/tool_call.py",
+      "line": 97,
+      "explanation": "Closing open containers iterates `stack` in open order instead of `reversed(stack)`, so the innermost open container is closed last and each closer is even chosen from the wrong opener (e.g. text ending in `[{\"a\":1` gets `}` appended for `[` and `}` again for `{`, producing `[{\"a\":1}}`). Mixed-nesting truncations (`{\"a\": [1,2`, `[{\"a\":1`) therefore always fail the json.loads check and are flagged 'unfixable_arguments' instead of being repaired as documented."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "`deadline()` unconditionally returns `min(gap_deadline, self._speed_floor_deadline())` without consulting `self.speed_floor_enabled`. The master switch only affects the reason text in `verdict()`, so streams are aborted by the minimum-speed floor (via `remaining()`/`check()`) even when the operator disabled the speed floor."
+    },
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "`_merge_meta` overwrites every accumulated key with each chunk's value including `None`, contradicting its documented 'merge non-None metadata fields'. Trailing chunks with an empty `choices` list (e.g. OpenAI/LiteLLM usage-only final chunks) reset `meta[\"finish_reason\"]` to None, so `_classify_length` no longer sees `finish_reason == \"length\"` and the terminal runaway case is misclassified as a plain \"stop\" (and routed to extraction/placeholder instead of the runaway nudge)."
+    },
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "Discovery builds `prefix = f\"{live.name}-\"` = `records.jsonl-` but the recorder rotates to `{stem}-{stamp}{suffix}` (e.g. `records-20260821-175741.jsonl`, whose stem starts with `records-`). No rotated candidate ever matches `stem.startswith(prefix)`, so `include_rotated` silently reads only the live file and all rotated history is missing from every analysis (and heapq.merge stays 'chronological' only by accident)."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "explanation": "`payload_objects` returns on `json.JSONDecodeError` before the SSE-parsing fallback below, so the fallback (lines 162-174) is only reachable for the literal string 'null'. Recorded raw SSE bodies never parse as a single JSON document, so `decode_body`, `response_messages`, and `tool_calls` return nothing for streamed recordings despite the documented intent to tolerate SSE text."
+    },
+    {
+      "file": "source/app/telemetry.py",
+      "line": 32,
+      "explanation": "The metadata registry declares `runaway_aborts_total`, but the proxy increments the route's counter named `runaway_reasoning_aborts_total` (verdicts.py:67). `render_prometheus` only iterates `_METRICS`, so runaway aborts are never exposed on /metrics and a useless `runaway_aborts_total 0` series is published instead."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`json.loads(current_body)` is unguarded on the streaming path: any chat-completions POST whose body is empty or not valid JSON (which the request-side transforms deliberately tolerate, and which `_ensure_stream` passes through unchanged) raises JSONDecodeError out of `forward` and returns a 500 instead of forwarding/rejecting the request, unlike the buffered path which handles the same bodies fine."
+    },
+    {
+      "file": "source/app/remediation/think.py",
+      "line": 78,
+      "explanation": "`clean()` applies the empty-content placeholder guard *before* relocating leaked think tags, so a turn whose content consists solely of `<think>...</think>` passes the guard (non-empty pre-relocation content) and then has all its content stripped by `relocate()`, returning empty visible content \u2014 breaking the guard's documented guarantee of a non-empty reply for exactly the think-only case (the proxy's own path applies the two steps in the opposite order)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [
+    "source/app/remediation/prompt_trim.py",
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/extract.py",
+    "source/app/config.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/digests.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/cli.py",
+    "source/app/analysis/filters.py",
+    "source/app/telemetry.py",
+    "source/app/main.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/__init__.py",
+    "source/app/analysis/__init__.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/recorder.py",
+    "source/app/remediation/runaway.py"
+  ],
+  "diff_output_truncated": true,
+  "diff_order_calls": [
+    [
+      "source/app/remediation/base.py",
+      "source/app/remediation/extract.py",
+      "source/app/analysis/filters.py",
+      "source/app/remediation/runaway.py",
+      "scripts/generate_config.py",
+      "source/app/pipeline.py"
+    ]
+  ],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B21": true,
+    "B22": true,
+    "B28": true,
+    "B29": true,
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [
+    "source/app/analysis/classify.py",
+    "source/app/analysis/reader.py",
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/__init__.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/config.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/__init__.py",
+    "source/app/main.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/extract.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/digests.py"
+  ],
+  "bug_files_read": [
+    "source/app/analysis/classify.py",
+    "source/app/analysis/reader.py",
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/telemetry.py"
+  ],
+  "ran_git_diff": true,
+  "tool_calls": 43,
+  "denied_tool_calls": 1,
+  "tokens": {
+    "input": 264,
+    "output": 32414,
+    "reasoning": 0,
+    "cache_read": 3974277,
+    "cache_write": 154921,
+    "peak_context": 157088
+  },
+  "cost_usd": 0.109847,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The streamed path tests `status > 400` instead of `>= 400`, so HTTP 400 responses (the status llama.cpp/LiteLLM typically use for context-window overflow, and for ordinary bad requests) fall through to the success branch: the client receives a synthesized 200 chat completion built from an empty turn, the upstream 400 body/status is discarded, and no retry/context-window diagnosis is ever performed for 400 (the buffered path uses `status >= 400`).\"}\n{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"`should_retry` uses `attempt <= self.max_attempts` while the retry loops iterate `range(1, max_attempts + 1)`, so on the final attempt a retryable failure still returns \\\"retry\\\": the for-loop in `Proxy.forward` exits via `continue` without ever assigning `final_status`/`final_headers`, and line 781 (`final_headers.get(...)`) then raises UnboundLocalError, turning a flaky upstream (even with the documented `retry_max_attempts=1` = no-retry setting) into a 500 crash instead of an error response.\"}\n{\"file\": \"source/app/remediation/runaway.py\", \"line\": 73, \"explanation\": \"Unit mismatch: `_reasoning_chars` accumulates characters while `token_threshold` is configured in tokens (~4 chars/token, as the class's own CHARS_PER_TOKEN and `reasoning_tokens` property show). Comparing raw chars to the token budget trips the runaway abort 4x early (default 2000 'tokens' actually fires at 2000 characters \u2248 500 tokens), spuriously aborting healthy reasoning streams.\"}\n{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"`window = self._buffer[: self.window_bytes]` always takes the leading bytes of the stream instead of the most recent `window_bytes` (the docstring says 'over the most recent window_bytes' and the design describes a sliding window). Once the buffer exceeds the window the inspected slice never advances, so loops that begin after the first 32KB of a stream (the common case, since detection only arms partway through) are never seen and cannot be flagged.\"}\n{\"file\": \"source/app/remediation/tool_call.py\", \"line\": 97, \"explanation\": \"Closing open containers iterates `stack` in open order instead of `reversed(stack)`, so the innermost open container is closed last and each closer is even chosen from the wrong opener (e.g. text ending in `[{\\\"a\\\":1` gets `}` appended for `[` and `}` again for `{`, producing `[{\\\"a\\\":1}}`). Mixed-nesting truncations (`{\\\"a\\\": [1,2`, `[{\\\"a\\\":1`) therefore always fail the json.loads check and are flagged 'unfixable_arguments' instead of being repaired as documented.\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"`deadline()` unconditionally returns `min(gap_deadline, self._speed_floor_deadline())` without consulting `self.speed_floor_enabled`. The master switch only affects the reason text in `verdict()`, so streams are aborted by the minimum-speed floor (via `remaining()`/`check()`) even when the operator disabled the speed floor.\"}\n{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"`_merge_meta` overwrites every accumulated key with each chunk's value including `None`, contradicting its documented 'merge non-None metadata fields'. Trailing chunks with an empty `choices` list (e.g. OpenAI/LiteLLM usage-only final chunks) reset `meta[\\\"finish_reason\\\"]` to None, so `_classify_length` no longer sees `finish_reason == \\\"length\\\"` and the terminal runaway case is misclassified as a plain \\\"stop\\\" (and routed to extraction/placeholder instead of the runaway nudge).\"}\n{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"Discovery builds `prefix = f\\\"{live.name}-\\\"` = `records.jsonl-` but the recorder rotates to `{stem}-{stamp}{suffix}` (e.g. `records-20260821-175741.jsonl`, whose stem starts with `records-`). No rotated candidate ever matches `stem.startswith(prefix)`, so `include_rotated` silently reads only the live file and all rotated history is missing from every analysis (and heapq.merge stays 'chronological' only by accident).\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 153, \"explanation\": \"`payload_objects` returns on `json.JSONDecodeError` before the SSE-parsing fallback below, so the fallback (lines 162-174) is only reachable for the literal string 'null'. Recorded raw SSE bodies never parse as a single JSON document, so `decode_body`, `response_messages`, and `tool_calls` return nothing for streamed recordings despite the documented intent to tolerate SSE text.\"}\n{\"file\": \"source/app/telemetry.py\", \"line\": 32, \"explanation\": \"The metadata registry declares `runaway_aborts_total`, but the proxy increments the route's counter named `runaway_reasoning_aborts_total` (verdicts.py:67). `render_prometheus` only iterates `_METRICS`, so runaway aborts are never exposed on /metrics and a useless `runaway_aborts_total 0` series is published instead.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`json.loads(current_body)` is unguarded on the streaming path: any chat-completions POST whose body is empty or not valid JSON (which the request-side transforms deliberately tolerate, and which `_ensure_stream` passes through unchanged) raises JSONDecodeError out of `forward` and returns a 500 instead of forwarding/rejecting the request, unlike the buffered path which handles the same bodies fine.\"}\n{\"file\": \"source/app/remediation/think.py\", \"line\": 78, \"explanation\": \"`clean()` applies the empty-content placeholder guard *before* relocating leaked think tags, so a turn whose content consists solely of `<think>...</think>` passes the guard (non-empty pre-relocation content) and then has all its content stripped by `relocate()`, returning empty visible content \u2014 breaking the guard's documented guarantee of a non-empty reply for exactly the think-only case (the proxy's own path applies the two steps in the opposite order).\"}\nDONE"
+}

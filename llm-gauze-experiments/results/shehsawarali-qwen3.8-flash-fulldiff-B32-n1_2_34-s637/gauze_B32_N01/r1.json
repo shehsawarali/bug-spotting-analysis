@@ -1,0 +1,86 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B32_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B32"
+  ],
+  "staged_lines": 1544,
+  "staged_tokens_est": 15273,
+  "context_staged": {
+    "B32": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 300281872391995820,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T12:58:24+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 283.1,
+  "prompt_chars": 70645,
+  "prompt_sha256": "3b4930916a15377bbb5d0abaa75f34c31da88312820b8860f5f77093c5905e10",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The HTTP-error branch uses `status > 400` instead of `>= 400`. A real HTTP 400 upstream response (which is exactly how context-window overflow and many other provider errors are returned) is therefore NOT treated as an error: it falls through to the success path at line 1216, where the error body is discarded, an empty/garbage turn is reconstructed, and the client receives a 200 completion (or an empty-stop re-prompt) instead of the upstream's 400 error. The buffered path (line 777) and _attempt_outcome (line 147) both use the <400/ >=400 boundary, so this is an off-by-one that misclassifies 400s in the streaming path."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 882,
+      "explanation": "The remediation ladder is consulted for every _stream_once result, including terminal context-window, HTTP-error, and transport-failure outcomes (result.response set but result.loop_verdict None). Those terminal results are built without content/reasoning/tool_calls/finish_reason, so they carry the default empty content and finish_reason 'stop' with verdict None. A content-based rung such as empty_stop therefore matches this turn, step.apply re-submits a re-prompt request, and `continue` discards the error response \u2014 so the proxy hammers the upstream again and records bogus 'triggered' passes for a request the docstring explicitly says must not be retried (and eventually returns the wrong body). The result.response short-circuit at line 911 only runs when no rung fired, so it does not guard these error cases."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`json.loads(current_body)` is called with no try/except, unlike every other json.loads in this file (lines 187, 205, 225, 249). When the streaming path is enabled and a POST to /chat/completions has a malformed/non-JSON body, _ensure_stream/_apply_prompt_trim/_apply_overflow_guard pass the bytes through unchanged, but this line raises JSONDecodeError, crashing the request with a 500 instead of forwarding it to the upstream (the buffered path would have forwarded it untouched)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 25062,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 22506,
+    "peak_context": 47574
+  },
+  "cost_usd": 0.016281,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The HTTP-error branch uses `status > 400` instead of `>= 400`. A real HTTP 400 upstream response (which is exactly how context-window overflow and many other provider errors are returned) is therefore NOT treated as an error: it falls through to the success path at line 1216, where the error body is discarded, an empty/garbage turn is reconstructed, and the client receives a 200 completion (or an empty-stop re-prompt) instead of the upstream's 400 error. The buffered path (line 777) and _attempt_outcome (line 147) both use the <400/ >=400 boundary, so this is an off-by-one that misclassifies 400s in the streaming path.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 882, \"explanation\": \"The remediation ladder is consulted for every _stream_once result, including terminal context-window, HTTP-error, and transport-failure outcomes (result.response set but result.loop_verdict None). Those terminal results are built without content/reasoning/tool_calls/finish_reason, so they carry the default empty content and finish_reason 'stop' with verdict None. A content-based rung such as empty_stop therefore matches this turn, step.apply re-submits a re-prompt request, and `continue` discards the error response \u2014 so the proxy hammers the upstream again and records bogus 'triggered' passes for a request the docstring explicitly says must not be retried (and eventually returns the wrong body). The result.response short-circuit at line 911 only runs when no rung fired, so it does not guard these error cases.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`json.loads(current_body)` is called with no try/except, unlike every other json.loads in this file (lines 187, 205, 225, 249). When the streaming path is enabled and a POST to /chat/completions has a malformed/non-JSON body, _ensure_stream/_apply_prompt_trim/_apply_overflow_guard pass the bytes through unchanged, but this line raises JSONDecodeError, crashing the request with a 500 instead of forwarding it to the upstream (the buffered path would have forwarded it untouched).\"}\nDONE"
+}

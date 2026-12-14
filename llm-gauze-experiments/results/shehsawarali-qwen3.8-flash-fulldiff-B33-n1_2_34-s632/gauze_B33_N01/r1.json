@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B33_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B33"
+  ],
+  "staged_lines": 1544,
+  "staged_tokens_est": 15274,
+  "context_staged": {
+    "B33": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 3996588332080318675,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T11:57:03+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 500.5,
+  "prompt_chars": 70650,
+  "prompt_sha256": "6e0dcfbb4bc05a233ee1b91575d397eeec494336819992a73fdb38b2f24c0c95",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 177,
+      "explanation": "_streaming_feature_enabled omits settings.empty_stop_detection_enabled, so enabling only empty-stop detection never enters the streaming path and its remediation cannot run."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 410,
+      "explanation": "The synthesized error body passes DiagnosisCode.CONTEXT_WINDOW_EXCEEDED directly to json.dumps instead of its .value, which is not a string for a plain enum and causes serialization to fail for context-window responses without an upstream body."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 782,
+      "explanation": "httpx's aread() returns decompressed response content, but this filter preserves content-encoding headers; forwarding decoded bytes with content-encoding left intact can cause clients to fail or decode again."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) is unguarded; empty or invalid chat-completion bodies tolerated by _ensure_stream and the request-side helpers raise JSONDecodeError here."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 882,
+      "explanation": "The ladder is consulted before handling terminal non-verdict responses; transport/HTTP/context failures leave default success fields in the Turn, allowing content-based rungs such as empty-stop to remediate failed upstream exchanges incorrectly."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B33": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 48944,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 22507,
+    "peak_context": 71457
+  },
+  "cost_usd": 0.027506,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 177, \"explanation\": \"_streaming_feature_enabled omits settings.empty_stop_detection_enabled, so enabling only empty-stop detection never enters the streaming path and its remediation cannot run.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 410, \"explanation\": \"The synthesized error body passes DiagnosisCode.CONTEXT_WINDOW_EXCEEDED directly to json.dumps instead of its .value, which is not a string for a plain enum and causes serialization to fail for context-window responses without an upstream body.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 782, \"explanation\": \"httpx's aread() returns decompressed response content, but this filter preserves content-encoding headers; forwarding decoded bytes with content-encoding left intact can cause clients to fail or decode again.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) is unguarded; empty or invalid chat-completion bodies tolerated by _ensure_stream and the request-side helpers raise JSONDecodeError here.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 882, \"explanation\": \"The ladder is consulted before handling terminal non-verdict responses; transport/HTTP/context failures leave default success fields in the Turn, allowing content-based rungs such as empty-stop to remediate failed upstream exchanges incorrectly.\"}\nDONE"
+}

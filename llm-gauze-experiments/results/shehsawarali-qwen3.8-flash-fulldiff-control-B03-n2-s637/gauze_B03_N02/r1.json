@@ -1,0 +1,77 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/qwen3.8-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 356,
+  "staged_tokens_est": 3346,
+  "context_staged": {
+    "B03": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16790270925659684423,
+  "presented_order": [
+    "source/app/analysis/cli.py",
+    "source/app/remediation/verdicts.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T13:26:44+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 199.4,
+  "prompt_chars": 16437,
+  "prompt_sha256": "7b59a9cc4c81fbbd5ded84a527176d92c3bf0d8f7ba23f700957ab596141f5c4",
+  "findings": [
+    {
+      "file": "source/app/remediation/verdicts.py",
+      "line": 80,
+      "explanation": "If `kind` is a valid `VerdictKind` enum member that has no corresponding entry in `VERDICT_ROUTES`, `VERDICT_ROUTES[VerdictKind(kind)]` raises `KeyError`, not `ValueError` as the docstring promises. Callers that catch `ValueError` (per the contract) will not catch this, causing an unhandled exception when a new enum member is added without a matching route."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6,
+    "output": 25235,
+    "reasoning": 0,
+    "cache_read": 0,
+    "cache_write": 6951,
+    "peak_context": 32192
+  },
+  "cost_usd": 0.013252,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/verdicts.py\", \"line\": 80, \"explanation\": \"If `kind` is a valid `VerdictKind` enum member that has no corresponding entry in `VERDICT_ROUTES`, `VERDICT_ROUTES[VerdictKind(kind)]` raises `KeyError`, not `ValueError` as the docstring promises. Callers that catch `ValueError` (per the contract) will not catch this, causing an unhandled exception when a new enum member is added without a matching route.\"}\nDONE"
+}
