@@ -95,10 +95,10 @@ Only after `./exp.sh status` says no batch is running:
 
 This prints a table per review, mean recall by N (tier 1 and tier 2) and a per-bug detection grid, and writes `scores.csv`, `bug_scores.csv` and `findings.csv` (every finding, for manual scoring) to `results/<RUN_NAME>/`. Each missed bug is labelled **never shown** (its line was not in anything the agent was shown) or **shown** (it had the line and still missed the bug).
 
-To score several experiments together, pass their folders:
+To score several experiments together, pass their folders. One model at a time (`score` refuses reviews by two models), so name the model in the glob:
 
 ```bash
-./exp.sh score results/*
+./exp.sh score results/*-glm-5.3-flash-*
 ```
 
 - The tables then go to `scores/`, not into any experiment's folder. `scores/` is scratch: git-ignored, and overwritten by every such call. If the user wants a set of tables kept, score with `--out <folder>` (before or after the folders) and tell them where it is.
@@ -120,18 +120,26 @@ The experiments are independent, so the arms can run side by side from one sessi
 - **Start long jobs detached.** A shell command you run in the foreground is cut off or moved to the background after a few minutes. `./exp.sh run` detaches itself; the arm 1 plan does not, so start it with `nohup` as below.
 - **Don't start too many at once.** Arms 2 and 3 are six batches, each reviewing one pull request at a time. Start arm 1 with two experiments at a time (`-P 2`) and raise it only if no `api_error` results appear.
 
+**Which model.** `MODEL` in `experiment.conf` is the model `./exp.sh` runs: `opencode/glm-5.3-flash`, the study's second model. `results/` also holds the finished runs of the first one, so every command below that counts reviews, scores, or plans step 2 names this model's folders, and the plan and log files carry its name. The name is written out in each command: every command stands alone, because nothing set in one shell command (a variable, say) is there in the next. For another model, put its name in place of `glm-5.3-flash` throughout.
+
+```bash
+./exp.sh settings | head -1        # the experiment name must contain glm-5.3-flash
+```
+
+If it does not, stop and tell the user. Never edit `experiment.conf` or the reviewer configs to change the model or its sampling.
+
 **a. Check and test, one experiment per arm.** Stop if any result line is not `ok`, and show the lines to the user.
 
 ```bash
 ./exp.sh check
 ./exp.sh build && ./exp.sh test                                    # arm 3
 MODE=fulldiff ./exp.sh build && MODE=fulldiff ./exp.sh test        # arm 2
-python3 opencode-review/single_bug_plan.py step1 > step1.sh        # arm 1: prints commands, runs nothing
+python3 opencode-review/single_bug_plan.py step1 > step1-glm-5.3-flash.sh        # arm 1: prints commands, runs nothing
 ```
 
-For arm 1, take the first command line of `step1.sh` and run it with `./exp.sh run --wait` replaced by `./exp.sh test`. Use the line as printed, settings included: an experiment built with other settings is refused later.
+For arm 1, take the first command line of `step1-glm-5.3-flash.sh` and run it with `./exp.sh run --wait` replaced by `./exp.sh test`. Use the line as printed, settings included: an experiment built with other settings is refused later.
 
-**b. Wait for the user's go-ahead.** Show them `./exp.sh settings` for each arm and the first lines of `step1.sh`.
+**b. Wait for the user's go-ahead.** Show them `./exp.sh settings` for each arm and the first lines of `step1-glm-5.3-flash.sh`.
 
 **c. Start everything.**
 
@@ -142,7 +150,7 @@ for s in 630 632 637; do MODE=fulldiff SEED=$s ./exp.sh build && MODE=fulldiff S
 
 # Arm 1, step 1: 111 experiments, 240 reviews, two experiments at a time, detached.
 # With the six batches above that is eight reviews on the model at once.
-nohup sh -c "tr '\n' '\0' < step1.sh | xargs -0 -n 1 -P 2 sh -c" > step1.log 2>&1 &
+nohup sh -c "tr '\n' '\0' < step1-glm-5.3-flash.sh | xargs -0 -n 1 -P 2 sh -c" > step1-glm-5.3-flash.log 2>&1 &
 ```
 
 **d. Watch it.** Report every 15 minutes or so, and at once if something stops.
@@ -152,39 +160,41 @@ SEED=630 ./exp.sh status                 # arm 3; repeat for 632 and 637
 MODE=fulldiff SEED=630 ./exp.sh status   # arm 2; repeat for 632 and 637
 
 # Arm 1
-grep -c '^results in' step1.log                                          # experiments finished, of 111
-grep -l '"status": "ok"' results/*-fulldiff-*-n*/*/r1.json | wc -l       # reviews finished, of 240
-grep -L '"status": "ok"' results/*-fulldiff-*-n*/*/r1.json               # reviews that did not end ok
-grep -n 'STOP\|error:' step1.log                                       # anything that stopped
+grep -c '^results in' step1-glm-5.3-flash.log                                          # experiments finished, of 111
+grep -l '"status": "ok"' results/*-glm-5.3-flash-fulldiff-*-n*/*/r1.json | wc -l    # reviews finished, of 240
+grep -L '"status": "ok"' results/*-glm-5.3-flash-fulldiff-*-n*/*/r1.json            # reviews that did not end ok
+grep -n 'STOP\|error:' step1-glm-5.3-flash.log                                       # anything that stopped
 ```
 
-- An experiment that failed can be run again by repeating its line from `step1.sh`. The whole file can be run again too: workspaces that exist and reviews that finished are skipped.
+- An experiment that failed can be run again by repeating its line from `step1-glm-5.3-flash.sh`. The whole file can be run again too: workspaces that exist and reviews that finished are skipped.
 - To stop arm 1, end the `xargs` process, then `./exp.sh stop` with the settings of each experiment still running.
 - The user must keep the computer awake and online for as long as the batches run.
 
 The arm 1 folders are the ones with `-n<sizes>` in their name; the 36 control-file runs have `-control-` as well (`...-fulldiff-control-B26-n2-s630`).
 
-**e. When all of it has finished,** score everything (`./exp.sh score results/*`), show the user the summary and the two hand-check lists, and go on to section 7.
+**e. When all of it has finished,** score this model's experiments (`./exp.sh score results/*-glm-5.3-flash-*`), show the user the summary and the two hand-check lists, and go on to section 7. `score` takes one model at a time and refuses a mix.
 
 ## 7. Arm 1, step 2
 
 Step 2 adds the sizes in between (4, 8, 16) for the bugs that a rule picks from the step-1 results. The rule is fixed in advance (README, "Arm 1 in two steps"). Never choose the bugs yourself and never change the rule.
 
 ```bash
-python3 opencode-review/single_bug_plan.py step2 results/* > step2.sh
+python3 opencode-review/single_bug_plan.py step2 results/*-glm-5.3-flash-* > step2-glm-5.3-flash.sh
 ```
 
-Show the user every line of `step2.sh` that starts with `#`. Each bug has a decision:
+The plan is one model's: it is made from that model's step 1 and kept under its name. `step1.sh` and `step2.sh`, without a model in their names, are the first model's (Qwen3.8 Flash) plans, and `step1.log` and `step2.log` its logs. Leave all four as they are. Every line of a plan names its `MODEL`, so a plan runs the model it was made for whatever `experiment.conf` says by then.
+
+Show the user every line of `step2-glm-5.3-flash.sh` that starts with `#`. Each bug has a decision:
 
 - **`yes` / `no`**: decided by the rule.
-- **`undecided`**: the bug does not have exactly three step-1 reviews at each end. With fewer, finish step 1 (rerun `step1.sh`) and print the plan again. With more, something else is being counted; report it.
+- **`undecided`**: the bug does not have exactly three step-1 reviews at each end. With fewer, finish step 1 (rerun `step1-glm-5.3-flash.sh`) and print the plan again. With more, something else is being counted; report it.
 - **`check`**: a review missed the bug's lines but has a finding close by, and the decision depends on whether that finding describes the bug. Show the user the review file named on the line and the finding's explanation in it. They rule on it; you then print the plan again with `--credit <that r1.json>` or `--miss <that r1.json>`. Never pass either on your own judgement.
 - **`not counted`** lines name results folders left out: for their seed, suite version or model, or because they are not an experiment's folder. The last is expected for the old results under `results/qwen3.8-flash/`. Control-file runs are not part of the rule and are passed over without a line. If `step2` stops because the folders hold more than one reviewer setup, ask the user which model to count and pass `--model`.
 
-Run `step2.sh` only when no bug is `undecided` or `check` and the user has said to go ahead. Start it detached, as in section 6:
+Run `step2-glm-5.3-flash.sh` only when no bug is `undecided` or `check` and the user has said to go ahead. Start it detached, as in section 6:
 
 ```bash
-nohup sh -c "tr '\n' '\0' < step2.sh | xargs -0 -n 1 -P 2 sh -c" > step2.log 2>&1 &
+nohup sh -c "tr '\n' '\0' < step2-glm-5.3-flash.sh | xargs -0 -n 1 -P 2 sh -c" > step2-glm-5.3-flash.log 2>&1 &
 ```
 
-Keep `step2.sh`: its `#` lines are the record of which bugs were picked and why, and the user commits it with the results.
+Keep `step2-glm-5.3-flash.sh`: its `#` lines are the record of which bugs were picked and why, and the user commits it with the results.

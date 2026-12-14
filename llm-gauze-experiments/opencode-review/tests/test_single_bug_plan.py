@@ -9,6 +9,7 @@ import contextlib
 import csv
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -101,7 +102,7 @@ class Step1(unittest.TestCase):
         for e in self.control:
             self.assertEqual((e["sizes"], e["clean_sizes"]), ((2,), ()))
             self.assertTrue(BUGS[e["bug"]]["control_files"], e["bug"])
-        line = plan.command(self.control[0])
+        line = plan.command(self.control[0], "opencode/some-model")
         self.assertIn('CONTEXT_FIRST=control N_LIST="2" CLEAN_NS=""', line)
 
     def test_every_bug_gets_both_ends_and_context_bugs_also_n2(self):
@@ -129,8 +130,10 @@ class Step1(unittest.TestCase):
             self.assertLessEqual(set(e["clean_sizes"]), set(e["sizes"]))
 
     def test_command_sets_every_design_setting(self):
-        line = plan.command({"seed": 632, "bug": "B26", "sizes": (1, 2, 34), "clean_sizes": ()})
-        for part in ('MODE=fulldiff', 'REPEATS=1', 'SEED=632', 'BUG_SET=B26', 'CONTEXT_FIRST=auto',
+        line = plan.command({"seed": 632, "bug": "B26", "sizes": (1, 2, 34), "clean_sizes": ()},
+                            "opencode/some-model")
+        for part in ('MODEL=opencode/some-model ', 'MODE=fulldiff', 'REPEATS=1', 'SEED=632', 'BUG_SET=B26',
+                     'CONTEXT_FIRST=auto',
                      'N_LIST="1 2 34"', 'CLEAN_NS=""', './exp.sh build && ./exp.sh run --wait'):
             self.assertIn(part, line)
         self.assertNotIn("\n", line)
@@ -227,6 +230,13 @@ class NearMisses(unittest.TestCase):
         other_file = review("B06", 1, False, findings=[{"file": BUGS["B08"]["file"], "line": 90, "explanation": "x"}])
         self.assertEqual(self.states("B06", [other_file]), ["missed"])
 
+    def test_a_finding_beside_an_accepted_location_is_to_check(self):
+        # B22's other side is verdicts.py:67. One line off it is a near miss of B22, as one line
+        # off its own line in telemetry.py is.
+        beside = {"file": "source/app/remediation/verdicts.py", "line": 66, "explanation": "x"}
+        self.assertEqual(self.states("B22", [review("B22", 2, False, findings=[beside]), near("B22", 2)]),
+                         ["check", "check"])
+
     def test_a_finding_on_a_known_symptom_line_is_to_check(self):
         symptom = next(k for k in KNOWN if k.get("kind") == "symptom" and k.get("of") == "B26")
         line = (symptom.get("lines") or [symptom["line"]])[0]
@@ -264,17 +274,37 @@ class NearMisses(unittest.TestCase):
 
 
 class CommandLine(unittest.TestCase):
-    def run_plan(self, *args: str) -> str:
+    def run_plan(self, *args: str, model: str | None = None) -> str:
+        # MODEL in the environment is what ./exp.sh would run; None leaves experiment.conf's default.
+        env = {k: v for k, v in os.environ.items() if k != "MODEL"}
+        if model:
+            env["MODEL"] = model
         return subprocess.run([sys.executable, str(EXP / "opencode-review" / "single_bug_plan.py"), *args],
-                              check=True, capture_output=True, text=True).stdout
+                              check=True, capture_output=True, text=True, env=env).stdout
 
     def test_step1_prints_one_command_per_experiment_and_a_comment_with_the_count(self):
-        lines = self.run_plan("step1").splitlines()
-        self.assertEqual(lines[0], "# step 1: 111 experiments, 240 reviews (186 of a bug at its sizes, "
-                                   "18 clean controls, 36 with the control file at N=2)")
+        lines = self.run_plan("step1", model="opencode/some-model").splitlines()
+        self.assertEqual(lines[0], "# step 1 for MODEL=opencode/some-model: 111 experiments, 240 reviews "
+                                   "(186 of a bug at its sizes, 18 clean controls, 36 with the control file at N=2)")
         self.assertEqual(len(lines), 112)
         self.assertEqual(sum("CONTEXT_FIRST=control" in line for line in lines), 36)
-        self.assertTrue(all(line.startswith("(export MODE=fulldiff ") for line in lines[1:]))
+        self.assertTrue(all(line.startswith("(export MODEL=opencode/some-model MODE=fulldiff ")
+                            for line in lines[1:]))
+
+    def test_every_step1_line_names_the_model_it_runs(self):
+        # A saved plan once took its model from experiment.conf when it was run, so the first
+        # model's plan, run again after the default moved on, ran the second model.
+        conf = self.run_plan("step1").splitlines()                      # experiment.conf's default
+        self.assertTrue(all("MODEL=opencode/glm-5.3-flash " in line for line in conf[1:]), conf[1])
+        asked = self.run_plan("step1", "--model", "opencode/other", model="opencode/some-model").splitlines()
+        self.assertTrue(all("MODEL=opencode/other " in line for line in asked[1:]))
+
+    def test_a_model_name_that_would_break_the_shell_line_is_refused(self):
+        failed = subprocess.run([sys.executable, str(EXP / "opencode-review" / "single_bug_plan.py"), "step1",
+                                 "--model", "opencode/x; rm -rf ."], check=False, capture_output=True, text=True)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn("cannot carry safely", failed.stderr)
+        self.assertNotIn("(export", failed.stdout)
 
     def test_step2_marks_a_bug_to_check_and_takes_a_ruling(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -362,6 +392,19 @@ class OnlyStepOne(unittest.TestCase):
         self.assertIn("no         found in every run", one)
         self.assertIn("yes        found 3/3 at N=1 and 0/3 at N=34", other)
         self.assertEqual(out.count("# not counted: "), 3)  # the first model's three folders
+        # The plan runs the model whose step 1 it counted.
+        self.assertEqual(out.count("(export MODEL=opencode/other-model MODE=fulldiff "), 3)
+
+    def test_a_step2_plan_runs_the_model_of_its_step1_whatever_the_shell_says(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save(tmp, ends("B06", [True] * 3, [False] * 3), MODEL="opencode/other-model")
+            folders = sorted(str(p) for p in Path(tmp).iterdir())
+            out = subprocess.run([sys.executable, str(EXP / "opencode-review" / "single_bug_plan.py"), "step2",
+                                  *folders], env={**os.environ, "MODEL": "opencode/qwen3.8-flash"}, check=True,
+                                 capture_output=True, text=True).stdout
+        commands = [line for line in out.splitlines() if line.startswith("(export")]
+        self.assertEqual(len(commands), 3)
+        self.assertTrue(all(line.startswith("(export MODEL=opencode/other-model ") for line in commands))
 
     def test_another_prompt_or_config_is_another_setup(self):
         with tempfile.TemporaryDirectory() as tmp:

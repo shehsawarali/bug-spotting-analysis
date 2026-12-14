@@ -9,6 +9,7 @@ They need git, bash and python3 only: no OpenCode, no login, no model call.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -290,7 +291,11 @@ class ArmsStayApart(unittest.TestCase):
         keys = ("MODEL MODE RUN_NAME BUG_SET CONTEXT_FIRST N_MIN N_MAX N_STEP N_LIST CLEAN_NS SEED ORDER ORDER_KEY "
                 "OUTPUT_TOKEN_MAX REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT").split()
         env = {k: v for k, v in os.environ.items() if k not in keys}
-        env.update({"USER": "tester", "WORKSPACES_ROOT": self.root, **overrides})
+        # The model is pinned: these tests are about how names are built, not about which model
+        # experiment.conf currently runs (test_the_model_in_experiment_conf covers that).
+        env.update({"USER": "tester", "WORKSPACES_ROOT": self.root, "MODEL": "opencode/qwen3.8-flash",
+                    **overrides})
+        env = {k: v for k, v in env.items() if v is not None}
         out = subprocess.run(["bash", str(EXP / "exp.sh"), "settings"], env=env, check=True,
                              capture_output=True, text=True).stdout
         return {"name": re.search(r"^Experiment: (\S+)", out, re.M).group(1),
@@ -404,6 +409,47 @@ class ArmsStayApart(unittest.TestCase):
             self.assertNotEqual(failed.returncode, 0, bad)
             self.assertIn(message, failed.stderr)
             self.assertNotIn("Traceback", failed.stderr)
+
+    def test_the_model_in_experiment_conf(self):
+        # The second model of the study. Qwen3.8 Flash was the first; its experiments keep their
+        # own names, so the two never share a folder.
+        default = self.settings({"MODEL": None})
+        self.assertEqual(default["name"], "tester-glm-5.3-flash-s630")
+        self.assertIn("opencode/glm-5.3-flash", default["text"])
+        first = self.settings({"MODEL": "opencode/qwen3.8-flash"})
+        for field in ("name", "workspaces", "results"):
+            self.assertNotEqual(default[field], first[field])
+
+    def test_both_reviewer_configs_set_the_sampling_and_are_the_same_for_every_model(self):
+        # MODEL is passed with --model; the configs hold the sampling settings, which stay as
+        # the first model's experiments locked them (their OPENCODE_JSON hashes).
+        for name, sha in (("opencode.json", "19bcdc193fa67571"), ("opencode.fulldiff.json", "8d74c2d085060592")):
+            path = EXP / "env-setup" / name
+            reviewer = json.loads(path.read_text())["agent"]["reviewer"]
+            self.assertEqual((reviewer["temperature"], reviewer["top_p"]), (1.0, 0.95), name)
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest()[:16], sha, name)
+
+    def test_scores_of_two_models_are_not_pooled(self):
+        def run(name: str, model: str) -> Path:
+            folder = Path(self.root) / name / "gauze_all_N14_clean"
+            folder.mkdir(parents=True)
+            (folder / "r1.json").write_text(json.dumps({"status": "ok", "n": 14, "clean": True, "findings": [],
+                                                        "model": model}))
+            return folder.parent
+
+        qwen = run("tester-qwen3.8-flash-s630", "opencode/qwen3.8-flash")
+        glm = run("tester-glm-5.3-flash-s630", "opencode/glm-5.3-flash")
+        env = {k: v for k, v in os.environ.items() if k != "RUN_NAME"}
+        env.update({"USER": "tester", "WORKSPACES_ROOT": self.root, "HAND_RULINGS": "none"})
+        out = Path(self.root) / "out"
+        both = subprocess.run(["bash", str(EXP / "exp.sh"), "score", "--out", str(out), str(qwen), str(glm)],
+                              env=env, check=False, capture_output=True, text=True)
+        self.assertNotEqual(both.returncode, 0)
+        self.assertIn("reviews by 2 models (opencode/glm-5.3-flash, opencode/qwen3.8-flash)", both.stderr)
+        self.assertFalse((out / "scores.csv").exists())
+        subprocess.run(["bash", str(EXP / "exp.sh"), "score", str(glm)], env=env, check=True, capture_output=True)
+        header, row = (glm / "scores.csv").read_text().splitlines()
+        self.assertEqual(dict(zip(header.split(","), row.split(",")))["model"], "opencode/glm-5.3-flash")
 
     def test_unknown_mode_is_refused(self):
         with self.assertRaises(subprocess.CalledProcessError):

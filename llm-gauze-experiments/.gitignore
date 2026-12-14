@@ -15,10 +15,12 @@ results/**/.xdg-config-empty/
 # such call overwrites them. To keep a set, score with --out <your folder> and commit that.
 /scores/
 
-# Logs of a detached arm 1 plan (RUNBOOK, sections 6 and 7). The plans themselves, step1.sh
-# and step2.sh, are not ignored: step2.sh is the record of which bugs were picked.
-/step1.log
-/step2.log
+# Logs of a detached arm 1 plan (RUNBOOK, sections 6 and 7), one pair per model:
+# step1-<model>.log and step2-<model>.log (step1.log and step2.log for the first model).
+# The plans themselves, step1-<model>.sh and step2-<model>.sh (step1.sh and step2.sh for the
+# first model), are not ignored: a step-2 plan is the record of which bugs were picked.
+/step1*.log
+/step2*.log
 nohup.out
 
 __pycache__/

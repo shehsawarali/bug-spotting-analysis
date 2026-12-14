@@ -147,43 +147,59 @@ def known_for(known: list, bugs: dict, ids: list) -> list[tuple[str, int, int, d
     return out
 
 
-def accepted_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
-    """The injected bug that lists (file, line) as an accepted location, if any.
+def shifted_line(bugs: dict, ids: list, file: str, n: int) -> int:
+    """Clean-file line n of file, as numbered once the bugs in ids are injected above it."""
+    for i in ids:
+        b = bugs[i]
+        if b["file"] == file and b["line"] < n:
+            n += b["edit"]["new"].count("\n") - b["edit"]["old"].count("\n")
+    return n
+
+
+def accepted_places(bugs: dict, ids: list, i: str) -> list[tuple[str, int, int]]:
+    """Bug i's accepted locations as (file, first line, last line), in the numbering of a pull
+    request that holds the bugs in ids.
 
     accepted_locations are other places where a finding is the same bug: the other side
     of a mismatch between two files (B22: telemetry.py declares one counter name, verdicts.py
     and the proxy use another; either line is the defect). They are given in clean-file line
     numbers and shifted like known issues, for bugs injected above them in that file.
     """
-    def shifted(n: int) -> int:
-        for i in ids:
-            b = bugs[i]
-            if b["file"] == file and b["line"] < n:
-                n += b["edit"]["new"].count("\n") - b["edit"]["old"].count("\n")
-        return n
+    out = []
+    for loc in bugs[i].get("accepted_locations") or []:
+        lo, hi = loc.get("lines") or (loc["line"], loc["line"])
+        out.append((loc["file"], shifted_line(bugs, ids, loc["file"], lo), shifted_line(bugs, ids, loc["file"], hi)))
+    return out
 
+
+def accepted_at(bugs: dict, ids: list, file: str, line: int) -> str | None:
+    """The injected bug that lists (file, line) as an accepted location, if any."""
     for i in ids:
-        for loc in bugs[i].get("accepted_locations") or []:
-            lo, hi = loc.get("lines") or (loc["line"], loc["line"])
-            if loc["file"] == file and shifted(lo) <= line <= shifted(hi):
-                return i
+        if any(f == file and lo <= line <= hi for f, lo, hi in accepted_places(bugs, ids, i)):
+            return i
     return None
 
 
-NEAR = 10  # lines either side of a bug's line_range that count as "near" it
+NEAR = 10  # lines either side of a bug's lines that count as "near" it
 
 
-def near_bug(bugs: dict, ids: list, file: str, line: int) -> str | None:
-    """The injected bug in this file whose line_range is at most NEAR lines away, if any."""
+def near_bug(bugs: dict, ids: list, file: str, line: int, among: list | None = None) -> str | None:
+    """The injected bug with lines at most NEAR lines away in this file, if any: its own
+    line_range, or one of its accepted locations. A finding exactly on an accepted location
+    is the bug, so one a line or two off it is as worth a look as one beside the bug's lines.
+
+    among narrows the bugs looked at (ids still gives the line numbering). classified passes
+    the bugs the review missed: a finding next to a found bug and a few lines from a missed
+    one is a possible near miss of the missed one, not of the nearer one.
+    """
     best = None
-    for i in ids:
+    for i in ids if among is None else among:
         b = bugs[i]
-        if b["file"] != file:
-            continue
-        lo, hi = b.get("line_range") or (b["line"], b["line"])
-        gap = max(lo - line, line - hi, 0)
-        if gap <= NEAR and (best is None or gap < best[0]):
-            best = (gap, i)
+        own = b.get("line_range") or (b["line"], b["line"])
+        for f, lo, hi in [(b["file"], *own), *accepted_places(bugs, ids, i)]:
+            gap = max(lo - line, line - hi, 0)
+            if f == file and gap <= NEAR and (best is None or gap < best[0]):
+                best = (gap, i)
     return best[1] if best else None
 
 
@@ -191,15 +207,19 @@ def classified(bugs: dict, known: list, ids: list, findings: list[dict]):
     """Each finding with what it hits: (finding, (file, line), tier-1 bug, tier-2 bug,
     known-issue entry, near bug). A finding on the other side of a two-file mismatch
     (accepted_locations) is the bug at both tiers. near is only looked for when the finding
-    hits nothing else: no bug at tier 1 and no known issue.
+    hits nothing else: no bug at tier 1 and no known issue. It is the nearest bug among those
+    the review missed at tier 1, so it takes the whole review to say.
     """
+    hits = []
     for f in findings:
         key = (f["file"], int(f["line"]))
         hit, hit2 = bug_at(bugs, ids, *key), bug_at(bugs, ids, *key, tier=2)
         accepted = accepted_at(bugs, ids, *key)
-        hit, hit2 = hit or accepted, hit2 or accepted
-        entry = known_at(known, *key)
-        near = None if hit or entry else near_bug(bugs, ids, *key)
+        hits.append((f, key, hit or accepted, hit2 or accepted, known_at(known, *key)))
+    found = {hit for _, _, hit, _, _ in hits if hit}
+    missed = [i for i in ids if i not in found]
+    for f, key, hit, hit2, entry in hits:
+        near = None if hit or entry else near_bug(bugs, ids, *key, among=missed)
         yield f, key, hit, hit2, entry, near
 
 
@@ -322,7 +342,8 @@ def main() -> int:
             elif not kind:
                 fps2.append(f"{key[0]}:{key[1]}")
             finding_rows.append({
-                "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
+                "run": str(path), "model": run.get("model", ""),
+                "workspace": run.get("workspace", ""), "n": run["n"],
                 "repeat": run.get("repeat", ""), "clean": clean, "file": key[0], "line": key[1],
                 "explanation": f.get("explanation", ""),
                 "tier1_bug": hit or "", "tier2_bug": hit2 or "", "known_kind": kind,
@@ -427,7 +448,8 @@ def main() -> int:
             per_bug[arm][i][run["n"]].append(i in found)
             pos = order.index(bugs[i]["file"]) + 1 if bugs[i]["file"] in order else ""
             bug_rows.append({
-                "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
+                "run": str(path), "model": run.get("model", ""),
+                "workspace": run.get("workspace", ""), "n": run["n"],
                 "repeat": run.get("repeat", ""), "order_mode": run.get("order_mode", "alpha"),
                 "bug": i, "detected": int(i in found), "detected_t2": int(i in found2),
                 # detected is with the hand rulings; detected_auto is the script's own tier 1.
@@ -458,7 +480,8 @@ def main() -> int:
                 "severity_proposed": bugs[i].get("severity_proposed", ""),
             })
         rows.append({
-            "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
+            "run": str(path), "model": run.get("model", ""),
+            "workspace": run.get("workspace", ""), "n": run["n"],
             "clean": clean, "repeat": run.get("repeat", ""),
             "staged_tokens_est": run.get("staged_tokens_est", ""),
             "detected": len(found), "injected": len(ids),
@@ -496,6 +519,14 @@ def main() -> int:
     # A ruling that cannot be applied would leave the tables saying something other than what
     # the person ruled, so nothing is written. A ruling on a review that was not scored in this
     # call is fine: the file covers every experiment.
+    # Two models' reviews in one call would be averaged together in every summary: the arms are
+    # kept apart by mode and bugs per pull request, not by model.
+    models = sorted({r["model"] for r in rows if r["model"]})
+    if len(models) > 1:
+        print(f"score: these are reviews by {len(models)} models ({', '.join(models)}). Score one model "
+              "at a time: pass its folders only, as results/*-<model>-*", file=sys.stderr)
+        return 1
+
     # A ruling on a review that was not scored here is fine if that review exists; if it does
     # not, the path is wrong and the ruling would never be applied.
     if rulings:
