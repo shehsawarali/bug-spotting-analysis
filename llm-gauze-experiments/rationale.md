@@ -14,7 +14,7 @@ Full references are at the end; in the text they appear as (Author Year).
 
 **Contents**
 - Bug suite: [Why varied bugs](#why-varied-bugs-not-mutations) · [Bug taxonomy](#bug-taxonomy-4-buckets--2-modes) · [Difficulty](#difficulty) · [What fits llm-gauze](#what-fits-llm-gauze) · [Scoring and suite shape](#scoring-and-suite-shape) · [Open questions](#open-questions-about-the-bug-suite)
-- Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
+- Experiment settings: [Step size](#step-size-4-n_step4) · [Clean controls](#clean-controls-at-14-and-34-only-clean_ns14-34) · [Timeout](#timeout-of-1-hour-timeout3600) · [Seeds](#three-seeds-fixed-in-advance-630-632-637) · [`RUN_NAME`](#one-experiment-per-seed-named-from-the-seed-run_name) · [`MODEL`](#model-as-a-setting) · [Repeats](#one-repeat-per-workspace-repeats1) · [Output cap](#keep-opencodes-default-output-cap) · [Review modes and arms](#two-review-modes-and-three-arms-mode) · [File order](#file-order-in-the-pull-request) · [OpenCode version](#one-pinned-opencode-version-1194)
 - [Threats to validity](#threats-to-validity) · [References](#references)
 
 ---
@@ -275,9 +275,49 @@ What this means for the analysis:
 - **The unit is the bug's line, not the file.** A file counts as seen if its header was shown, even when the hunk with the bug was cut off, and misses a file whose lines were shown with the header cut off. So we record, per bug, whether its exact line was in anything the agent was shown. `run_reviews.py` maps each tool output to (file, line) pairs: the visible part of a `git diff` is located inside the workspace's own staged diff; a `read` of a workspace file gives its exact `N:` lines; a `read` of OpenCode's saved copy of a truncated output is located the same way; `grep` gives `Line N:` matches. It never overstates: text that cannot be placed exactly once, or a line shown only in part, is not counted. "Shown" is exposure, not attention: a line inside a 51 KB window can be shown and skimmed.
 - **Scope the claim.** The result is about an OpenCode-style agent with default tool limits. It says how reviewer performance changes with PR size for that kind of system. It does not, on its own, show that the model's attention degrades with context, because part of any drop may be coverage the harness never gave it.
 - **Harness-specific.** How much of a PR is shown for free is a property of this harness. Other agentic reviewers may behave differently, so do not generalize the shape of the trend beyond that.
-- **Optional later:** a condition where the full diff is delivered would separate the tooling effect from the model effect. It is not part of the core design, because compute is limited.
+- **The full-diff condition** that separates the tooling effect from the model effect is `MODE=fulldiff`; see [Two review modes and three arms](#two-review-modes-and-three-arms-mode).
 
 Truncation, as measured (OpenCode 1.19.4): the cap is 2,000 lines or 51,200 bytes, and the model is shown the end of what OpenCode captured. But OpenCode reads a command's output in the background and stops as soon as the command exits, so output still in transit is lost. Running the agent's exact `git diff --cached` repeatedly through OpenCode's own shell tool (`opencode debug agent build --tool bash`), the end of the diff was lost in 5 of 10 runs at N=34 and 2 of 5 at N=14, at a random point, and the saved "full output" file was cut at the same point. The same happens on 1.19.6. So a review can be shown a window from the middle of the diff rather than its end. The bug-line flag records what was actually shown either way, so this is reported, not corrected, like the cap itself.
+
+## Two review modes and three arms (`MODE`)
+
+**Status: Implemented.** Run end to end against a stand-in model that returns a fixed answer; not yet against a real model.
+
+### Why a second mode
+
+The research question is what adding code to the reviewer's context does to detection. The agentic reviewer does not answer it on its own, for two reasons:
+
+1. **N is not what the agent reads.** Every workspace holds the whole repository; N only sets how many files are staged. In the December 11 pilot (PR #12) the reviewer opened 16 to 27 files at N=14, and its peak context averaged about 122k tokens at N=14 against 168k at N=34: a 1.4× difference for a 2.4× difference in files.
+2. **Coverage moves with N.** How much of the diff OpenCode shows for free, and what the agent then chooses to open, both change with size (see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap)).
+
+`MODE=fulldiff` removes both: every staged file is in the prompt, whole, and the reviewer has no tools. N files is then exactly what is in the model's context. It also costs one model call per review, where an agentic review re-sends its growing context at every step.
+
+### Why three arms
+
+| Arm | Bugs per pull request | Mode |
+|---|---|---|
+| 1 | 1 | fulldiff |
+| 2 | 14 | fulldiff |
+| 3 | 14 | agentic |
+
+- **One bug per pull request (arm 1)** lets N start at 1. With 14 bug files the smallest pull request is already about 34k tokens of the repository's 74k, a 2.2× range; a single bug file is between about 600 and 15,000 tokens. Detections are also independent, where 14 bugs in one review share its coverage and file order.
+- **The number of bugs never grows with N.** That would change context size and the number of bugs competing for the reviewer's attention at once.
+- **Arm 2 is the bridge.** Without it, arms 1 and 3 differ in two things (bugs per pull request, and mode). Arms 1 and 2 differ only in bug count; arms 2 and 3 only in mode, on identical pull requests and file orders.
+
+### Choices in the fulldiff mode
+
+- **Whole files with line numbers, not a unified diff.** Every staged file is new, so a diff is the file with a `+` on each line. Findings are scored by line number, and a model given 1,500 unnumbered lines would have to count them; a miscount would be scored as a missed bug. Lines are numbered `N: text`, which is how OpenCode's read tool shows a file to the agentic reviewer, so in both modes the reviewer reports numbers it was shown.
+- **Same harness.** The fulldiff review still goes through `opencode run` on the pinned version, with the same system prompt, sampling settings and output cap. Its config (`env-setup/opencode.fulldiff.json`) differs from `opencode.json` only in permissions: everything is denied, and OpenCode then offers the model no tools at all (checked on 1.19.4: the request carries an empty tool list). A test keeps the two files from drifting apart.
+- **Same instructions.** `review_prompt_fulldiff.txt` keeps the agentic prompt's reporting rules and answer format word for word. It differs where it has to: it says the files follow and that there are no tools, and it repeats the instruction to answer after the pull request, which can be over 300 KB long.
+- **Delivery.** The prompt goes to `opencode run` on stdin, because a command-line argument is capped (128 KB on Linux). Checked on 1.19.4: a 420 KB prompt arrived as the user message, unchanged, in a single request.
+- **`bug_lines_shown` is still measured, not assumed.** It is true only if the bug's lines are in the prompt that was built and match the staged diff.
+
+### What the modes do not fix
+
+- **Cross-file bugs in arm 1.** B01 and B03 need a contract stated in another file. In a single-bug fulldiff pull request that file is present only from the size at which the distractor order adds it, so for these two bugs added code can help. `context_staged` records it per review; analyse them separately or condition on it.
+- **N in files is a coarse size.** Bug files run from 62 to 1,542 lines. Use `staged_tokens_est`.
+- **The size range is still one small repository** (at most ~74k tokens).
+- **The fulldiff reviewer is a different system**, not a cleaner version of the agentic one: it cannot look anything up. Report the arms side by side; the gap between arms 2 and 3 at the same N is the harness effect.
 
 ## File order in the pull request
 
@@ -352,7 +392,7 @@ It is enforced three ways: `./exp.sh check` fails on any other version, `run_rev
 - **Scope: functional defects only.** Most issues human reviewers raise are about maintainability, not functionality: about 75% in both industrial and student reviews (Mäntylä & Lassenius 2009), with a similar split in open source (Beller et al. 2014). At Microsoft, review turned out to be less about finding defects than developers expected (Bacchelli & Bird 2013). This study tests only functional defects, the minority category that automated reviewers such as Bugbot claim to target.
 - **Test awareness.** In the pilot, the reviewer reasoned about "planted" bugs and "the grader" in every review, clean controls included, and dropped candidates it judged to be original code rather than planted. The first prompt said "Only your FINAL message is graded"; it now says only that the final message "must contain nothing except the lines described below". The workspace commit used a placeholder identity (`dev@example.com`); it now uses a real developer identity, with the date of the upstream commit it is built from (llm-gauze f4ec37a) instead of an exact noon timestamp. Other cues stay because they are normal in real pull requests (a single base commit, a trimmed repository). Some awareness will remain, so read it from the sessions and report it (see [analysis.md](analysis.md)).
 - **One small repository so far** (see the README caveats).
-- **One harness.** Results describe an OpenCode-style agent with default tool limits (see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap)).
+- **One harness.** The agentic results describe an OpenCode-style agent with default tool limits (see [Keep OpenCode's default output cap](#keep-opencodes-default-output-cap)); the fulldiff results describe a single model call through the same harness (see [Two review modes and three arms](#two-review-modes-and-three-arms-mode)).
 
 ---
 

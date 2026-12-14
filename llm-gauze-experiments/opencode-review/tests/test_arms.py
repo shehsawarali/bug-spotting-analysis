@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Tests for the three arms: fulldiff mode, explicit sizes, and keeping arms apart.
+
+Run from llm-gauze-experiments/:
+    python3 -m unittest discover -s opencode-review/tests -v
+
+They need git, bash and python3 only: no OpenCode, no login, no model call.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent.parent
+EXP = SCRIPTS.parent
+sys.path.insert(0, str(SCRIPTS))
+
+import build_workspaces as bw  # noqa: E402
+import run_reviews as rr  # noqa: E402
+import workspace_owner as wo  # noqa: E402
+
+AGENTIC_CONFIG = EXP / "env-setup" / "opencode.json"
+FULLDIFF_CONFIG = EXP / "env-setup" / "opencode.fulldiff.json"
+AGENTIC_PROMPT = SCRIPTS / "review_prompt.txt"
+FULLDIFF_PROMPT = SCRIPTS / "review_prompt_fulldiff.txt"
+
+
+def git(cwd: Path, *args: str) -> str:
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+    return subprocess.run(["git", *args], cwd=cwd, env=env, check=True,
+                          capture_output=True, text=True).stdout
+
+
+def make_workspace(root: Path, files: dict[str, str]) -> Path:
+    """A workspace like build_workspaces.py makes: one base commit, then files staged as new."""
+    ws = root / "ws"
+    ws.mkdir()
+    git(ws, "init", "-q", "-b", "main")
+    (ws / "base.txt").write_text("base\n")
+    git(ws, "add", "base.txt")
+    git(ws, "commit", "-q", "-m", "Initial commit")
+    for name, text in files.items():
+        path = ws / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    git(ws, "add", "--", *files)
+    return ws
+
+
+class NumberedFile(unittest.TestCase):
+    def test_lines_are_numbered_from_one(self):
+        block, shown = rr.numbered_file("a/b.py", "x = 1\ny = 2\n")
+        self.assertEqual(block, '<file path="a/b.py" lines="2">\n1: x = 1\n2: y = 2\n</file>')
+        self.assertEqual(shown, {("a/b.py", 1): "x = 1", ("a/b.py", 2): "y = 2"})
+
+    def test_no_final_newline_keeps_the_last_line(self):
+        _, shown = rr.numbered_file("f.py", "a\nb")
+        self.assertEqual(shown, {("f.py", 1): "a", ("f.py", 2): "b"})
+
+    def test_blank_lines_keep_their_numbers(self):
+        _, shown = rr.numbered_file("f.py", "a\n\n\nb\n")
+        self.assertEqual(shown[("f.py", 4)], "b")
+        self.assertEqual(len(shown), 4)
+
+    def test_only_newline_ends_a_line(self):
+        # A form feed or carriage return inside a line must not shift later line numbers,
+        # or they would stop matching git's.
+        _, shown = rr.numbered_file("f.py", "a\x0cb\rc\nlast\n")
+        self.assertEqual(shown, {("f.py", 1): "a\x0cb\rc", ("f.py", 2): "last"})
+
+
+class FulldiffPrompt(unittest.TestCase):
+    FILES = {"src/one.py": "import os\n\n\ndef f():\n    return 1\n",
+             "src/two.py": "A = 1\nB = 2",
+             "three.py": "print('x')\n"}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws = make_workspace(Path(self.tmp.name), self.FILES)
+        self.env = dict(os.environ)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_every_staged_line_is_in_the_prompt_with_its_git_line_number(self):
+        order = ["three.py", "src/one.py", "src/two.py"]
+        prompt, shown = rr.fulldiff_prompt("before\n{{PULL_REQUEST}}\nafter\n", self.ws, order, self.env)
+        staged = rr.staged_diff(self.ws, self.env)
+        self.assertEqual(shown, staged.content)          # same (file, line) -> text as git's diff
+        for (path, n), text in staged.content.items():
+            self.assertIn(f"\n{n}: {text}\n", prompt)
+
+    def test_files_come_in_the_given_order(self):
+        order = ["src/two.py", "three.py", "src/one.py"]
+        prompt, _ = rr.fulldiff_prompt("{{PULL_REQUEST}}", self.ws, order, self.env)
+        self.assertEqual(re.findall(r'<file path="([^"]+)"', prompt), order)
+
+    def test_template_text_around_the_placeholder_is_kept(self):
+        prompt, _ = rr.fulldiff_prompt("HEAD\n{{PULL_REQUEST}}\nTAIL", self.ws, ["three.py"], self.env)
+        self.assertTrue(prompt.startswith("HEAD\n<file "))
+        self.assertTrue(prompt.endswith("</file>\nTAIL"))
+        self.assertNotIn("{{PULL_REQUEST}}", prompt)
+
+    def test_only_the_staged_files_are_included(self):
+        prompt, _ = rr.fulldiff_prompt("{{PULL_REQUEST}}", self.ws, ["three.py"], self.env)
+        self.assertNotIn("base.txt", prompt)
+        self.assertNotIn("src/one.py", prompt)
+
+    def test_placeholder_must_appear_exactly_once(self):
+        for template in ("no placeholder", "{{PULL_REQUEST}} {{PULL_REQUEST}}"):
+            with self.assertRaises(ValueError):
+                rr.fulldiff_prompt(template, self.ws, ["three.py"], self.env)
+
+
+class ReviewerConfigs(unittest.TestCase):
+    def test_fulldiff_reviewer_has_no_tools(self):
+        self.assertEqual(rr.fulldiff_problems([FULLDIFF_CONFIG], "reviewer"), [])
+
+    def test_agentic_reviewer_is_rejected_for_fulldiff(self):
+        self.assertTrue(rr.fulldiff_problems([AGENTIC_CONFIG], "reviewer"))
+
+    def test_an_allow_anywhere_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "c.json"
+            cfg.write_text(json.dumps({"agent": {"reviewer": {"permission": {
+                "*": "deny", "bash": {"*": "deny", "git status": "allow"}}}}}))
+            problems = rr.fulldiff_problems([cfg], "reviewer")
+        self.assertEqual(len(problems), 1)
+        self.assertIn("git status", problems[0])
+
+    def test_both_reviewers_pass_the_isolation_check(self):
+        for cfg in (AGENTIC_CONFIG, FULLDIFF_CONFIG):
+            self.assertEqual(rr.isolation_problems([cfg], "reviewer"), [], cfg.name)
+
+    def test_the_configs_differ_only_in_permissions(self):
+        # Same model, sampling, steps and compaction in both arms: only what the reviewer
+        # may do differs (and the description, which is not sent to the model).
+        a, f = json.loads(AGENTIC_CONFIG.read_text()), json.loads(FULLDIFF_CONFIG.read_text())
+        for cfg in (a, f):
+            del cfg["agent"]["reviewer"]["permission"]
+            del cfg["agent"]["reviewer"]["description"]
+        self.assertEqual(a, f)
+
+
+class Prompts(unittest.TestCase):
+    def test_fulldiff_prompt_has_the_placeholder_once_and_agentic_none(self):
+        self.assertEqual(FULLDIFF_PROMPT.read_text().count(rr.PR_PLACEHOLDER), 1)
+        self.assertNotIn(rr.PR_PLACEHOLDER, AGENTIC_PROMPT.read_text())
+
+    def test_both_prompts_ask_for_the_same_bugs_in_the_same_format(self):
+        def shared(text: str) -> list[str]:
+            lines = text.splitlines()
+            rules = [x for x in lines if x.startswith(("such as", "Do not report"))]
+            fmt = lines[lines.index("FINAL message format:"):lines.index("DONE") + 1]
+            return rules + fmt
+        self.assertEqual(shared(AGENTIC_PROMPT.read_text()), shared(FULLDIFF_PROMPT.read_text()))
+
+
+class WorkspaceOwner(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.ws_root = Path(self.tmp.name) / "llm-gauze-workspaces" / "run-abc"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_first_claim_wins_and_can_be_repeated(self):
+        self.assertIsNone(wo.claim(self.ws_root, "/clone/a", "run1"))
+        self.assertIsNone(wo.claim(self.ws_root, "/clone/a", "run1"))
+
+    def test_another_clone_is_refused(self):
+        wo.claim(self.ws_root, "/clone/a", "run1")
+        problem = wo.claim(self.ws_root, "/clone/b", "run1")
+        self.assertIn("/clone/a", problem)
+        self.assertEqual(json.loads(wo.owner_file(self.ws_root).read_text())["clone"], "/clone/a")
+
+    def test_another_run_name_is_refused(self):
+        wo.claim(self.ws_root, "/clone/a", "run1")
+        self.assertIn("run1", wo.claim(self.ws_root, "/clone/a", "run2"))
+
+    def test_folders_built_before_owners_existed_are_adopted(self):
+        self.ws_root.mkdir(parents=True)                  # workspaces exist, no owner record
+        self.assertIsNone(wo.claim(self.ws_root, "/clone/a", "run1"))
+        self.assertIsNotNone(wo.claim(self.ws_root, "/clone/b", "run1"))
+
+    def test_the_record_is_outside_every_workspace(self):
+        wo.claim(self.ws_root, "/clone/a", "run1")
+        record = wo.owner_file(self.ws_root)
+        self.assertNotIn(self.ws_root, record.parents)
+        self.assertEqual(list(self.ws_root.glob("**/*")) if self.ws_root.exists() else [], [])
+
+
+class WorkspaceNames(unittest.TestCase):
+    def test_set_tag(self):
+        self.assertEqual(bw.set_tag("all", None), "all")
+        self.assertEqual(bw.set_tag(None, ["B01"]), "B01")
+        self.assertEqual(bw.set_tag(None, ["B01", "B03", "B15"]), "B01-B03-B15")
+        self.assertEqual(bw.set_tag(None, ["B01", "B03", "B15", "B16"]), "custom")
+
+    def test_context_staged_lists_only_context_files_in_the_pull_request(self):
+        bugs = [{"id": "B01", "context_files": ["proxy.py"]},
+                {"id": "B03", "context_files": ["classify.py", "proxy.py"]},
+                {"id": "B06", "context_files": []}]
+        self.assertEqual(bw.context_staged(bugs, ["base.py", "classify.py"]),
+                         {"B01": [], "B03": ["classify.py"], "B06": []})
+
+
+class ArmsStayApart(unittest.TestCase):
+    """./exp.sh settings for each arm: no two share a name, a workspaces folder or a results folder."""
+
+    ARMS = {
+        "agentic, all bugs": {},
+        "fulldiff, all bugs": {"MODE": "fulldiff"},
+        "fulldiff, B01": {"MODE": "fulldiff", "BUG_SET": "B01", "N_LIST": "1 2 4 8 16 34"},
+        "fulldiff, B03": {"MODE": "fulldiff", "BUG_SET": "B03", "N_LIST": "1 2 4 8 16 34"},
+        "agentic, B01": {"BUG_SET": "B01", "N_LIST": "1 34"},
+        "agentic, all bugs, seed 632": {"SEED": "632"},
+        "fulldiff, all bugs, other model": {"MODE": "fulldiff", "MODEL": "opencode/other-model"},
+    }
+
+    def settings(self, overrides: dict) -> dict:
+        keys = ("MODEL MODE RUN_NAME BUG_SET N_MIN N_MAX N_STEP N_LIST CLEAN_NS SEED ORDER ORDER_KEY "
+                "OUTPUT_TOKEN_MAX REPEATS TIMEOUT RETRIES PAUSE WORKSPACES_ROOT").split()
+        env = {k: v for k, v in os.environ.items() if k not in keys}
+        env.update({"USER": "tester", "WORKSPACES_ROOT": self.root, **overrides})
+        out = subprocess.run(["bash", str(EXP / "exp.sh"), "settings"], env=env, check=True,
+                             capture_output=True, text=True).stdout
+        return {"name": re.search(r"^Experiment: (\S+)", out, re.M).group(1),
+                "workspaces": re.search(r"^\s+workspaces\s+(\S+)$", out, re.M).group(1),
+                "results": re.search(r"^\s+results\s+(\S+)$", out, re.M).group(1),
+                "text": out}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_every_arm_gets_its_own_name_and_folders(self):
+        got = {arm: self.settings(o) for arm, o in self.ARMS.items()}
+        for field in ("name", "workspaces", "results"):
+            values = [g[field] for g in got.values()]
+            self.assertEqual(len(set(values)), len(values), f"two arms share a {field}: {values}")
+
+    def test_default_arm_keeps_its_earlier_name(self):
+        # <you>-<model>-s<seed>: experiments started before the other arms existed still resume.
+        self.assertEqual(self.settings({})["name"], "tester-qwen3.8-flash-s630")
+
+    def test_names_say_which_arm(self):
+        self.assertEqual(self.settings({"MODE": "fulldiff"})["name"], "tester-qwen3.8-flash-fulldiff-s630")
+        self.assertEqual(self.settings({"MODE": "fulldiff", "BUG_SET": "B01"})["name"],
+                         "tester-qwen3.8-flash-fulldiff-B01-s630")
+        self.assertEqual(self.settings({"BUG_SET": "B01 B03"})["name"], "tester-qwen3.8-flash-B01_B03-s630")
+
+    def test_an_explicit_run_name_is_kept(self):
+        self.assertEqual(self.settings({"RUN_NAME": "mine", "MODE": "fulldiff"})["name"], "mine")
+
+    def test_each_mode_uses_its_own_config_and_prompt(self):
+        agentic, fulldiff = self.settings({})["text"], self.settings({"MODE": "fulldiff"})["text"]
+        self.assertIn("env-setup/opencode.json;", agentic)
+        self.assertIn("opencode-review/review_prompt.txt)", agentic)
+        self.assertIn("env-setup/opencode.fulldiff.json;", fulldiff)
+        self.assertIn("opencode-review/review_prompt_fulldiff.txt)", fulldiff)
+
+    def test_n_list_replaces_the_range(self):
+        self.assertIn("1 2 4 8 16 34  (N_LIST", self.settings({"N_LIST": "1 2 4 8 16 34"})["text"])
+        self.assertIn("14 to 34, step 4", self.settings({})["text"])
+
+    def test_unknown_mode_is_refused(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.settings({"MODE": "both"})
+
+
+if __name__ == "__main__":
+    unittest.main()

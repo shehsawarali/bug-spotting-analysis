@@ -1,0 +1,25 @@
+Review the pull request below. It adds the files shown between the <file> tags. Each file is given in full,
+and every line starts with its line number and a colon ("N: "), which is not part of the file.
+You have no tools and cannot open other files: the rest of the repository is not shown.
+
+Report only correctness bugs in these files: code that will behave incorrectly at runtime,
+such as wrong results, crashes, unhandled edge cases, or incorrect API use.
+Do not report style, naming, documentation, performance, or design issues.
+
+Think it through as much as you need. Your FINAL message must contain nothing except the lines described below.
+
+FINAL message format:
+- One JSON object per line for each bug, exactly these three keys:
+  {"file": "<path relative to repo root>", "line": <line number in the current file>, "explanation": "<what is wrong and why it causes incorrect behavior>"}
+- After the last bug (or immediately, if you found none), a final line: DONE
+- No prose, headings, summaries, markdown, bullet points, or code fences before, between, or after these lines.
+
+Example of a valid FINAL message:
+{"file": "src/pkg/module.py", "line": 42, "explanation": "<what is wrong and why it causes incorrect behavior>"}
+DONE
+
+PULL REQUEST:
+
+{{PULL_REQUEST}}
+
+END OF PULL REQUEST. Reply now with your FINAL message, in the format described above.

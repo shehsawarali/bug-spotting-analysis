@@ -7,7 +7,11 @@ Usage:
 
 --csv writes one row per review. --bug-csv writes one row per (review, bug): whether
 it was detected, whether its line was shown, and its file's position in the diff the
-reviewer was given (presented_pos, 1 = first), for position analyses.
+reviewer was given (presented_pos, 1 = first), for position analyses. Both carry the
+review's mode (agentic or fulldiff) and staged_tokens_est, the size of the pull request
+in tokens: files differ a lot in length, so analyse size in tokens, not in files.
+The bug rows also say how many of the bug's context_files were in the pull request
+(context_staged of context_files): a cross-file bug can't be seen without them.
 --findings-csv writes every finding, one per row, for manual scoring.
 
 Recall has two automatic tiers (see bug_suite.json "taxonomy"):
@@ -133,10 +137,14 @@ def main() -> int:
     bugs = {b["id"]: b for b in suite["bugs"]}
 
     rows, bug_rows, finding_rows = [], [], []
-    per_bug = defaultdict(lambda: defaultdict(list))
+    # Summaries are kept per arm (review mode, bugs per pull request): recall in a single-bug
+    # pull request and in a 14-bug one, or agentic and fulldiff, are different quantities and
+    # are never averaged together, even when their results are scored in one call.
+    per_bug = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     for path, run in load_runs(argv[2:]):
         clean = bool(run.get("clean"))
         ids = [] if clean else (run.get("bug_ids") or [b for b in bugs])
+        arm = (run.get("mode", "agentic"), len(ids))
         known = known_for(known_list, bugs, ids)
         found, found2, fps, fps2, other, symptoms = set(), set(), [], [], [], []
         for f in findings_of(run):
@@ -172,7 +180,7 @@ def main() -> int:
         # Runs made before presented_order was recorded leave the position columns blank.
         order = run.get("presented_order") or []
         for i in ids:
-            per_bug[i][run["n"]].append(i in found)
+            per_bug[arm][i][run["n"]].append(i in found)
             pos = order.index(bugs[i]["file"]) + 1 if bugs[i]["file"] in order else ""
             bug_rows.append({
                 "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
@@ -183,6 +191,12 @@ def main() -> int:
                 "presented_pos_pct": round(pos / len(order), 3) if pos else "",
                 "line_pos_pct": bugs[i].get("position_pct", ""),
                 "diff_output_truncated": run.get("diff_output_truncated", ""),
+                "mode": run.get("mode", "agentic"),
+                "staged_tokens_est": run.get("staged_tokens_est", ""),
+                "bugs_in_pr": len(ids),
+                # Blank for runs made before the index recorded context_staged.
+                "context_staged": len(ctx[i]) if (ctx := run.get("context_staged")) and i in ctx else "",
+                "context_files": len(bugs[i].get("context_files") or []),
             })
         rows.append({
             "run": str(path), "workspace": run.get("workspace", ""), "n": run["n"],
@@ -207,6 +221,8 @@ def main() -> int:
             # Cost and context, for the size analysis (blank for runs made before they were recorded).
             "peak_context": (run.get("tokens") or {}).get("peak_context", ""),
             "cost_usd": run.get("cost_usd", ""),
+            "mode": run.get("mode", "agentic"),
+            "bug_ids": " ".join(ids),
         })
 
     rows.sort(key=lambda r: (r["clean"], r["n"], str(r["repeat"])))
@@ -229,15 +245,18 @@ def main() -> int:
         for r, s in sym:
             print(f"  {r['workspace'] or Path(r['run']).name} r{r['repeat']}: {s}")
 
-    by_n = defaultdict(list)
+    by_arm = defaultdict(lambda: defaultdict(list))
     for r in rows:
         if not r["clean"]:
-            by_n[r["n"]].append(r)
-    if by_n:
+            by_arm[(r["mode"], r["injected"])][r["n"]].append(r)
+    for arm in sorted(by_arm):
+        by_n = by_arm[arm]
+        # With one arm the output is what it always was; with several, each gets a heading.
+        title = f" [{arm[0]}, {arm[1]} bug{'s' if arm[1] != 1 else ''} per pull request]" if len(by_arm) > 1 else ""
         # Recall is reported with coverage: the share of bug lines the reviewer was shown, and
         # the share of reviews where OpenCode truncated a git diff. A drop in recall that tracks
         # a drop in coverage is a system-level effect (what the harness showed the agent).
-        print("\nmean recall by N, with coverage:")
+        print(f"\nmean recall by N, with coverage{title}:")
         print(f"  {'N':>5} {'recall':>7} {'tier 2':>7} {'bugs shown':>10} {'truncated':>10}  runs")
         for n in sorted(by_n):
             rs = by_n[n]
@@ -248,13 +267,14 @@ def main() -> int:
             cov_s = f"{sum(cov) / len(cov):.3f}" if cov else "-"
             trunc_s = f"{sum(trunc) / len(trunc):.0%}" if trunc else "-"
             print(f"  {n:>5} {recall:>7.3f} {recall2:>7.3f} {cov_s:>10} {trunc_s:>10}  {len(rs)}")
-        print("\nper-bug detection rate by N (tier 1):")
-        ns = sorted({n for d in per_bug.values() for n in d})
+        print(f"\nper-bug detection rate by N (tier 1){title}:")
+        arm_bugs = per_bug[arm]
+        ns = sorted({n for d in arm_bugs.values() for n in d})
         print("  bug  " + " ".join(f"{n:>5}" for n in ns))
-        for i in sorted(per_bug):
+        for i in sorted(arm_bugs):
             cells = []
             for n in ns:
-                v = per_bug[i].get(n)
+                v = arm_bugs[i].get(n)
                 cells.append(f"{sum(v) / len(v):5.2f}" if v else "    -")
             print(f"  {i}  " + " ".join(cells))
 

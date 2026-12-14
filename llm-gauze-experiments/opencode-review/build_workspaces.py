@@ -14,6 +14,15 @@ Distractors come from one fixed-seed shuffle, so N=20 contains N=19's files
 plus one more. An index (--index) records what each workspace staged; it names
 the bug files, so keep it away from the workspaces (exp.sh puts it in state/).
 
+Single-bug pull requests: --ids B01 --ns 1 2 4 8 16 34 stages B01's file plus
+0, 1, 3, ... distractors, so N can start at 1. The index records, per bug, which
+of its context_files are staged (context_staged): a cross-file bug cannot be seen
+in a pull request that leaves its context file out.
+
+--owner-clone and --run-name (exp.sh passes both) record who built the --out
+folder, and refuse a folder that another clone or RUN_NAME built. See
+workspace_owner.py.
+
 Normally run through ../exp.sh build. Direct use:
   python3 build_workspaces.py --repo ../llm-gauze-clean \
       --suite ../llm-gauze-bug-suite/bug_suite.json \
@@ -33,6 +42,9 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import workspace_owner  # noqa: E402
 
 HIDDEN = ["tests", "docs", ".github", "CONTRIBUTING.md", "DEVELOPING.md",
           "AGENTS.md", "CLAUDE.md", ".opencode", "opencode.json", "opencode.jsonc"]
@@ -58,6 +70,19 @@ def select_bugs(suite: dict, set_name: str | None, ids: list[str] | None) -> lis
             sys.exit(f"unknown bug ids: {sorted(missing)}")
         return bugs
     return list(suite["bugs"])
+
+
+def set_tag(set_name: str | None, ids: list[str] | None) -> str:
+    """The bug-set part of a workspace name: all, the bug IDs (up to three), or custom."""
+    if not ids:
+        return set_name or "all"
+    return "-".join(ids) if len(ids) <= 3 else "custom"
+
+
+def context_staged(bugs: list[dict], staged: list[str]) -> dict:
+    """Per bug, the context_files that are in the pull request (staged)."""
+    staged_set = set(staged)
+    return {b["id"]: [f for f in b.get("context_files") or [] if f in staged_set] for b in bugs}
 
 
 def build(repo: Path, suite: dict, bugs: list[dict], visible: list[str], pool: list[str],
@@ -99,6 +124,7 @@ def build(repo: Path, suite: dict, bugs: list[dict], visible: list[str], pool: l
         "N": n_total, "K": len(bug_files), "distractor_count": len(distractors),
         "clean": clean, "bug_ids": [b["id"] for b in bugs], "seed": seed,
         "bug_files": bug_files, "distractors": distractors, "staged": staged,
+        "context_staged": context_staged(bugs, staged),
         "staged_lines": staged_lines, "staged_tokens_est": staged_chars // 4,
     }
 
@@ -122,6 +148,9 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=630)
     ap.add_argument("--tag", default="gauze", help="prefix for workspace names")
     ap.add_argument("--force", action="store_true", help="replace workspaces that already exist")
+    ap.add_argument("--owner-clone", help="absolute path of the llm-gauze-experiments folder building "
+                    "these workspaces; with --run-name, refuses an --out another clone or RUN_NAME built")
+    ap.add_argument("--run-name", help="RUN_NAME of the experiment these workspaces belong to")
     args = ap.parse_args()
 
     repo, out = args.repo.expanduser().resolve(), args.out.expanduser().resolve()
@@ -141,6 +170,11 @@ def main() -> int:
     if top.returncode == 0:
         sys.exit(f"--out {out} is inside the git repo {top.stdout.strip()}. Put workspaces outside "
                  "every repository (e.g. a folder next to your repo) so the reviewer can't reach the bug suite.")
+
+    if args.owner_clone and args.run_name:
+        problem = workspace_owner.claim(out, args.owner_clone, args.run_name)
+        if problem:
+            sys.exit(f"STOP: {problem}")
 
     bugs = select_bugs(suite, args.set, args.ids)
     bug_files = {b["file"] for b in bugs}
@@ -163,7 +197,7 @@ def main() -> int:
     index_path.parent.mkdir(parents=True, exist_ok=True)
     index = json.loads(index_path.read_text()) if index_path.exists() else {}
     for n in ns:
-        name = f"{args.tag}_{args.set if not args.ids else 'custom'}_N{n:02d}{'_clean' if args.clean else ''}"
+        name = f"{args.tag}_{set_tag(args.set, args.ids)}_N{n:02d}{'_clean' if args.clean else ''}"
         # The reviewer sees its working-directory path in its system prompt, so the
         # folder name must not reveal the size, the bug set or that it's a clean
         # control. The index maps the readable name to this neutral folder.
