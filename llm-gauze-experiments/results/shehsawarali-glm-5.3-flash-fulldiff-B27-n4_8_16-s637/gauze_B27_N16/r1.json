@@ -1,0 +1,101 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B27_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B27"
+  ],
+  "staged_lines": 2937,
+  "staged_tokens_est": 28169,
+  "context_staged": {
+    "B27": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 18069725314906155089,
+  "presented_order": [
+    "source/app/config.py",
+    "source/app/analysis/reader.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/__init__.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/context.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/base.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T02:02:11+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 72.7,
+  "prompt_chars": 128147,
+  "prompt_sha256": "7167f17ef157a7efb16c0b6c5bf5d062ec8cdd81771aa00c5fedd25e72acfe3e",
+  "findings": [
+    {
+      "file": "source/app/remediation/coast.py",
+      "line": 120,
+      "explanation": "`body = dict(request_body)` is a shallow copy, so `body.get(\"messages\")` returns the caller's original list; appending the replayed assistant message and nudge mutates the input request_body in place, contradicting the documented no-mutation contract. If the ladder calls apply again on a later attempt, the stale coasted turn/nudge already present in the shared list get duplicated, and the original request/record is corrupted (contrast empty_stop.py, which copies with `list(...)`)."
+    },
+    {
+      "file": "source/app/remediation/__init__.py",
+      "line": 27,
+      "explanation": "LoopRetryPolicy from the new app/remediation/loop_retry.py module is not imported or re-exported here, unlike every sibling policy (CoastPolicy, EmptyStopPolicy, ExtractionPolicy, RunawayReasoningPolicy). Any consumer that imports it via the package as `from app.remediation import LoopRetryPolicy` (the pattern used for all other rungs, and loop_retry is listed in classify.RUNGS) raises ImportError at runtime, leaving the loop-retry rung unwireable."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 197,
+      "explanation": "_message_lists reads only `choice.get(\"message\")`, but streamed SSE chunks carry the assistant payload in `choice.delta`. For a response_body retained as raw SSE \u2014 a shape payload_objects explicitly supports and response_messages' docstring claims to handle (\"or SSE payloads\") \u2014 no messages are yielded, so response_messages and tool_calls silently return empty results, making has_tool_calls and the digests/filters miss assistant replies and tool calls in such records."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B27": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 34497,
+    "output": 374,
+    "reasoning": 14039,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 48910
+  },
+  "cost_usd": 0.012381,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/coast.py\", \"line\": 120, \"explanation\": \"`body = dict(request_body)` is a shallow copy, so `body.get(\\\"messages\\\")` returns the caller's original list; appending the replayed assistant message and nudge mutates the input request_body in place, contradicting the documented no-mutation contract. If the ladder calls apply again on a later attempt, the stale coasted turn/nudge already present in the shared list get duplicated, and the original request/record is corrupted (contrast empty_stop.py, which copies with `list(...)`).\"}\n{\"file\": \"source/app/remediation/__init__.py\", \"line\": 27, \"explanation\": \"LoopRetryPolicy from the new app/remediation/loop_retry.py module is not imported or re-exported here, unlike every sibling policy (CoastPolicy, EmptyStopPolicy, ExtractionPolicy, RunawayReasoningPolicy). Any consumer that imports it via the package as `from app.remediation import LoopRetryPolicy` (the pattern used for all other rungs, and loop_retry is listed in classify.RUNGS) raises ImportError at runtime, leaving the loop-retry rung unwireable.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 197, \"explanation\": \"_message_lists reads only `choice.get(\\\"message\\\")`, but streamed SSE chunks carry the assistant payload in `choice.delta`. For a response_body retained as raw SSE \u2014 a shape payload_objects explicitly supports and response_messages' docstring claims to handle (\\\"or SSE payloads\\\") \u2014 no messages are yielded, so response_messages and tool_calls silently return empty results, making has_tool_calls and the digests/filters miss assistant replies and tool calls in such records.\"}\nDONE"
+}

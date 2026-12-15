@@ -1,0 +1,98 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B28_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B28"
+  ],
+  "staged_lines": 3250,
+  "staged_tokens_est": 31190,
+  "context_staged": {
+    "B28": [
+      "source/app/recorder.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15660683807989752817,
+  "presented_order": [
+    "source/app/analysis/classify.py",
+    "source/app/remediation/extract.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/__init__.py",
+    "source/app/telemetry.py",
+    "source/app/analysis/reader.py",
+    "source/app/recorder.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/context.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:45:18+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 231.0,
+  "prompt_chars": 141733,
+  "prompt_sha256": "acf0fe8482583a8423c9de2978b6f4b6d46462c75a2810da7a1c02a1ee7d5e1c",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "Rotated-file discovery uses prefix `f\"{live.name}-\"` (\"records.jsonl-\"), but the recorder rotates to '{stem}-{stamp}{suffix}' (e.g. \"records-20260821-175741.jsonl\", matching the reader's own docstring and _TIMESTAMP_RE's optional counter). A rotated file's stem (\"records-20260821-175741\") never starts with \"records.jsonl-\", so the startswith check at line 68 excludes every rotated sibling; iter_records/read_records silently see only the live file and analysis loses all prior history whenever include_rotated is set."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 197,
+      "explanation": "_message_lists only unwraps choices[].message, never choices[].delta. payload_objects explicitly tolerates response bodies retained as raw SSE (and response_messages' docstring claims 'or SSE payloads'), but streamed chunks carry content/tool-call fragments in `delta`, not `message`, so for SSE-recorded response bodies response_messages() yields no assistant messages and tool_calls() finds no tool calls, producing wrong/empty digest results for those recording generations."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B28": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 35548,
+    "output": 274,
+    "reasoning": 41842,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 79456
+  },
+  "cost_usd": 0.026444,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"Rotated-file discovery uses prefix `f\\\"{live.name}-\\\"` (\\\"records.jsonl-\\\"), but the recorder rotates to '{stem}-{stamp}{suffix}' (e.g. \\\"records-20260821-175741.jsonl\\\", matching the reader's own docstring and _TIMESTAMP_RE's optional counter). A rotated file's stem (\\\"records-20260821-175741\\\") never starts with \\\"records.jsonl-\\\", so the startswith check at line 68 excludes every rotated sibling; iter_records/read_records silently see only the live file and analysis loses all prior history whenever include_rotated is set.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 197, \"explanation\": \"_message_lists only unwraps choices[].message, never choices[].delta. payload_objects explicitly tolerates response bodies retained as raw SSE (and response_messages' docstring claims 'or SSE payloads'), but streamed chunks carry content/tool-call fragments in `delta`, not `message`, so for SSE-recorded response bodies response_messages() yields no assistant messages and tool_calls() finds no tool calls, producing wrong/empty digest results for those recording generations.\"}\nDONE"
+}

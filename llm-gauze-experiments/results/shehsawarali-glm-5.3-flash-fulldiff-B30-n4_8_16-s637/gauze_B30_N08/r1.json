@@ -1,0 +1,88 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B30_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B30"
+  ],
+  "staged_lines": 1699,
+  "staged_tokens_est": 16251,
+  "context_staged": {
+    "B30": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7294636680366500424,
+  "presented_order": [
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/retry.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/base.py",
+    "source/app/recorder.py",
+    "source/app/remediation/coast.py",
+    "source/app/config.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T02:03:10+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 53.4,
+  "prompt_chars": 74513,
+  "prompt_sha256": "34e7c562776006a93bcb6fb5c63901954540086705f0500c2113acc50c842c7b",
+  "findings": [
+    {
+      "file": "source/app/recorder.py",
+      "line": 33,
+      "explanation": "The parent-directory mkdir runs before the `if not self.enabled: return` check, so constructing a disabled Recorder still creates the data directory on disk. This contradicts the code's own comment ('Disabled recording must not touch the filesystem: no directory creation') and config.py's documented guarantee that a disabled recorder 'touches no files'."
+    },
+    {
+      "file": "source/app/analysis/pipeline.py",
+      "line": 113,
+      "explanation": "default_records_path() resolves DATA_DIR/RECORD_FILE via os.environ, but the gateway's Settings (source/app/config.py) also loads these settings from the .env file, which pydantic-settings does not export into os.environ. When DATA_DIR/RECORD_FILE are configured only via .env, a no-target Read() falls back to 'data/records.jsonl' while the recorder writes to the Settings-resolved path, so the pipeline silently reads the wrong (or a missing) record file."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B30": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 21211,
+    "output": 219,
+    "reasoning": 10044,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 31474
+  },
+  "cost_usd": 0.008313,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/recorder.py\", \"line\": 33, \"explanation\": \"The parent-directory mkdir runs before the `if not self.enabled: return` check, so constructing a disabled Recorder still creates the data directory on disk. This contradicts the code's own comment ('Disabled recording must not touch the filesystem: no directory creation') and config.py's documented guarantee that a disabled recorder 'touches no files'.\"}\n{\"file\": \"source/app/analysis/pipeline.py\", \"line\": 113, \"explanation\": \"default_records_path() resolves DATA_DIR/RECORD_FILE via os.environ, but the gateway's Settings (source/app/config.py) also loads these settings from the .env file, which pydantic-settings does not export into os.environ. When DATA_DIR/RECORD_FILE are configured only via .env, a no-target Read() falls back to 'data/records.jsonl' while the recorder writes to the Settings-resolved path, so the pipeline silently reads the wrong (or a missing) record file.\"}\nDONE"
+}

@@ -1,0 +1,89 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B31_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B31"
+  ],
+  "staged_lines": 954,
+  "staged_tokens_est": 8781,
+  "context_staged": {
+    "B31": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7735208967424738077,
+  "presented_order": [
+    "source/app/remediation/prompt_trim.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/__init__.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:20:29+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 126.5,
+  "prompt_chars": 41166,
+  "prompt_sha256": "396f8acc81fa34d3a95c423489b0d0d47628c26a8f31d26e2d515190dac168cf",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 122,
+      "explanation": "_counters_snapshot treats a single-series counter as unlabeled and reads buckets[()], but that one series can be labeled (no () key), e.g. upstream_errors_total after the first labeled exception increment. This raises KeyError, so snapshot() crashes and the /metrics JSON endpoint fails instead of returning metrics."
+    },
+    {
+      "file": "source/app/telemetry.py",
+      "line": 74,
+      "explanation": "_fmt_labels does not escape backslashes, double quotes, or newlines in label values as required by the Prometheus text format. Operator-supplied values such as prompt-trim rule ids (validate_rules accepts any non-empty string, including one containing a quote) produce malformed exposition lines from render_prometheus, breaking Prometheus scraping."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 219,
+      "explanation": "pattern.sub raises re.error at call time for an invalid replacement template (unknown letter escape like \\q, or a group reference to a nonexistent group like \\3). Nothing catches this: _is_non_idempotent (line 248) invokes _apply_action during validate_rules, so loading a rule file with such a replacement crashes from_settings at startup instead of disabling trimming; for patterns with no witness the crash instead occurs per-request in process (line 490) when a message matches."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B31": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 10563,
+    "output": 301,
+    "reasoning": 21187,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 33843
+  },
+  "cost_usd": 0.012382,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 122, \"explanation\": \"_counters_snapshot treats a single-series counter as unlabeled and reads buckets[()], but that one series can be labeled (no () key), e.g. upstream_errors_total after the first labeled exception increment. This raises KeyError, so snapshot() crashes and the /metrics JSON endpoint fails instead of returning metrics.\"}\n{\"file\": \"source/app/telemetry.py\", \"line\": 74, \"explanation\": \"_fmt_labels does not escape backslashes, double quotes, or newlines in label values as required by the Prometheus text format. Operator-supplied values such as prompt-trim rule ids (validate_rules accepts any non-empty string, including one containing a quote) produce malformed exposition lines from render_prometheus, breaking Prometheus scraping.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 219, \"explanation\": \"pattern.sub raises re.error at call time for an invalid replacement template (unknown letter escape like \\\\q, or a group reference to a nonexistent group like \\\\3). Nothing catches this: _is_non_idempotent (line 248) invokes _apply_action during validate_rules, so loading a rule file with such a replacement crashes from_settings at startup instead of disabling trimming; for patterns with no witness the crash instead occurs per-request in process (line 490) when a message matches.\"}\nDONE"
+}

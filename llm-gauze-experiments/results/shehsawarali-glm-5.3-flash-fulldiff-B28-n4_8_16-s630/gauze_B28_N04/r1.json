@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B28_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B28"
+  ],
+  "staged_lines": 303,
+  "staged_tokens_est": 2846,
+  "context_staged": {
+    "B28": [
+      "source/app/recorder.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 174461921857440261,
+  "presented_order": [
+    "source/app/analysis/reader.py",
+    "source/app/recorder.py",
+    "source/app/remediation/retry.py",
+    "source/app/__init__.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:14:54+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 27.9,
+  "prompt_chars": 14188,
+  "prompt_sha256": "759824823746c01a52d808a8112d46173a1ba6119f5ea10992804995e0e344f2",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "The rotated-file prefix is built from live.name (e.g. \"records.jsonl-\") but matched against candidate.stem, which never contains the \".jsonl\" suffix. Files produced by the recorder's rotation (records-20260821-175741.jsonl, per the recorder's stem-stamp naming) therefore never match startswith(prefix) and are silently dropped, so iter_records/read_records miss all rotated history even with include_rotated=True. The prefix should be derived from live.stem."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B28": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 3751,
+    "output": 130,
+    "reasoning": 4554,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 10227
+  },
+  "cost_usd": 0.002958,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"The rotated-file prefix is built from live.name (e.g. \\\"records.jsonl-\\\") but matched against candidate.stem, which never contains the \\\".jsonl\\\" suffix. Files produced by the recorder's rotation (records-20260821-175741.jsonl, per the recorder's stem-stamp naming) therefore never match startswith(prefix) and are silently dropped, so iter_records/read_records miss all rotated history even with include_rotated=True. The prefix should be derived from live.stem.\"}\nDONE"
+}

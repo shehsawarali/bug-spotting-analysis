@@ -1,0 +1,93 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 3091,
+  "staged_tokens_est": 29657,
+  "context_staged": {
+    "B21": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15814413702810799803,
+  "presented_order": [
+    "source/app/analysis/reader.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/base.py",
+    "source/app/config.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/retry.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/coast.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/filters.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/extract.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:56:34+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 128.4,
+  "prompt_chars": 134852,
+  "prompt_sha256": "c4ace5b6845b9f02565fc0c71596b21d2af8606b120b805b5772b0b26256fbab",
+  "findings": [
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix truncates to only the first line (content.split(\"\\n\", 1)[0]) with no cap at self.threshold, contradicting the documented contract in config.py (\"the first line, capped at the threshold\") and the module's stated goal of reclaiming context. A oversized tool result that is a single long line (e.g. minified JSON/base64) passes through essentially untruncated (plus the warning), so the guard fails to bound the context it exists to bound (#15)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 36064,
+    "output": 133,
+    "reasoning": 24850,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 61047
+  },
+  "cost_usd": 0.017901,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix truncates to only the first line (content.split(\\\"\\\\n\\\", 1)[0]) with no cap at self.threshold, contradicting the documented contract in config.py (\\\"the first line, capped at the threshold\\\") and the module's stated goal of reclaiming context. A oversized tool result that is a single long line (e.g. minified JSON/base64) passes through essentially untruncated (plus the warning), so the guard fails to bound the context it exists to bound (#15).\"}\nDONE"
+}

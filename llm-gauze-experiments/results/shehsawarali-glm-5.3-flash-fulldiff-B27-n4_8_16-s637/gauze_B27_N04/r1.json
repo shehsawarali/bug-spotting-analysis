@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B27_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B27"
+  ],
+  "staged_lines": 1116,
+  "staged_tokens_est": 10975,
+  "context_staged": {
+    "B27": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 8667230010867024359,
+  "presented_order": [
+    "source/app/remediation/coast.py",
+    "source/app/config_docs.py",
+    "source/app/config.py",
+    "source/app/analysis/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T02:00:29+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 27.7,
+  "prompt_chars": 50641,
+  "prompt_sha256": "fd9b8072ed4b5f1ccf5b4225a01299de58ed3d7c4d346851c7eb783593e62526",
+  "findings": [
+    {
+      "file": "source/app/remediation/coast.py",
+      "line": 121,
+      "explanation": "apply() claims to be pure and non-mutating, but dict(request_body) is a shallow copy: body.get('messages') returns the same list object held by the caller's request_body. messages.append(...) therefore mutates the original request body, injecting the replayed assistant message and nudge into the caller's input (and duplicating them if apply() is invoked again on the same body, e.g. across remediation rounds). A deep copy of the messages list (or building a new list) is required."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B27": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 15118,
+    "output": 134,
+    "reasoning": 4981,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 20233
+  },
+  "cost_usd": 0.004825,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/coast.py\", \"line\": 121, \"explanation\": \"apply() claims to be pure and non-mutating, but dict(request_body) is a shallow copy: body.get('messages') returns the same list object held by the caller's request_body. messages.append(...) therefore mutates the original request body, injecting the replayed assistant message and nudge into the caller's input (and duplicating them if apply() is invoked again on the same body, e.g. across remediation rounds). A deep copy of the messages list (or building a new list) is required.\"}\nDONE"
+}

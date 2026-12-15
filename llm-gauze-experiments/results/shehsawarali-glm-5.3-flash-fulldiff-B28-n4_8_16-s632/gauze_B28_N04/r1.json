@@ -1,0 +1,86 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B28_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B28"
+  ],
+  "staged_lines": 1071,
+  "staged_tokens_est": 9975,
+  "context_staged": {
+    "B28": [
+      "source/app/recorder.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 11089470240874028642,
+  "presented_order": [
+    "source/app/analysis/cli.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/reader.py",
+    "source/app/recorder.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:40:02+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 146.3,
+  "prompt_chars": 46433,
+  "prompt_sha256": "8cdca22672ab09a8c59dc5c028e29d9054a875b49a2ea440936e135f5d711665",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "Rotated-file discovery builds prefix from live.name ('records.jsonl-') but the recorder (and the reader's own docstring) names rotated files 'records-<stamp>.jsonl', whose stem is 'records-...'. candidate.stem.startswith('records.jsonl-') is therefore never true, so every rotated sibling is silently skipped and analysis only ever reads the live file, losing all prior history."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 334,
+      "explanation": "validate_rules only checks that a 'sub' replacement is a str, not that it is a valid re.sub template. A replacement like '\\2' (group not in the pattern) or '\\q' passes validation, and then _apply_action's rule.pattern.sub raises re.error at request time; process/from_settings never catch it, so each matching request crashes instead of being transformed."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B28": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 11950,
+    "output": 213,
+    "reasoning": 21998,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 35953
+  },
+  "cost_usd": 0.012952,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"Rotated-file discovery builds prefix from live.name ('records.jsonl-') but the recorder (and the reader's own docstring) names rotated files 'records-<stamp>.jsonl', whose stem is 'records-...'. candidate.stem.startswith('records.jsonl-') is therefore never true, so every rotated sibling is silently skipped and analysis only ever reads the live file, losing all prior history.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 334, \"explanation\": \"validate_rules only checks that a 'sub' replacement is a str, not that it is a valid re.sub template. A replacement like '\\\\2' (group not in the pattern) or '\\\\q' passes validation, and then _apply_action's rule.pattern.sub raises re.error at request time; process/from_settings never catch it, so each matching request crashes instead of being transformed.\"}\nDONE"
+}

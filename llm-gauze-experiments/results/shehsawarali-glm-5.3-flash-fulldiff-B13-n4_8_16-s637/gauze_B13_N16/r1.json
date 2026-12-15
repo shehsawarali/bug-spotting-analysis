@@ -1,0 +1,101 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B13_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B13"
+  ],
+  "staged_lines": 4130,
+  "staged_tokens_est": 39882,
+  "context_staged": {
+    "B13": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7929437374999522066,
+  "presented_order": [
+    "source/app/remediation/coast.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/classify.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/cli.py",
+    "source/app/config.py",
+    "source/app/main.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/proxy.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/loop.py",
+    "source/app/analysis/projection.py",
+    "source/app/remediation/empty_stop.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:52:45+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 166.2,
+  "prompt_chars": 181536,
+  "prompt_sha256": "27f95a7d5ba68bc7c3a8521681f560dc720757b3c595171b7849df8d216f04a2",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "explanation": "payload_objects returns from the except block when json.loads(value) fails, but raw SSE text is never valid JSON, so the data:-line parsing loop below is unreachable for SSE streams. Streamed bodies retained as SSE yield no objects, so decode_body/response_messages/tool_calls silently see nothing, contradicting the documented dual-format tolerance."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "_streaming_feature_enabled omits settings.empty_stop_detection_enabled from its conjunction of switches. With empty-stop detection as the only enabled streaming feature, chat completions take the buffered path in forward(), which never runs the remediation ladder, so the EmptyStopPolicy rung (which exists only in _forward_streaming) can never fire."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) is unguarded. An empty or malformed JSON body POSTed to a /chat/completions path enters _forward_streaming (both _ensure_stream and _client_wants_stream deliberately tolerate such bodies) and raises an unhandled JSONDecodeError, so the request fails with an unhandled 500 instead of being forwarded upstream like the buffered path does."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B13": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 47574,
+    "output": 284,
+    "reasoning": 30938,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 78796
+  },
+  "cost_usd": 0.022747,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 153, \"explanation\": \"payload_objects returns from the except block when json.loads(value) fails, but raw SSE text is never valid JSON, so the data:-line parsing loop below is unreachable for SSE streams. Streamed bodies retained as SSE yield no objects, so decode_body/response_messages/tool_calls silently see nothing, contradicting the documented dual-format tolerance.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"_streaming_feature_enabled omits settings.empty_stop_detection_enabled from its conjunction of switches. With empty-stop detection as the only enabled streaming feature, chat completions take the buffered path in forward(), which never runs the remediation ladder, so the EmptyStopPolicy rung (which exists only in _forward_streaming) can never fire.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) is unguarded. An empty or malformed JSON body POSTed to a /chat/completions path enters _forward_streaming (both _ensure_stream and _client_wants_stream deliberately tolerate such bodies) and raises an unhandled JSONDecodeError, so the request fails with an unhandled 500 instead of being forwarded upstream like the buffered path does.\"}\nDONE"
+}

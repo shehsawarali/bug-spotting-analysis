@@ -1,0 +1,88 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B30_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B30"
+  ],
+  "staged_lines": 2497,
+  "staged_tokens_est": 24173,
+  "context_staged": {
+    "B30": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 1390331592199571542,
+  "presented_order": [
+    "source/app/config.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/recorder.py",
+    "source/app/telemetry.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/extract.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:50:00+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 236.7,
+  "prompt_chars": 110178,
+  "prompt_sha256": "f3f3a4818e10c5dfc30ad5b45b9dbe20c1db1615762a9099a9861cd28cb97c9a",
+  "findings": [
+    {
+      "file": "source/app/recorder.py",
+      "line": 33,
+      "explanation": "self.path.parent.mkdir(parents=True, exist_ok=True) runs before the `if not self.enabled` check, so constructing a disabled Recorder still creates the record directory on the filesystem. This contradicts the code's own contract (comment on lines 35-36: 'no directory creation') and config.py's promise that a disabled recorder 'touches no files' \u2014 e.g. the /data directory is created even when recording_enabled is false."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 219,
+      "explanation": "For 'sub' rules, validate_rules only checks that then.replacement is a str; it never validates the substitution template. A replacement containing a bad escape (e.g. '\\q') or a group reference to a non-existent group (e.g. '\\1' with a groupless pattern) makes rule.pattern.sub raise re.error at the first call \u2014 uncaught inside _is_non_idempotent/validate_rules (load time) or inside process (per request), since no try/except wraps _apply_action. An invalid rule file then crashes the gateway at startup or crashes the request, instead of logging an error and disabling trimming as the design (and the OSError/JSONDecodeError handling in from_settings) requires."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B30": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 30035,
+    "output": 288,
+    "reasoning": 37264,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 67587
+  },
+  "cost_usd": 0.023281,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/recorder.py\", \"line\": 33, \"explanation\": \"self.path.parent.mkdir(parents=True, exist_ok=True) runs before the `if not self.enabled` check, so constructing a disabled Recorder still creates the record directory on the filesystem. This contradicts the code's own contract (comment on lines 35-36: 'no directory creation') and config.py's promise that a disabled recorder 'touches no files' \u2014 e.g. the /data directory is created even when recording_enabled is false.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 219, \"explanation\": \"For 'sub' rules, validate_rules only checks that then.replacement is a str; it never validates the substitution template. A replacement containing a bad escape (e.g. '\\\\q') or a group reference to a non-existent group (e.g. '\\\\1' with a groupless pattern) makes rule.pattern.sub raise re.error at the first call \u2014 uncaught inside _is_non_idempotent/validate_rules (load time) or inside process (per request), since no try/except wraps _apply_action. An invalid rule file then crashes the gateway at startup or crashes the request, instead of logging an error and disabling trimming as the design (and the OSError/JSONDecodeError handling in from_settings) requires.\"}\nDONE"
+}

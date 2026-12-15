@@ -1,0 +1,102 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 2492,
+  "staged_tokens_est": 23920,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 13431457742968276175,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/prompt_trim.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:04:54+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 156.2,
+  "prompt_chars": 109877,
+  "prompt_sha256": "5ebdc4c19bd0d85d537ed18566a700287b41949e28bc03a29afbecacbfd1f00a",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) parses the raw client body with no error handling. When any streaming feature is enabled, every POST to a /chat/completions path enters _forward_streaming, so an empty or malformed JSON body raises an unhandled JSONDecodeError: the request crashes with a 500 instead of being forwarded upstream, and no record or request telemetry is written (the buffered path handles the same input fine)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1521,
+      "explanation": "mutated = bool(cleanup_changes or tool_changes) does not account for tool calls being dropped. When the extract rung is exhausted on a final turn that has non-empty content, tool_calls is set to None but no change entries are produced (no placeholder because content is non-empty, and the tool-call guard is skipped), so mutated is False and the raw upstream sse_lines - which still contain the dropped internal read-tool call deltas - are forwarded verbatim to streaming clients, leaking the tool calls that the reconstructed JSON body deliberately omits."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 749,
+      "explanation": "In the buffered retry loop the record's duration is computed after _retry_decision (line 733), which awaits the backoff sleep before returning 'retry'. Retried attempts therefore record a duration that includes the backoff wait, unlike the streaming path (_stream_once) which records before deciding; the recorded attempt durations for retried buffered attempts are inflated by the sleep time."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 23,
+      "explanation": "ABORT_OUTCOMES contains 'stalled', but the verdict registry (app/remediation/verdicts.py) emits outcome 'stall_aborted' for stall aborts, and that is the label the proxy records and counts in telemetry. No record produced by the proxy can ever have outcome 'stalled', so consumers filtering aborts via this set will silently miss all stalled-stream aborts."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 197,
+      "explanation": "_message_lists only extracts choices[*].message, but streamed responses retained as raw SSE (a format payload_objects explicitly supports and the docstrings claim to handle) are chat.completion.chunk objects whose choices carry 'delta' instead of 'message'. response_messages() and tool_calls() therefore return empty results for SSE response bodies, silently dropping the assistant messages/tool calls they are documented to surface."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 38,
+    "output": 553,
+    "reasoning": 30898,
+    "cache_read": 29056,
+    "cache_write": 0,
+    "peak_context": 60545
+  },
+  "cost_usd": 0.016603,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) parses the raw client body with no error handling. When any streaming feature is enabled, every POST to a /chat/completions path enters _forward_streaming, so an empty or malformed JSON body raises an unhandled JSONDecodeError: the request crashes with a 500 instead of being forwarded upstream, and no record or request telemetry is written (the buffered path handles the same input fine).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1521, \"explanation\": \"mutated = bool(cleanup_changes or tool_changes) does not account for tool calls being dropped. When the extract rung is exhausted on a final turn that has non-empty content, tool_calls is set to None but no change entries are produced (no placeholder because content is non-empty, and the tool-call guard is skipped), so mutated is False and the raw upstream sse_lines - which still contain the dropped internal read-tool call deltas - are forwarded verbatim to streaming clients, leaking the tool calls that the reconstructed JSON body deliberately omits.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 749, \"explanation\": \"In the buffered retry loop the record's duration is computed after _retry_decision (line 733), which awaits the backoff sleep before returning 'retry'. Retried attempts therefore record a duration that includes the backoff wait, unlike the streaming path (_stream_once) which records before deciding; the recorded attempt durations for retried buffered attempts are inflated by the sleep time.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 23, \"explanation\": \"ABORT_OUTCOMES contains 'stalled', but the verdict registry (app/remediation/verdicts.py) emits outcome 'stall_aborted' for stall aborts, and that is the label the proxy records and counts in telemetry. No record produced by the proxy can ever have outcome 'stalled', so consumers filtering aborts via this set will silently miss all stalled-stream aborts.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 197, \"explanation\": \"_message_lists only extracts choices[*].message, but streamed responses retained as raw SSE (a format payload_objects explicitly supports and the docstrings claim to handle) are chat.completion.chunk objects whose choices carry 'delta' instead of 'message'. response_messages() and tool_calls() therefore return empty results for SSE response bodies, silently dropping the assistant messages/tool calls they are documented to surface.\"}\nDONE"
+}

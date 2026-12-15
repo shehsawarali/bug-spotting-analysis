@@ -1,0 +1,102 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 2080,
+  "staged_tokens_est": 20431,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6708492986282174432,
+  "presented_order": [
+    "source/app/telemetry.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/proxy.py",
+    "source/app/analysis/cli.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:32:54+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 197.2,
+  "prompt_chars": 93844,
+  "prompt_sha256": "0f4911af9ac75dbfa6300de16b802ffa3d9df16e7ffc512083c95d9867a74c40",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 32,
+      "explanation": "Registry key 'runaway_aborts_total' never matches what is incremented: the RUNAWAY_REASONING VerdictRoute (app/remediation/verdicts.py:67) sets abort_metric='runaway_reasoning_aborts_total', which proxy.py increments via route.abort_metric but which is absent from _METRICS, so render_prometheus never emits it and 'runaway_aborts_total' is always rendered as 0 \u2014 runaway-reasoning aborts are invisible in Prometheus output."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "Unguarded json.loads(current_body) in _forward_streaming: an empty or malformed JSON request body raises JSONDecodeError, producing an unhandled 500, while every other parse of the request body (_ensure_stream, _apply_prompt_trim, _apply_overflow_guard) catches this and forwards the body unchanged for the upstream to reject."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 749,
+      "explanation": "The per-attempt record is written after _retry_decision, which sleeps for the retry backoff before returning 'retry', so for retried attempts 'duration' (time.time() - attempt_started) includes the inter-attempt sleep \u2014 inconsistent with the attempt-only duration measured at line 730 for telemetry and with the streaming transport-error branch, which records before the retry decision."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1192,
+      "explanation": "In _stream_once's HTTP-error branch the record is written after _retry_decision's backoff sleep, so retried attempts persist an inflated 'duration'; the transport-error branch of the same function records before the decision and is correct."
+    },
+    {
+      "file": "source/app/analysis/cli.py",
+      "line": 78,
+      "explanation": "For digest options whose annotation is not in _OPTION_TYPES (notably str), _validate_option returns the coerced value instead of the raw text, so 'request_id=0123' passes int 123 or 'flag=true' passes bool True to a str-annotated digest parameter, making the digest's comparisons silently fail to match records."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 24855,
+    "output": 482,
+    "reasoning": 36186,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 61523
+  },
+  "cost_usd": 0.022062,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 32, \"explanation\": \"Registry key 'runaway_aborts_total' never matches what is incremented: the RUNAWAY_REASONING VerdictRoute (app/remediation/verdicts.py:67) sets abort_metric='runaway_reasoning_aborts_total', which proxy.py increments via route.abort_metric but which is absent from _METRICS, so render_prometheus never emits it and 'runaway_aborts_total' is always rendered as 0 \u2014 runaway-reasoning aborts are invisible in Prometheus output.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"Unguarded json.loads(current_body) in _forward_streaming: an empty or malformed JSON request body raises JSONDecodeError, producing an unhandled 500, while every other parse of the request body (_ensure_stream, _apply_prompt_trim, _apply_overflow_guard) catches this and forwards the body unchanged for the upstream to reject.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 749, \"explanation\": \"The per-attempt record is written after _retry_decision, which sleeps for the retry backoff before returning 'retry', so for retried attempts 'duration' (time.time() - attempt_started) includes the inter-attempt sleep \u2014 inconsistent with the attempt-only duration measured at line 730 for telemetry and with the streaming transport-error branch, which records before the retry decision.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1192, \"explanation\": \"In _stream_once's HTTP-error branch the record is written after _retry_decision's backoff sleep, so retried attempts persist an inflated 'duration'; the transport-error branch of the same function records before the decision and is correct.\"}\n{\"file\": \"source/app/analysis/cli.py\", \"line\": 78, \"explanation\": \"For digest options whose annotation is not in _OPTION_TYPES (notably str), _validate_option returns the coerced value instead of the raw text, so 'request_id=0123' passes int 123 or 'flag=true' passes bool True to a str-annotated digest parameter, making the digest's comparisons silently fail to match records.\"}\nDONE"
+}

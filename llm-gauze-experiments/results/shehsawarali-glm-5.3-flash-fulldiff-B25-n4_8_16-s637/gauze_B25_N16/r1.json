@@ -1,0 +1,93 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B25_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B25"
+  ],
+  "staged_lines": 3074,
+  "staged_tokens_est": 29548,
+  "context_staged": {
+    "B25": [
+      "source/app/remediation/base.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2419527408487086859,
+  "presented_order": [
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/coast.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/loop.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/context.py",
+    "source/app/pipeline.py",
+    "source/app/analysis/classify.py",
+    "source/app/config_docs.py",
+    "source/app/config.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/base.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T02:00:56+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 127.0,
+  "prompt_chars": 134346,
+  "prompt_sha256": "6a9ac748adfa8d50aa6199273b7ee358e64f4fed366e18a689c33dfbf5377ca4",
+  "findings": [
+    {
+      "file": "app/remediation/__init__.py",
+      "line": 33,
+      "explanation": "LoopRetryPolicy from app.remediation.loop_retry is neither imported nor listed in __all__, while every other remediation policy (ExtractionPolicy, CoastPolicy, EmptyStopPolicy, RunawayReasoningPolicy) is re-exported. Any consumer doing `from app.remediation import LoopRetryPolicy` (the pattern the package establishes for ladder rungs, and which config.py's loop_retry settings imply) fails with ImportError at runtime."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B25": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 35960,
+    "output": 117,
+    "reasoning": 26268,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 62345
+  },
+  "cost_usd": 0.018586,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"app/remediation/__init__.py\", \"line\": 33, \"explanation\": \"LoopRetryPolicy from app.remediation.loop_retry is neither imported nor listed in __all__, while every other remediation policy (ExtractionPolicy, CoastPolicy, EmptyStopPolicy, RunawayReasoningPolicy) is re-exported. Any consumer doing `from app.remediation import LoopRetryPolicy` (the pattern the package establishes for ladder rungs, and which config.py's loop_retry settings imply) fails with ImportError at runtime.\"}\nDONE"
+}

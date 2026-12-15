@@ -1,0 +1,85 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 2141,
+  "staged_tokens_est": 20670,
+  "context_staged": {
+    "B21": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 5159976754745063027,
+  "presented_order": [
+    "source/app/remediation/overflow.py",
+    "source/app/config.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/__init__.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/empty_stop.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:30:21+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 84.9,
+  "prompt_chars": 94462,
+  "prompt_sha256": "f1692e48b03a0b8d1543a7dac523f687ba813645089fc510c22bac2c1bd2167f",
+  "findings": [
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns the entire first line with no cap at self.threshold, but the configured behavior (config.py message_overflow_truncate comment) is 'the first line, capped at the threshold'. For single-line content (e.g., minified JSON or base64 tool results, which are common), the 'truncated' message is warning + the full oversized content, so the context is never reclaimed and the change record still reports truncated=True. The guard silently fails its core purpose of bounding oversized tool results."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 26156,
+    "output": 131,
+    "reasoning": 14135,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 40422
+  },
+  "cost_usd": 0.011056,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns the entire first line with no cap at self.threshold, but the configured behavior (config.py message_overflow_truncate comment) is 'the first line, capped at the threshold'. For single-line content (e.g., minified JSON or base64 tool results, which are common), the 'truncated' message is warning + the full oversized content, so the context is never reclaimed and the change record still reports truncated=True. The guard silently fails its core purpose of bounding oversized tool results.\"}\nDONE"
+}

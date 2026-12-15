@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B28_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B28"
+  ],
+  "staged_lines": 412,
+  "staged_tokens_est": 3540,
+  "context_staged": {
+    "B28": [
+      "source/app/recorder.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7552634978892397671,
+  "presented_order": [
+    "source/app/analysis/reader.py",
+    "source/app/recorder.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/main.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T02:01:05+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 59.1,
+  "prompt_chars": 17407,
+  "prompt_sha256": "5fe9199109400c192c954ecdd185e341d6bf0525f8b6a2522f004e645e33f04a",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 68,
+      "explanation": "The rotated-file filter builds prefix = f\"{live.name}-\" (e.g. 'records.jsonl-'), but the recorder (source/app/recorder.py:45) rotates to '<stem>-<stamp><suffix>' (e.g. 'records-20260821-175741.jsonl'), whose stem is 'records-20260821-175741'. No rotated file's stem ever starts with 'records.jsonl-', so every rotated file is skipped by the startswith check and discover_record_files returns only the live file, silently dropping the entire rotated history from analysis."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B28": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6458,
+    "output": 150,
+    "reasoning": 10771,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 17379
+  },
+  "cost_usd": 0.006429,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 68, \"explanation\": \"The rotated-file filter builds prefix = f\\\"{live.name}-\\\" (e.g. 'records.jsonl-'), but the recorder (source/app/recorder.py:45) rotates to '<stem>-<stamp><suffix>' (e.g. 'records-20260821-175741.jsonl'), whose stem is 'records-20260821-175741'. No rotated file's stem ever starts with 'records.jsonl-', so every rotated file is skipped by the startswith check and discover_record_files returns only the live file, silently dropping the entire rotated history from analysis.\"}\nDONE"
+}

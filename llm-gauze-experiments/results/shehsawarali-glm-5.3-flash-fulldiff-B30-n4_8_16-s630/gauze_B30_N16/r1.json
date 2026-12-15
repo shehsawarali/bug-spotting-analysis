@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B30_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B30"
+  ],
+  "staged_lines": 4161,
+  "staged_tokens_est": 40654,
+  "context_staged": {
+    "B30": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 1435545391733277203,
+  "presented_order": [
+    "source/app/remediation/verdicts.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/overflow.py",
+    "source/app/config.py",
+    "source/app/remediation/coast.py",
+    "source/app/__init__.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/proxy.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/cli.py",
+    "scripts/generate_config.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/__init__.py",
+    "source/app/recorder.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:22:26+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 194.2,
+  "prompt_chars": 184853,
+  "prompt_sha256": "597d7bf258ed929fb4b43e1ca357a48a43cbd350a8795aeaa057e0f01a3c9306",
+  "findings": [
+    {
+      "file": "source/app/recorder.py",
+      "line": 33,
+      "explanation": "The parent directory is created (self.path.parent.mkdir) before the `if not self.enabled: return` check, so constructing a Recorder with enabled=False still creates the directory on disk, contradicting the documented contract (here and in config.py) that disabled recording touches no files or directories."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) is unguarded, unlike every other body parse in the request path (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim all tolerate bad JSON). An empty or malformed JSON body on a chat-completions path enters _forward_streaming and raises an unhandled JSONDecodeError (500) instead of being forwarded to upstream like the buffered path does; a valid-JSON non-object body also flows into rung applies() which calls .get() on it, raising AttributeError."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B30": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 46209,
+    "output": 218,
+    "reasoning": 37574,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 85793
+  },
+  "cost_usd": 0.025881,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/recorder.py\", \"line\": 33, \"explanation\": \"The parent directory is created (self.path.parent.mkdir) before the `if not self.enabled: return` check, so constructing a Recorder with enabled=False still creates the directory on disk, contradicting the documented contract (here and in config.py) that disabled recording touches no files or directories.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) is unguarded, unlike every other body parse in the request path (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim all tolerate bad JSON). An empty or malformed JSON body on a chat-completions path enters _forward_streaming and raises an unhandled JSONDecodeError (500) instead of being forwarded to upstream like the buffered path does; a valid-JSON non-object body also flows into rung applies() which calls .get() on it, raising AttributeError.\"}\nDONE"
+}

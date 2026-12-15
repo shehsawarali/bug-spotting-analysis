@@ -1,0 +1,101 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B23_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B23"
+  ],
+  "staged_lines": 3303,
+  "staged_tokens_est": 31596,
+  "context_staged": {
+    "B23": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2350976400578517351,
+  "presented_order": [
+    "source/app/remediation/empty_stop.py",
+    "source/app/proxy.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/cli.py",
+    "scripts/generate_config.py",
+    "source/app/recorder.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/loop.py",
+    "source/app/__init__.py",
+    "source/app/analysis/classify.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/verdicts.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:14:19+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 201.7,
+  "prompt_chars": 144344,
+  "prompt_sha256": "106e2c87f04ecc4f0b80f087493f66ae40591ac4e13a135e07521694f4d7e530",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) parses the client-supplied body with no guard, unlike every other parse site (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard all tolerate parse failure and check isinstance(data, dict)). A malformed or non-object JSON body sent to a chat-completions endpoint while any streaming feature is enabled raises an unhandled JSONDecodeError here (or, for a valid non-dict JSON body, an AttributeError when a rung such as CoastPolicy calls request_body.get(...)), turning the request into an unhandled HTTP 500 instead of forwarding it or returning a client error."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 749,
+      "explanation": "For a retried attempt, the recorder entry is written after _retry_decision (line 733), which awaits the backoff sleep before returning \"retry\". The recorded \"duration\" (time.time() - attempt_started) therefore includes the backoff sleep, inflating the attempt's recorded latency (e.g. a 5ms connection-refused attempt is recorded as ~1s with a 1s initial backoff). This contradicts the attempt duration emitted to telemetry at line 730 (captured before the decision) and the streaming path's transport-error record (line 1141), which is written before the retry decision and so records the correct attempt duration."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1192,
+      "explanation": "Same bug as the buffered path: in the streaming HTTP-error branch, _retry_decision (line 1180) performs the backoff sleep before the record at line 1182 is written, so \"duration\": time.time() - started includes the backoff sleep for retried HTTP errors, producing an inflated, incorrect attempt duration (the transport-error branch at line 1141 records it correctly before the decision)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B23": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 36102,
+    "output": 422,
+    "reasoning": 39756,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 78072
+  },
+  "cost_usd": 0.025558,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) parses the client-supplied body with no guard, unlike every other parse site (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard all tolerate parse failure and check isinstance(data, dict)). A malformed or non-object JSON body sent to a chat-completions endpoint while any streaming feature is enabled raises an unhandled JSONDecodeError here (or, for a valid non-dict JSON body, an AttributeError when a rung such as CoastPolicy calls request_body.get(...)), turning the request into an unhandled HTTP 500 instead of forwarding it or returning a client error.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 749, \"explanation\": \"For a retried attempt, the recorder entry is written after _retry_decision (line 733), which awaits the backoff sleep before returning \\\"retry\\\". The recorded \\\"duration\\\" (time.time() - attempt_started) therefore includes the backoff sleep, inflating the attempt's recorded latency (e.g. a 5ms connection-refused attempt is recorded as ~1s with a 1s initial backoff). This contradicts the attempt duration emitted to telemetry at line 730 (captured before the decision) and the streaming path's transport-error record (line 1141), which is written before the retry decision and so records the correct attempt duration.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1192, \"explanation\": \"Same bug as the buffered path: in the streaming HTTP-error branch, _retry_decision (line 1180) performs the backoff sleep before the record at line 1182 is written, so \\\"duration\\\": time.time() - started includes the backoff sleep for retried HTTP errors, producing an inflated, incorrect attempt duration (the transport-error branch at line 1141 records it correctly before the decision).\"}\nDONE"
+}

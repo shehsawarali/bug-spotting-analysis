@@ -1,0 +1,4 @@
+source/app/config_docs.py
+source/app/analysis/pipeline.py
+source/app/analysis/reader.py
+source/app/main.py

@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 1093,
+  "staged_tokens_est": 10725,
+  "context_staged": {
+    "B21": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12972453771536633253,
+  "presented_order": [
+    "source/app/remediation/overflow.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/config.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:53:00+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 23.3,
+  "prompt_chars": 49528,
+  "prompt_sha256": "1a08ba4eaf8dff160db90e821d2e16e2c33d7ac7864b2318af287b46f74ec240",
+  "findings": [
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns the entire first line with no length cap, but the documented behavior (config.py message_overflow_truncate description) is 'the first line, capped at the threshold'. For oversized single-line tool results (e.g. minified JSON or base64), the rewritten message still contains the full original content plus the warning, so the context is never reclaimed and the truncated output remains over the threshold."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 14810,
+    "output": 109,
+    "reasoning": 3220,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 18139
+  },
+  "cost_usd": 0.003886,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns the entire first line with no length cap, but the documented behavior (config.py message_overflow_truncate description) is 'the first line, capped at the threshold'. For oversized single-line tool results (e.g. minified JSON or base64), the rewritten message still contains the full original content plus the warning, so the context is never reclaimed and the truncated output remains over the threshold.\"}\nDONE"
+}

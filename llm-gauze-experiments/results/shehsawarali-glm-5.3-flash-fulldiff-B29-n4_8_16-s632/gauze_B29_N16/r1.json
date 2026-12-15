@@ -1,0 +1,91 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B29_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B29"
+  ],
+  "staged_lines": 3811,
+  "staged_tokens_est": 36819,
+  "context_staged": {
+    "B29": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 13039510128530627406,
+  "presented_order": [
+    "source/app/analysis/cli.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/overflow.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/extract.py",
+    "source/app/analysis/classify.py",
+    "source/app/main.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/context.py",
+    "source/app/config.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/loop.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:48:48+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 199.2,
+  "prompt_chars": 167079,
+  "prompt_sha256": "7de413522ad46807da31fff43d7413ba26b4eb4f234c66a8d874c58e90b4fc11",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta is documented to merge only non-None fields, but it assigns every key unconditionally. _extract_stream_chunk always emits all meta keys (id, model, created, role, finish_reason, usage) with None for absent values, so any later chunk that lacks these fields overwrites the values captured from earlier chunks. In a typical stream the first chunk carries id/model/created/role and subsequent delta chunks carry None for them, so the final outcome.meta ends up with id/model/created/role all None; a trailing usage-only chunk (e.g. OpenAI stream_options.include_usage) also clobbers finish_reason to None, which then makes _classify_length never fire for finish_reason == \"length\"."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B29": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 42272,
+    "output": 172,
+    "reasoning": 32904,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 77140
+  },
+  "cost_usd": 0.022933,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta is documented to merge only non-None fields, but it assigns every key unconditionally. _extract_stream_chunk always emits all meta keys (id, model, created, role, finish_reason, usage) with None for absent values, so any later chunk that lacks these fields overwrites the values captured from earlier chunks. In a typical stream the first chunk carries id/model/created/role and subsequent delta chunks carry None for them, so the final outcome.meta ends up with id/model/created/role all None; a trailing usage-only chunk (e.g. OpenAI stream_options.include_usage) also clobbers finish_reason to None, which then makes _classify_length never fire for finish_reason == \\\"length\\\".\"}\nDONE"
+}

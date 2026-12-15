@@ -1,0 +1,101 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B31_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B31"
+  ],
+  "staged_lines": 5062,
+  "staged_tokens_est": 48930,
+  "context_staged": {
+    "B31": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 4110637749250678753,
+  "presented_order": [
+    "source/app/config.py",
+    "source/app/__init__.py",
+    "source/app/recorder.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/loop_retry.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/base.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/cli.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/telemetry.py",
+    "source/app/analysis/classify.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:25:19+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 143.2,
+  "prompt_chars": 222444,
+  "prompt_sha256": "14f8b14ffccd3838b926dd0fd9e054b0b63dd6d6a040c71dee44c557a161d8fd",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 123,
+      "explanation": "_counters_snapshot raises KeyError when a counter has exactly one labeled series: the `len(buckets) == 1` branch assumes the single bucket is the unlabeled one and reads buckets[()], but always-labeled counters (e.g. requests_total, incremented with an outcome label, or upstream_errors_total) have a label tuple as the only key, so after the first request the JSON /metrics snapshot crashes with KeyError instead of returning metrics."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) raises an unhandled JSONDecodeError when the client sends an empty or otherwise invalid-JSON body on a chat-completions path. _ensure_stream explicitly tolerates unparseable bodies (returns them unchanged), but this call does not, so with the default streaming path the request dies with an unhandled exception (500) instead of being forwarded like the buffered path does."
+    },
+    {
+      "file": "source/app/remediation/loop_retry.py",
+      "line": 82,
+      "explanation": "_nudge computes body[key] + self.increment without checking the value's type; if the client submitted a non-numeric value (string, null, object) for temperature/repeat_penalty/presence_penalty/frequency_penalty, a loop verdict triggers a TypeError during remediation, crashing the request with an unhandled 500 instead of re-submitting or flagging."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B31": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 55663,
+    "output": 321,
+    "reasoning": 25291,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 83067
+  },
+  "cost_usd": 0.021209,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 123, \"explanation\": \"_counters_snapshot raises KeyError when a counter has exactly one labeled series: the `len(buckets) == 1` branch assumes the single bucket is the unlabeled one and reads buckets[()], but always-labeled counters (e.g. requests_total, incremented with an outcome label, or upstream_errors_total) have a label tuple as the only key, so after the first request the JSON /metrics snapshot crashes with KeyError instead of returning metrics.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) raises an unhandled JSONDecodeError when the client sends an empty or otherwise invalid-JSON body on a chat-completions path. _ensure_stream explicitly tolerates unparseable bodies (returns them unchanged), but this call does not, so with the default streaming path the request dies with an unhandled exception (500) instead of being forwarded like the buffered path does.\"}\n{\"file\": \"source/app/remediation/loop_retry.py\", \"line\": 82, \"explanation\": \"_nudge computes body[key] + self.increment without checking the value's type; if the client submitted a non-numeric value (string, null, object) for temperature/repeat_penalty/presence_penalty/frequency_penalty, a loop verdict triggers a TypeError during remediation, crashing the request with an unhandled 500 instead of re-submitting or flagging.\"}\nDONE"
+}

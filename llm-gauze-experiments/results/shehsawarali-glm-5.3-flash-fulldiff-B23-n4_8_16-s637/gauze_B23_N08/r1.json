@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B23_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B23"
+  ],
+  "staged_lines": 1065,
+  "staged_tokens_est": 9521,
+  "context_staged": {
+    "B23": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16077018994501746261,
+  "presented_order": [
+    "source/app/remediation/coast.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/reader.py",
+    "source/app/main.py",
+    "source/app/analysis/filters.py",
+    "source/app/config_docs.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:59:10+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 46.6,
+  "prompt_chars": 44442,
+  "prompt_sha256": "6b508fb5d48b8f44f2b8a9ed05fe032505457a1736682a0d25b867f100ac0ef5",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 84,
+      "explanation": "_parse_line returns any JSON value without checking it is an object, despite the documented contract to 'skip any line that is not a JSON object'. A valid JSON line like `42`, `\"text\"` or `[1,2]` is returned as a non-dict, and _iter_file then calls _timestamp(record), which does record.get(\"timestamp\") and raises AttributeError ('int'/'str'/'list' object has no attribute 'get'), crashing the whole read instead of skipping the line."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B23": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 13372,
+    "output": 129,
+    "reasoning": 9001,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 22502
+  },
+  "cost_usd": 0.006571,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 84, \"explanation\": \"_parse_line returns any JSON value without checking it is an object, despite the documented contract to 'skip any line that is not a JSON object'. A valid JSON line like `42`, `\\\"text\\\"` or `[1,2]` is returned as a non-dict, and _iter_file then calls _timestamp(record), which does record.get(\\\"timestamp\\\") and raises AttributeError ('int'/'str'/'list' object has no attribute 'get'), crashing the whole read instead of skipping the line.\"}\nDONE"
+}

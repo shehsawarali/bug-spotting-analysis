@@ -1,0 +1,16 @@
+source/app/remediation/verdicts.py
+source/app/remediation/extract.py
+scripts/generate_config.py
+source/app/config.py
+source/app/__init__.py
+source/app/recorder.py
+source/app/analysis/pipeline.py
+source/app/remediation/base.py
+source/app/proxy.py
+source/app/remediation/deadlines.py
+source/app/remediation/loop_retry.py
+source/app/remediation/prompt_trim.py
+source/app/analysis/classify.py
+source/app/pipeline.py
+source/app/remediation/tool_call.py
+source/app/analysis/cli.py

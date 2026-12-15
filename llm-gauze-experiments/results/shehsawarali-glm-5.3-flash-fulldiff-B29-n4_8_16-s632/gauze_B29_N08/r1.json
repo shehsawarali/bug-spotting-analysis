@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B29_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B29"
+  ],
+  "staged_lines": 2769,
+  "staged_tokens_est": 27140,
+  "context_staged": {
+    "B29": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 10627313604571991565,
+  "presented_order": [
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/base.py",
+    "source/app/telemetry.py",
+    "source/app/analysis/cli.py",
+    "source/app/config.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/extract.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:45:22+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 116.7,
+  "prompt_chars": 123395,
+  "prompt_sha256": "0c510cb389cac5117252c2a614fe62a67330adf9fd981d0d9d733778aa2c8e96",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta assigns every field unconditionally, contradicting its documented 'merge non-None fields' contract. Later chunks whose values are None clobber accumulated metadata: e.g. LiteLLM's terminal usage-only chunk (empty `choices`, carrying completion_tokens_details) yields finish_reason=None and overwrites the recorded \"stop\"/\"length\", and every chunk after the first overwrites meta[\"role\"] with None. Consequently _classify_length never fires for finish_reason==\"length\", and remediation rungs that require finish_reason==\"stop\" (extraction, coast, empty_stop) never trigger, and the turn's usage can be wiped by a subsequent chunk lacking it."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B29": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 32965,
+    "output": 163,
+    "reasoning": 20909,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 54037
+  },
+  "cost_usd": 0.015481,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta assigns every field unconditionally, contradicting its documented 'merge non-None fields' contract. Later chunks whose values are None clobber accumulated metadata: e.g. LiteLLM's terminal usage-only chunk (empty `choices`, carrying completion_tokens_details) yields finish_reason=None and overwrites the recorded \\\"stop\\\"/\\\"length\\\", and every chunk after the first overwrites meta[\\\"role\\\"] with None. Consequently _classify_length never fires for finish_reason==\\\"length\\\", and remediation rungs that require finish_reason==\\\"stop\\\" (extraction, coast, empty_stop) never trigger, and the turn's usage can be wiped by a subsequent chunk lacking it.\"}\nDONE"
+}

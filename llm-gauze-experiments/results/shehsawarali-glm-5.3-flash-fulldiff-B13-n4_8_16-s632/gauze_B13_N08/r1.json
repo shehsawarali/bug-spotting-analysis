@@ -1,0 +1,93 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B13_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B13"
+  ],
+  "staged_lines": 2577,
+  "staged_tokens_est": 23824,
+  "context_staged": {
+    "B13": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 13297627157898095823,
+  "presented_order": [
+    "source/app/remediation/extract.py",
+    "source/app/analysis/digests.py",
+    "source/app/analysis/classify.py",
+    "source/app/telemetry.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/base.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:27:54+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 154.6,
+  "prompt_chars": 109189,
+  "prompt_sha256": "efbf733e2abf889feb95848db73066881e85550623592636d695cb150c1b621d",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "explanation": "When the recorded body is a raw SSE stream, it is not valid JSON, so json.loads raises JSONDecodeError and the except clause returns immediately. The SSE 'data:' parsing loop at the bottom is therefore unreachable (only entered when the text is literally 'null'), so payload_objects/decode_body/request_messages/response_messages silently yield nothing for SSE-retained bodies, losing assistant messages and tool calls in every digest."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 256,
+      "explanation": "errors_by_type is incremented for every error record that has an 'error' tail regardless of outcome, but it is reported as upstream_failures.by_error_type whose 'count' only counts records with outcome == 'upstream_failure'. Error types from http_error/context_window_exceeded records inflate the breakdown so it no longer corresponds to the count, unlike by_reason which is correctly gated on outcome == 'upstream_failure'."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 638,
+      "explanation": "user_messages is collected from the full merged conversation, which includes the machine-generated user messages that remediation appends to re-submitted request bodies (extraction instruction, empty-stop re-prompt). user_messages[-1] is then the remediation text, so the summary reports 'User asked \"<remediation instruction>\"' instead of the actual user's question whenever remediation fired."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B13": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 29756,
+    "output": 325,
+    "reasoning": 27098,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 57179
+  },
+  "cost_usd": 0.018175,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 153, \"explanation\": \"When the recorded body is a raw SSE stream, it is not valid JSON, so json.loads raises JSONDecodeError and the except clause returns immediately. The SSE 'data:' parsing loop at the bottom is therefore unreachable (only entered when the text is literally 'null'), so payload_objects/decode_body/request_messages/response_messages silently yield nothing for SSE-retained bodies, losing assistant messages and tool calls in every digest.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 256, \"explanation\": \"errors_by_type is incremented for every error record that has an 'error' tail regardless of outcome, but it is reported as upstream_failures.by_error_type whose 'count' only counts records with outcome == 'upstream_failure'. Error types from http_error/context_window_exceeded records inflate the breakdown so it no longer corresponds to the count, unlike by_reason which is correctly gated on outcome == 'upstream_failure'.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 638, \"explanation\": \"user_messages is collected from the full merged conversation, which includes the machine-generated user messages that remediation appends to re-submitted request bodies (extraction instruction, empty-stop re-prompt). user_messages[-1] is then the remediation text, so the summary reports 'User asked \\\"<remediation instruction>\\\"' instead of the actual user's question whenever remediation fired.\"}\nDONE"
+}
