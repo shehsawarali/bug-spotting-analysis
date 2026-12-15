@@ -1,0 +1,70 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B01_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B01"
+  ],
+  "staged_lines": 228,
+  "staged_tokens_est": 2078,
+  "context_staged": {
+    "B01": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 11416386877683603067,
+  "presented_order": [
+    "source/app/remediation/base.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:25:38+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 8.4,
+  "prompt_chars": 10749,
+  "prompt_sha256": "9be32f103ade36c69a989689bf52a6eaa3b83f1f34451513182f84f464ac041b",
+  "findings": [],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B01": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 2853,
+    "output": 3,
+    "reasoning": 1058,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 5706
+  },
+  "cost_usd": 0.001012,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "DONE"
+}

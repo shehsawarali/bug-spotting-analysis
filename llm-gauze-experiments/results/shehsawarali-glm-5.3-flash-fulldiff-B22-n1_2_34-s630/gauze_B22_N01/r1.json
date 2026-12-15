@@ -1,0 +1,76 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 180,
+  "staged_tokens_est": 1813,
+  "context_staged": {
+    "B22": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16310066216851722422,
+  "presented_order": [
+    "source/app/telemetry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:24:02+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 54.1,
+  "prompt_chars": 9445,
+  "prompt_sha256": "65724287e646ab395066d8000d3f68bf18074ddc9fff64b3024d94c02fd1c174",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 0,
+      "explanation": "placeholder"
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 2475,
+    "output": 27,
+    "reasoning": 9644,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 13938
+  },
+  "cost_usd": 0.005261,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 0, \"explanation\": \"placeholder\"}\nDONE"
+}

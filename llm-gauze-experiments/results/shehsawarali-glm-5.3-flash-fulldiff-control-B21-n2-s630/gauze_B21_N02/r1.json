@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 881,
+  "staged_tokens_est": 7971,
+  "context_staged": {
+    "B21": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16524645361686712802,
+  "presented_order": [
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/digests.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:11:06+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 61.2,
+  "prompt_chars": 37548,
+  "prompt_sha256": "c3e3d8227a947e98fab775b2274151d7652f31ea575d24ee2e31111368e46986",
+  "findings": [
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns the entire first line (content.split(\"\\n\", 1)[0]) instead of a prefix bounded by self.threshold. The module contract says truncation reclaims context and that the truncation prefix shares the character threshold unit, but a tool result consisting of one long line (e.g. minified JSON/base64, common for tool output) is 'truncated' to essentially its full size \u2014 the context is not reclaimed while the change record still reports truncated: True."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 256,
+      "explanation": "errors_by_type counts error types for every failed attempt regardless of outcome, but the result is emitted as upstream_failures.by_error_type. Unlike the sibling counters (upstream_by_reason, http_by_status, context_by_reason), it is not gated on record.get(\"outcome\") == \"upstream_failure\", so types from http_error/context_window_exceeded/etc. attempts are mixed into the upstream-failure breakdown, making it inconsistent with the adjacent outcome-gated 'count' (sum of by_error_type can exceed count). error_entry is a generic extractor (it is also used for all error outcomes in _error_summary), so non-upstream records do contribute here."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 9737,
+    "output": 285,
+    "reasoning": 12370,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 24184
+  },
+  "cost_usd": 0.007842,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns the entire first line (content.split(\\\"\\\\n\\\", 1)[0]) instead of a prefix bounded by self.threshold. The module contract says truncation reclaims context and that the truncation prefix shares the character threshold unit, but a tool result consisting of one long line (e.g. minified JSON/base64, common for tool output) is 'truncated' to essentially its full size \u2014 the context is not reclaimed while the change record still reports truncated: True.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 256, \"explanation\": \"errors_by_type counts error types for every failed attempt regardless of outcome, but the result is emitted as upstream_failures.by_error_type. Unlike the sibling counters (upstream_by_reason, http_by_status, context_by_reason), it is not gated on record.get(\\\"outcome\\\") == \\\"upstream_failure\\\", so types from http_error/context_window_exceeded/etc. attempts are mixed into the upstream-failure breakdown, making it inconsistent with the adjacent outcome-gated 'count' (sum of by_error_type can exceed count). error_entry is a generic extractor (it is also used for all error outcomes in _error_summary), so non-upstream records do contribute here.\"}\nDONE"
+}

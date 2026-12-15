@@ -1,0 +1,178 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N30",
+  "n": 30,
+  "K": 14,
+  "distractor_count": 16,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B16",
+    "B17",
+    "B18",
+    "B21",
+    "B22",
+    "B28",
+    "B29",
+    "B32"
+  ],
+  "staged_lines": 7572,
+  "staged_tokens_est": 71800,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B16": [],
+    "B17": [],
+    "B18": [
+      "source/app/config.py"
+    ],
+    "B21": [
+      "source/app/config.py"
+    ],
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ],
+    "B28": [],
+    "B29": [],
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 0,
+  "first_files": "",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 4057049023548880139,
+  "presented_order": [
+    "source/app/remediation/deadlines.py",
+    "source/app/proxy.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/overflow.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/cli.py",
+    "source/app/config.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/extract.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/runaway.py",
+    "scripts/generate_config.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/coast.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/main.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/context.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/digests.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/analysis/__init__.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:23:00+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 147.8,
+  "prompt_chars": 325901,
+  "prompt_sha256": "801f0dc04f532badd16e43d302d818016bd471f448597ddfc787baea0b379861",
+  "findings": [
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "should_retry uses `attempt <= self.max_attempts`, so it returns True even after the final attempt has failed. In Proxy.forward's buffered loop every attempt then gets decision \"retry\" and `continue`s, so final_status/final_headers/final_body are never bound and line 781 raises UnboundLocalError (a 500) whenever all attempts fail retryably (e.g. upstream connection refused), instead of returning the intended 502; the streaming path likewise sleeps for a retry that never happens."
+    },
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "_check_window slices `self._buffer[: self.window_bytes]`, i.e. the OLDEST window_bytes of output, while the docstring and config say repetition is measured over a sliding/most-recent window. Once the buffer exceeds window_bytes the inspected text is frozen on the earliest output, so a loop that starts after the first window of varied output is never detected and the compression ratio can never change again."
+    },
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta assigns `meta[key] = value` unconditionally although its documented contract is to merge only non-None fields. A later chunk that omits a field (e.g. a trailing usage-only chunk with empty `choices`, whose finish_reason/role are None) clobbers the previously merged value, so finish_reason such as \"length\" can be lost, breaking _classify_length and the runaway/loop terminal classification."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`request_payload = json.loads(current_body)` raises an unhandled JSONDecodeError when a /chat/completions request carries an empty or non-JSON body on the streaming path (the buffered path tolerates such bodies and forwards them), crashing the request with an unhandled 500 instead of forwarding or erroring cleanly."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The HTTP-error branch tests `status > 400`, but the pipeline returns any status >= 400 with error_body and an unread stream. An upstream HTTP 400 therefore falls through to the success path and is reconstructed as a 200 chat.completion with empty content, hiding the upstream error from the client; the buffered path correctly treats >= 400 as an error."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B21": true,
+    "B22": true,
+    "B28": true,
+    "B29": true,
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 82074,
+    "output": 540,
+    "reasoning": 27107,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 111513
+  },
+  "cost_usd": 0.026188,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"should_retry uses `attempt <= self.max_attempts`, so it returns True even after the final attempt has failed. In Proxy.forward's buffered loop every attempt then gets decision \\\"retry\\\" and `continue`s, so final_status/final_headers/final_body are never bound and line 781 raises UnboundLocalError (a 500) whenever all attempts fail retryably (e.g. upstream connection refused), instead of returning the intended 502; the streaming path likewise sleeps for a retry that never happens.\"}\n{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"_check_window slices `self._buffer[: self.window_bytes]`, i.e. the OLDEST window_bytes of output, while the docstring and config say repetition is measured over a sliding/most-recent window. Once the buffer exceeds window_bytes the inspected text is frozen on the earliest output, so a loop that starts after the first window of varied output is never detected and the compression ratio can never change again.\"}\n{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta assigns `meta[key] = value` unconditionally although its documented contract is to merge only non-None fields. A later chunk that omits a field (e.g. a trailing usage-only chunk with empty `choices`, whose finish_reason/role are None) clobbers the previously merged value, so finish_reason such as \\\"length\\\" can be lost, breaking _classify_length and the runaway/loop terminal classification.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`request_payload = json.loads(current_body)` raises an unhandled JSONDecodeError when a /chat/completions request carries an empty or non-JSON body on the streaming path (the buffered path tolerates such bodies and forwards them), crashing the request with an unhandled 500 instead of forwarding or erroring cleanly.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The HTTP-error branch tests `status > 400`, but the pipeline returns any status >= 400 with error_body and an unread stream. An upstream HTTP 400 therefore falls through to the success path and is reconstructed as a 200 chat.completion with empty content, hiding the upstream error from the client; the buffered path correctly treats >= 400 as an error.\"}\nDONE"
+}

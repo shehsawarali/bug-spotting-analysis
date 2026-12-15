@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B30_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B30"
+  ],
+  "staged_lines": 1080,
+  "staged_tokens_est": 10553,
+  "context_staged": {
+    "B30": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6976105044195203428,
+  "presented_order": [
+    "source/app/config.py",
+    "source/app/config_docs.py",
+    "source/app/recorder.py",
+    "source/app/analysis/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T02:02:11+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 25.2,
+  "prompt_chars": 48771,
+  "prompt_sha256": "bdc48e9e63dd20993dcc8e9c4c30a1b0f8f8d659fc3b6feb0ba484d9ebffeb5e",
+  "findings": [
+    {
+      "file": "source/app/recorder.py",
+      "line": 33,
+      "explanation": "The parent directory is created with mkdir() before the `enabled` check, so a disabled recorder still touches the filesystem. This contradicts both the docstring here ('Disabled recording must not touch the filesystem: no directory creation and no rotation') and the `recording_enabled` contract in config.py ('writes nothing (and touches no files)'); the mkdir must be moved after the `if not self.enabled: return` guard."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B30": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 14661,
+    "output": 111,
+    "reasoning": 5008,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 19780
+  },
+  "cost_usd": 0.004759,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/recorder.py\", \"line\": 33, \"explanation\": \"The parent directory is created with mkdir() before the `enabled` check, so a disabled recorder still touches the filesystem. This contradicts both the docstring here ('Disabled recording must not touch the filesystem: no directory creation and no rotation') and the `recording_enabled` contract in config.py ('writes nothing (and touches no files)'); the mkdir must be moved after the `if not self.enabled: return` guard.\"}\nDONE"
+}

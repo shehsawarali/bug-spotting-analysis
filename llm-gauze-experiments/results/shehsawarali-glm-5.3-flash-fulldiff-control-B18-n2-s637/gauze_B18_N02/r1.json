@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B18_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B18"
+  ],
+  "staged_lines": 1009,
+  "staged_tokens_est": 9285,
+  "context_staged": {
+    "B18": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 751039269591410787,
+  "presented_order": [
+    "source/app/analysis/digests.py",
+    "source/app/remediation/stall.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:20:43+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 55.2,
+  "prompt_chars": 43444,
+  "prompt_sha256": "3d97494d2de49995a1e11b10046fe4ec87d9cf2bdfc9d16e5f3c0754cab24687",
+  "findings": [
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 256,
+      "explanation": "errors_by_type is incremented for every non-success attempt record, but the counter is emitted only as 'upstream_failures.by_error_type'. Unlike upstream_by_reason (gated on outcome == 'upstream_failure'), this breakdown also counts error types from http_error, context_window_exceeded and other outcomes, so the by_error_type totals contradict upstream_failures.count and by_reason."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() unconditionally applies the speed floor via min(gap_deadline, self._speed_floor_deadline()) without checking self.speed_floor_enabled. The flag is only consulted in verdict() to choose the reason message, so when the speed floor is disabled (speed_floor_enabled=False, e.g. via settings) a slow-but-alive trickle is still aborted early, and verdict() then reports a false 'no content-bearing token for {gap_seconds}s' reason even though the gap timer has not expired."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B18": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 11206,
+    "output": 230,
+    "reasoning": 9834,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 23062
+  },
+  "cost_usd": 0.006767,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/digests.py\", \"line\": 256, \"explanation\": \"errors_by_type is incremented for every non-success attempt record, but the counter is emitted only as 'upstream_failures.by_error_type'. Unlike upstream_by_reason (gated on outcome == 'upstream_failure'), this breakdown also counts error types from http_error, context_window_exceeded and other outcomes, so the by_error_type totals contradict upstream_failures.count and by_reason.\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() unconditionally applies the speed floor via min(gap_deadline, self._speed_floor_deadline()) without checking self.speed_floor_enabled. The flag is only consulted in verdict() to choose the reason message, so when the speed floor is disabled (speed_floor_enabled=False, e.g. via settings) a slow-but-alive trickle is still aborted early, and verdict() then reports a false 'no content-bearing token for {gap_seconds}s' reason even though the gap timer has not expired.\"}\nDONE"
+}

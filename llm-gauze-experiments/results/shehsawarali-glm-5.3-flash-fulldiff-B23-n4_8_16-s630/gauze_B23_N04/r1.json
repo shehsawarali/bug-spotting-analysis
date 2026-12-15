@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B23_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B23"
+  ],
+  "staged_lines": 295,
+  "staged_tokens_est": 2722,
+  "context_staged": {
+    "B23": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2843419425621608289,
+  "presented_order": [
+    "source/app/remediation/retry.py",
+    "source/app/__init__.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/verdicts.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:08:18+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 67.2,
+  "prompt_chars": 13670,
+  "prompt_sha256": "9ed9eaa6be5489ea599003455301604dbde40b189b80ea889955e1ed9ffa977b",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 84,
+      "explanation": "_parse_line returns any successfully parsed JSON value, including arrays, scalars, and strings, not just objects, despite the module contract that non-object lines are skipped. Such a record flows into _timestamp (line 91), where record.get(...) raises AttributeError on non-dict values, crashing iter_records/read_records on a corrupt-but-valid JSON line like '123' or '[1]'."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B23": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 3658,
+    "output": 105,
+    "reasoning": 12421,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 17976
+  },
+  "cost_usd": 0.006865,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 84, \"explanation\": \"_parse_line returns any successfully parsed JSON value, including arrays, scalars, and strings, not just objects, despite the module contract that non-object lines are skipped. Such a record flows into _timestamp (line 91), where record.get(...) raises AttributeError on non-dict values, crashing iter_records/read_records on a corrupt-but-valid JSON line like '123' or '[1]'.\"}\nDONE"
+}

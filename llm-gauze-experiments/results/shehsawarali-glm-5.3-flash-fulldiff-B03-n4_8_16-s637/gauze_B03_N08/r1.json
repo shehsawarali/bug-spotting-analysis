@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 3549,
+  "staged_tokens_est": 34097,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 1899756124962361846,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/config_docs.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/config.py",
+    "source/app/remediation/__init__.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:49:52+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 121.0,
+  "prompt_chars": 155725,
+  "prompt_sha256": "44b959c10034933f6591c75453de44ee9c359ee55d6b5f7781d3cb97bef779a8",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) raises an unhandled json.JSONDecodeError when the client sends an empty or invalid-JSON body to a chat-completions path. The streaming path is the default for /chat/completions (all streaming features on by default), and the helpers _ensure_stream/_client_wants_stream explicitly tolerate such bodies by forwarding them unchanged, but this unconditional parse crashes the request with an unhandled exception instead of forwarding it upstream."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "_streaming_feature_enabled omits settings.empty_stop_detection_enabled from the any(...) gate. If empty-stop detection is the only enabled streaming feature, requests take the buffered forwarder, where the remediation ladder (including EmptyStopPolicy, added in _build_remediation_ladder) never runs, so the enabled feature silently never triggers."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 23,
+      "explanation": "ABORT_OUTCOMES contains 'stalled', but stall aborts are recorded with outcome 'stall_aborted' (verdicts.py VerdictRoute for VerdictKind.STALLED). No record ever carries the outcome 'stalled', so analysis stages filtering on ABORT_OUTCOMES will miss every stall-abort record."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 41170,
+    "output": 296,
+    "reasoning": 17131,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 58597
+  },
+  "cost_usd": 0.014889,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) raises an unhandled json.JSONDecodeError when the client sends an empty or invalid-JSON body to a chat-completions path. The streaming path is the default for /chat/completions (all streaming features on by default), and the helpers _ensure_stream/_client_wants_stream explicitly tolerate such bodies by forwarding them unchanged, but this unconditional parse crashes the request with an unhandled exception instead of forwarding it upstream.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"_streaming_feature_enabled omits settings.empty_stop_detection_enabled from the any(...) gate. If empty-stop detection is the only enabled streaming feature, requests take the buffered forwarder, where the remediation ladder (including EmptyStopPolicy, added in _build_remediation_ladder) never runs, so the enabled feature silently never triggers.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 23, \"explanation\": \"ABORT_OUTCOMES contains 'stalled', but stall aborts are recorded with outcome 'stall_aborted' (verdicts.py VerdictRoute for VerdictKind.STALLED). No record ever carries the outcome 'stalled', so analysis stages filtering on ABORT_OUTCOMES will miss every stall-abort record.\"}\nDONE"
+}

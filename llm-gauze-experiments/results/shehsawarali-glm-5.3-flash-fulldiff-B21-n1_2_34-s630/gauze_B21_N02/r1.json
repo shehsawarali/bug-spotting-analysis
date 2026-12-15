@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 854,
+  "staged_tokens_est": 8587,
+  "context_staged": {
+    "B21": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16524645361686712802,
+  "presented_order": [
+    "source/app/remediation/overflow.py",
+    "source/app/config.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:24:06+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 12.4,
+  "prompt_chars": 39870,
+  "prompt_sha256": "857d521c33080f09264be7ca89c315d0c98aee4dad313b13cfdf4d398e39aa76",
+  "findings": [
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns only the first line of the content with no cap at self.threshold, despite the config documenting 'the first line, capped at the threshold' and the class docstring promising a 'bounded prefix'. For tool results that are a single long line (e.g. minified JSON or base64, common for tool output), split(\"\\n\", 1)[0] returns the entire oversized content, so truncation is a no-op and the context window is never reclaimed."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 10487,
+    "output": 126,
+    "reasoning": 1985,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 14390
+  },
+  "cost_usd": 0.002682,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns only the first line of the content with no cap at self.threshold, despite the config documenting 'the first line, capped at the threshold' and the class docstring promising a 'bounded prefix'. For tool results that are a single long line (e.g. minified JSON or base64, common for tool output), split(\\\"\\\\n\\\", 1)[0] returns the entire oversized content, so truncation is a no-op and the context window is never reclaimed.\"}\nDONE"
+}

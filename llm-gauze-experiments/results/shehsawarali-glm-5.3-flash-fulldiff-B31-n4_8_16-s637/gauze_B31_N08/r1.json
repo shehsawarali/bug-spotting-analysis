@@ -1,0 +1,88 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B31_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B31"
+  ],
+  "staged_lines": 2225,
+  "staged_tokens_est": 20956,
+  "context_staged": {
+    "B31": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12367189814632728773,
+  "presented_order": [
+    "source/app/remediation/prompt_trim.py",
+    "source/app/config_docs.py",
+    "source/app/telemetry.py",
+    "source/app/config.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/base.py",
+    "source/app/analysis/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T02:04:54+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 131.3,
+  "prompt_chars": 95976,
+  "prompt_sha256": "c394225d6ea0271095abaf3590d7213269225e022758d4318ef2f5c230be9dfd",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 123,
+      "explanation": "_counters_snapshot uses `buckets[()]` whenever `len(buckets) == 1 or () in buckets`, but a counter recorded only with labels (e.g. the first `upstream_errors_total` increment with a `type` label) has exactly one series whose key is a label tuple, not `()`. `buckets[()]` then raises KeyError, crashing `snapshot()` and the JSON /metrics exposition."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 219,
+      "explanation": "For a 'sub' rule whose replacement is an invalid template (e.g. a group reference to a nonexistent capture group like `\\1` when the pattern has no groups), `re.sub` raises re.error when it lazily compiles the replacement. `_is_non_idempotent` calls `_apply_action` during `validate_rules` (line 354) with no try/except, so the re.error escapes validate_rules' error collection and from_settings' handling (which only catches file-read/JSON errors), crashing startup instead of logging 'invalid rule file' and disabling trimming."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B31": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 26715,
+    "output": 258,
+    "reasoning": 24245,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 51218
+  },
+  "cost_usd": 0.016259,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 123, \"explanation\": \"_counters_snapshot uses `buckets[()]` whenever `len(buckets) == 1 or () in buckets`, but a counter recorded only with labels (e.g. the first `upstream_errors_total` increment with a `type` label) has exactly one series whose key is a label tuple, not `()`. `buckets[()]` then raises KeyError, crashing `snapshot()` and the JSON /metrics exposition.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 219, \"explanation\": \"For a 'sub' rule whose replacement is an invalid template (e.g. a group reference to a nonexistent capture group like `\\\\1` when the pattern has no groups), `re.sub` raises re.error when it lazily compiles the replacement. `_is_non_idempotent` calls `_apply_action` during `validate_rules` (line 354) with no try/except, so the re.error escapes validate_rules' error collection and from_settings' handling (which only catches file-read/JSON errors), crashing startup instead of logging 'invalid rule file' and disabling trimming.\"}\nDONE"
+}

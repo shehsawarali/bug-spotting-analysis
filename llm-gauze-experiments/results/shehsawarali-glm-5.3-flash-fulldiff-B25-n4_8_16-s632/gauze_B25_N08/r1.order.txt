@@ -1,0 +1,8 @@
+source/app/remediation/empty_stop.py
+source/app/telemetry.py
+source/app/remediation/deadlines.py
+source/app/remediation/__init__.py
+source/app/remediation/loop_retry.py
+source/app/analysis/cli.py
+source/app/remediation/base.py
+source/app/remediation/prompt_trim.py

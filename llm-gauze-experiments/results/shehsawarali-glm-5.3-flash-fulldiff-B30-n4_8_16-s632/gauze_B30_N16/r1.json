@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B30_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B30"
+  ],
+  "staged_lines": 3539,
+  "staged_tokens_est": 33852,
+  "context_staged": {
+    "B30": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 3408976648430297312,
+  "presented_order": [
+    "source/app/remediation/loop.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/extract.py",
+    "source/app/recorder.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/main.py",
+    "source/app/config.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/__init__.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:52:26+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 140.6,
+  "prompt_chars": 153862,
+  "prompt_sha256": "2dd01a2d032acdca33e3b740f588f27e081439fec34693e9f25d2b276107096b",
+  "findings": [
+    {
+      "file": "source/app/recorder.py",
+      "line": 33,
+      "explanation": "self.path.parent.mkdir(parents=True, exist_ok=True) runs before the `if not self.enabled: return` check, so constructing a disabled Recorder still creates the data directory (and can raise OSError at startup), contradicting the code's own guarantee that disabled recording performs 'no directory creation'."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 219,
+      "explanation": "then.replacement is never validated as a valid pattern.sub template: a replacement with an invalid group reference (e.g. '\\2' for a one-group pattern) or a bad escape passes re.compile(pattern) and the string-type check, but rule.pattern.sub(...) raises re.error. With a generateable witness this raises inside _is_non_idempotent at validate_rules time, which from_settings calls outside its try block, crashing gateway startup instead of logging an error and disabling trimming; with no witness (e.g. a pattern containing a backreference) it raises per-request inside PromptTrimTransform.process."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B30": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 41134,
+    "output": 233,
+    "reasoning": 24408,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 65775
+  },
+  "cost_usd": 0.018491,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/recorder.py\", \"line\": 33, \"explanation\": \"self.path.parent.mkdir(parents=True, exist_ok=True) runs before the `if not self.enabled: return` check, so constructing a disabled Recorder still creates the data directory (and can raise OSError at startup), contradicting the code's own guarantee that disabled recording performs 'no directory creation'.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 219, \"explanation\": \"then.replacement is never validated as a valid pattern.sub template: a replacement with an invalid group reference (e.g. '\\\\2' for a one-group pattern) or a bad escape passes re.compile(pattern) and the string-type check, but rule.pattern.sub(...) raises re.error. With a generateable witness this raises inside _is_non_idempotent at validate_rules time, which from_settings calls outside its try block, crashing gateway startup instead of logging an error and disabling trimming; with no witness (e.g. a pattern containing a backreference) it raises per-request inside PromptTrimTransform.process.\"}\nDONE"
+}

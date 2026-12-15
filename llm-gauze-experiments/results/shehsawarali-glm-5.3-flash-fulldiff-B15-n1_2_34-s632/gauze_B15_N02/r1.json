@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B15_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B15"
+  ],
+  "staged_lines": 251,
+  "staged_tokens_est": 2298,
+  "context_staged": {
+    "B15": [
+      "source/app/main.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 4835774422943417314,
+  "presented_order": [
+    "source/app/telemetry.py",
+    "source/app/main.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:00:22+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 49.7,
+  "prompt_chars": 11711,
+  "prompt_sha256": "91f14b4b53ed592bb13f6540d60206efa65a1bb620a6eefdf70b95b9de528e08",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 111,
+      "explanation": "set_upstream_down never clears _upstream_down_since when the upstream recovers (down=False), so snapshot() continues to report a stale outage-start timestamp alongside upstream_down=False, exposing contradictory telemetry until the next outage overwrites it."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B15": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 3086,
+    "output": 73,
+    "reasoning": 7646,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 12597
+  },
+  "cost_usd": 0.004376,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 111, \"explanation\": \"set_upstream_down never clears _upstream_down_since when the upstream recovers (down=False), so snapshot() continues to report a stale outage-start timestamp alongside upstream_down=False, exposing contradictory telemetry until the next outage overwrites it.\"}\nDONE"
+}

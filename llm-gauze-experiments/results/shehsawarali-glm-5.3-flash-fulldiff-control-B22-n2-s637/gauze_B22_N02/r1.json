@@ -1,0 +1,77 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 260,
+  "staged_tokens_est": 2591,
+  "context_staged": {
+    "B22": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 11794835388501998731,
+  "presented_order": [
+    "source/app/remediation/retry.py",
+    "source/app/telemetry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:22:30+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 80.1,
+  "prompt_chars": 12931,
+  "prompt_sha256": "8de11aec776396a557d97fb8175ab8235ccffdfa05b6084ce9535d2e44b00a0e",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 74,
+      "explanation": "_fmt_labels interpolates label values into the Prometheus text exposition without escaping special characters (double quote, backslash, newline). A label value containing a '\"' terminates the quoted value early, producing malformed/invalid exposition output that Prometheus scrapers fail to parse."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 3356,
+    "output": 77,
+    "reasoning": 14864,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 20089
+  },
+  "cost_usd": 0.008028,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 74, \"explanation\": \"_fmt_labels interpolates label values into the Prometheus text exposition without escaping special characters (double quote, backslash, newline). A label value containing a '\\\"' terminates the quoted value early, producing malformed/invalid exposition output that Prometheus scrapers fail to parse.\"}\nDONE"
+}

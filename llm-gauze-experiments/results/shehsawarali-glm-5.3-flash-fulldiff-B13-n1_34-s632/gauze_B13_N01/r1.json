@@ -1,0 +1,76 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B13_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B13"
+  ],
+  "staged_lines": 295,
+  "staged_tokens_est": 2577,
+  "context_staged": {
+    "B13": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 9833376654128469009,
+  "presented_order": [
+    "source/app/analysis/classify.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:55:40+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 30.7,
+  "prompt_chars": 13084,
+  "prompt_sha256": "46ac179e5a51c70c623a094b8a36392774b98afb4bcd5758e17b70805616d52d",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "explanation": "In payload_objects, when the value is raw SSE text, json.loads raises JSONDecodeError and the except block executes `return`, so the SSE-parsing loop (lines 162-174) is never reached. That loop is only reachable when the whole string parses as the JSON literal `null`. Any real SSE stream is therefore silently dropped instead of being scanned for `data:` events, contradicting the function's documented JSON-or-SSE tolerance and breaking decode_body/_message_lists/response_messages for SSE-recorded bodies."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B13": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 3538,
+    "output": 131,
+    "reasoning": 5883,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 11344
+  },
+  "cost_usd": 0.003591,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 153, \"explanation\": \"In payload_objects, when the value is raw SSE text, json.loads raises JSONDecodeError and the except block executes `return`, so the SSE-parsing loop (lines 162-174) is never reached. That loop is only reachable when the whole string parses as the JSON literal `null`. Any real SSE stream is therefore silently dropped instead of being scanned for `data:` events, contradicting the function's documented JSON-or-SSE tolerance and breaking decode_body/_message_lists/response_messages for SSE-recorded bodies.\"}\nDONE"
+}

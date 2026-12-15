@@ -1,0 +1,76 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B08_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B08"
+  ],
+  "staged_lines": 83,
+  "staged_tokens_est": 811,
+  "context_staged": {
+    "B08": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16463081170800235023,
+  "presented_order": [
+    "source/app/remediation/context.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:32:00+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 7.3,
+  "prompt_chars": 4977,
+  "prompt_sha256": "093b9d0b54bf55620ef5a9a355861343cbf9a673b340571896450d7b9847ed4f",
+  "findings": [
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 64,
+      "explanation": "matches() lowercases the markers in __init__ but not the input text, so substring checks are case-sensitive in practice. The module documents markers as matched case-insensitively, but an error body/exception message like 'Exceeded the context window' or 'Input is too long' (capitalized variants of the markers) will not match, causing the detector to miss the overflow and defer to the fallback, returning a retryable diagnosis instead of failing fast with context_window_exceeded."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B08": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 1354,
+    "output": 126,
+    "reasoning": 927,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 4199
+  },
+  "cost_usd": 0.000783,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/context.py\", \"line\": 64, \"explanation\": \"matches() lowercases the markers in __init__ but not the input text, so substring checks are case-sensitive in practice. The module documents markers as matched case-insensitively, but an error body/exception message like 'Exceeded the context window' or 'Input is too long' (capitalized variants of the markers) will not match, causing the detector to miss the overflow and defer to the fallback, returning a retryable diagnosis instead of failing fast with context_window_exceeded.\"}\nDONE"
+}

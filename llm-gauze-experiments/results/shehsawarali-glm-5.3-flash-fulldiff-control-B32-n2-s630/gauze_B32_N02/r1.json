@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B32_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B32"
+  ],
+  "staged_lines": 1820,
+  "staged_tokens_est": 17875,
+  "context_staged": {
+    "B32": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 353783302861576965,
+  "presented_order": [
+    "source/app/analysis/cli.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:14:18+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 107.7,
+  "prompt_chars": 82388,
+  "prompt_sha256": "fcea5e434a86bfa18eff86695f58f7c4baf77e5e6a090c2f1b0af2d02da38925",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The HTTP-error check uses `status > 400`, so an upstream 400 (Bad Request) response is not treated as an error. It falls through to the success branch, is assembled into an empty/fabricated chat.completion, and is returned to the client as a 200 success (and recorded/telemetrized as 'success') instead of relaying the 400 error body. Every other classification in this file (`_attempt_outcome` at line 147, the buffered path at line 777) uses >= 400, so exactly-400 responses are mishandled only on the streaming path."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`request_payload = json.loads(current_body)` parses the raw client request body with no error handling. An empty or malformed JSON body sent to a chat-completions route while any streaming feature is enabled raises an unhandled JSONDecodeError, crashing the request with a 500. Every other parse site in this file (`_ensure_stream`, `_client_wants_stream`, `_apply_overflow_guard`, `_apply_prompt_trim`) explicitly guards against empty/invalid JSON, so this unguarded parse is an unhandled edge case inconsistent with the intended behavior."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 20167,
+    "output": 284,
+    "reasoning": 21607,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 43850
+  },
+  "cost_usd": 0.014024,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The HTTP-error check uses `status > 400`, so an upstream 400 (Bad Request) response is not treated as an error. It falls through to the success branch, is assembled into an empty/fabricated chat.completion, and is returned to the client as a 200 success (and recorded/telemetrized as 'success') instead of relaying the 400 error body. Every other classification in this file (`_attempt_outcome` at line 147, the buffered path at line 777) uses >= 400, so exactly-400 responses are mishandled only on the streaming path.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`request_payload = json.loads(current_body)` parses the raw client request body with no error handling. An empty or malformed JSON body sent to a chat-completions route while any streaming feature is enabled raises an unhandled JSONDecodeError, crashing the request with a 500. Every other parse site in this file (`_ensure_stream`, `_client_wants_stream`, `_apply_overflow_guard`, `_apply_prompt_trim`) explicitly guards against empty/invalid JSON, so this unguarded parse is an unhandled edge case inconsistent with the intended behavior.\"}\nDONE"
+}

@@ -1,0 +1,8 @@
+source/app/remediation/prompt_trim.py
+source/app/analysis/cli.py
+source/app/remediation/extract.py
+source/app/config_docs.py
+source/app/telemetry.py
+source/app/remediation/base.py
+source/app/analysis/reader.py
+source/app/remediation/empty_stop.py

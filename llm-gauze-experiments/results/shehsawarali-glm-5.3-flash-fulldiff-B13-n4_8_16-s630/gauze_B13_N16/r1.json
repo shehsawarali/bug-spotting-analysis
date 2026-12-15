@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B13_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B13"
+  ],
+  "staged_lines": 3879,
+  "staged_tokens_est": 36769,
+  "context_staged": {
+    "B13": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12326881856961513414,
+  "presented_order": [
+    "scripts/generate_config.py",
+    "source/app/proxy.py",
+    "source/app/analysis/cli.py",
+    "source/app/analysis/projection.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/loop.py",
+    "source/app/__init__.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/coast.py",
+    "source/app/analysis/digests.py",
+    "source/app/recorder.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/overflow.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:07:04+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 140.9,
+  "prompt_chars": 167970,
+  "prompt_sha256": "6d27f584533c0e8aa86aa1bcf7014e50c87ddccc46ea5490bed2bb9c624be71f",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`json.loads(current_body)` raises on an empty or invalid JSON request body (e.g. an empty POST to /chat/completions) whenever any streaming feature is enabled, producing an unhandled exception instead of forwarding the request upstream. `_ensure_stream` and `_client_wants_stream` explicitly tolerate empty/invalid/non-object bodies, so this crash is unintended; for valid non-object JSON (e.g. `[1,2,3]`), the parsed payload flows into `step.applies`/`step.apply` where policies call `.get()`/`dict()` on it and raise AttributeError."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 127,
+      "explanation": "`_attempt_count` only scans records classified as attempts, but the streaming path writes no attempt record for a successful final attempt \u2014 the terminal 'final' record (and abort records) carry the true `attempt` number yet are excluded by `is_attempt`. A streaming request with 3 upstream attempts is reported as attempts=2/retries=1 (undercounted by one), a clean single-attempt streaming request gets attempts=0 and is dropped from the `endpoint` digest's `requests`/`retry_distribution` even with include_idle=True, and retry storms can be missed in `stuck`."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B13": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 42155,
+    "output": 296,
+    "reasoning": 26526,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 70769
+  },
+  "cost_usd": 0.019788,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`json.loads(current_body)` raises on an empty or invalid JSON request body (e.g. an empty POST to /chat/completions) whenever any streaming feature is enabled, producing an unhandled exception instead of forwarding the request upstream. `_ensure_stream` and `_client_wants_stream` explicitly tolerate empty/invalid/non-object bodies, so this crash is unintended; for valid non-object JSON (e.g. `[1,2,3]`), the parsed payload flows into `step.applies`/`step.apply` where policies call `.get()`/`dict()` on it and raise AttributeError.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 127, \"explanation\": \"`_attempt_count` only scans records classified as attempts, but the streaming path writes no attempt record for a successful final attempt \u2014 the terminal 'final' record (and abort records) carry the true `attempt` number yet are excluded by `is_attempt`. A streaming request with 3 upstream attempts is reported as attempts=2/retries=1 (undercounted by one), a clean single-attempt streaming request gets attempts=0 and is dropped from the `endpoint` digest's `requests`/`retry_distribution` even with include_idle=True, and retry storms can be missed in `stuck`.\"}\nDONE"
+}

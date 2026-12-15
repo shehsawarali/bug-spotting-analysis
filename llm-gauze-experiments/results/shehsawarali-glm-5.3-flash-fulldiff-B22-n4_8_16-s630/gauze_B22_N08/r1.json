@@ -1,0 +1,91 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 3141,
+  "staged_tokens_est": 30032,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 9656366178814386919,
+  "presented_order": [
+    "source/app/remediation/tool_call.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/__init__.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/extract.py",
+    "source/app/proxy.py",
+    "source/app/telemetry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:14:14+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 241.2,
+  "prompt_chars": 137498,
+  "prompt_sha256": "0704d5698cafea3a67317a1754acacb73f168212be6415f4a562ffdd42a78847",
+  "findings": [
+    {
+      "file": "source/app/remediation/verdicts.py",
+      "line": 67,
+      "explanation": "The RUNAWAY_REASONING route declares abort_metric=\"runaway_reasoning_aborts_total\", but telemetry.py's _METRICS registry declares the counter as \"runaway_aborts_total\". The proxy increments route.abort_metric, creating an undeclared counter that render_prometheus (which only iterates _METRICS) never emits, while the declared runaway_aborts_total is never incremented and always renders 0 \u2014 runaway-reasoning aborts are invisible in the Prometheus exposition."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) has no error handling. On the first loop iteration current_body is the raw client request body; if it is malformed JSON, JSONDecodeError propagates out of _forward_streaming and the request crashes with an unhandled 500. Every other parse of the same body in this path (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard) guards this case and forwards/ignores gracefully, so a malformed chat-completions body that the buffered path would handle (forwarding upstream and returning its 4xx) instead raises an unhandled exception when any streaming feature is enabled."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 34169,
+    "output": 283,
+    "reasoning": 47147,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 83391
+  },
+  "cost_usd": 0.028894,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/verdicts.py\", \"line\": 67, \"explanation\": \"The RUNAWAY_REASONING route declares abort_metric=\\\"runaway_reasoning_aborts_total\\\", but telemetry.py's _METRICS registry declares the counter as \\\"runaway_aborts_total\\\". The proxy increments route.abort_metric, creating an undeclared counter that render_prometheus (which only iterates _METRICS) never emits, while the declared runaway_aborts_total is never incremented and always renders 0 \u2014 runaway-reasoning aborts are invisible in the Prometheus exposition.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) has no error handling. On the first loop iteration current_body is the raw client request body; if it is malformed JSON, JSONDecodeError propagates out of _forward_streaming and the request crashes with an unhandled 500. Every other parse of the same body in this path (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard) guards this case and forwards/ignores gracefully, so a malformed chat-completions body that the buffered path would handle (forwarding upstream and returning its 4xx) instead raises an unhandled exception when any streaming feature is enabled.\"}\nDONE"
+}

@@ -1,0 +1,88 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B23_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B23"
+  ],
+  "staged_lines": 1912,
+  "staged_tokens_est": 18090,
+  "context_staged": {
+    "B23": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 13950694437861114360,
+  "presented_order": [
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/extract.py",
+    "source/app/config_docs.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/base.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/empty_stop.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:36:27+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 206.4,
+  "prompt_chars": 82925,
+  "prompt_sha256": "f2f0f0d96e1b0dae84375aa01e6a8477aad60eb3df8402d3fe0db7c21d44216a",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 87,
+      "explanation": "_parse_line returns any parsed JSON value, not just objects: a line containing a valid JSON scalar, string, boolean or array (e.g. '123') is returned instead of skipped, and _timestamp() then calls record.get() on it, raising AttributeError. So iter_records/read_records (and the analysis CLI) crash wholesale on such a line, contradicting the documented contract of skipping lines that are not JSON objects."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 219,
+      "explanation": "rule.pattern.sub() with a then.replacement containing an invalid group reference or bad escape (e.g. a backreference like \\1 when the pattern has no groups) raises re.error, which is never caught. validate_rules invokes this via _is_non_idempotent without handling re.error, so such a rule file crashes from_settings at startup instead of logging an error and disabling trimming; and when witness generation fails (e.g. the pattern contains a backreference), the rule passes validation and the same uncaught re.error is raised at request time inside process(), failing the proxied request."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B23": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 22885,
+    "output": 259,
+    "reasoning": 37046,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 60190
+  },
+  "cost_usd": 0.022085,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 87, \"explanation\": \"_parse_line returns any parsed JSON value, not just objects: a line containing a valid JSON scalar, string, boolean or array (e.g. '123') is returned instead of skipped, and _timestamp() then calls record.get() on it, raising AttributeError. So iter_records/read_records (and the analysis CLI) crash wholesale on such a line, contradicting the documented contract of skipping lines that are not JSON objects.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 219, \"explanation\": \"rule.pattern.sub() with a then.replacement containing an invalid group reference or bad escape (e.g. a backreference like \\\\1 when the pattern has no groups) raises re.error, which is never caught. validate_rules invokes this via _is_non_idempotent without handling re.error, so such a rule file crashes from_settings at startup instead of logging an error and disabling trimming; and when witness generation fails (e.g. the pattern contains a backreference), the rule passes validation and the same uncaught re.error is raised at request time inside process(), failing the proxied request.\"}\nDONE"
+}

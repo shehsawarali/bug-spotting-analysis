@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B30_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B30"
+  ],
+  "staged_lines": 2960,
+  "staged_tokens_est": 28546,
+  "context_staged": {
+    "B30": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12200254049867050788,
+  "presented_order": [
+    "source/app/analysis/reader.py",
+    "source/app/config.py",
+    "source/app/remediation/context.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/coast.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/loop.py",
+    "source/app/recorder.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/analysis/filters.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/loop_retry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T02:06:00+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 164.6,
+  "prompt_chars": 129737,
+  "prompt_sha256": "e85ea83fc642c5b8fdb59ca3b984eadccb61cfb5991f192c8f539d78acbc7f99",
+  "findings": [
+    {
+      "file": "source/app/recorder.py",
+      "line": 33,
+      "explanation": "self.path.parent.mkdir(parents=True, exist_ok=True) runs before the `if not self.enabled: return` check, so constructing a Recorder with enabled=False still creates the record directory on disk. The comment (lines 35-36) explicitly states disabled recording must not touch the filesystem ('no directory creation and no rotation'), but the directory is created unconditionally, producing a stray side effect the feature contract forbids."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 197,
+      "explanation": "_message_lists reads only choice['message'], never choice['delta']. payload_objects explicitly supports response bodies retained as raw SSE ('a streamed response can be retained as raw SSE'), and response_messages claims to handle '(or SSE payloads)', but streamed SSE chunks carry the assistant output in choices[0].delta, not choices[0].message, and the chunk itself has no top-level 'role'. As a result, response_messages(), tool_calls(), and has_tool_calls() silently return no assistant messages/tool calls for SSE-formatted response bodies, yielding wrong analysis/filter/digest results for streamed recordings."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B30": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 34844,
+    "output": 253,
+    "reasoning": 30614,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 65711
+  },
+  "cost_usd": 0.02066,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/recorder.py\", \"line\": 33, \"explanation\": \"self.path.parent.mkdir(parents=True, exist_ok=True) runs before the `if not self.enabled: return` check, so constructing a Recorder with enabled=False still creates the record directory on disk. The comment (lines 35-36) explicitly states disabled recording must not touch the filesystem ('no directory creation and no rotation'), but the directory is created unconditionally, producing a stray side effect the feature contract forbids.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 197, \"explanation\": \"_message_lists reads only choice['message'], never choice['delta']. payload_objects explicitly supports response bodies retained as raw SSE ('a streamed response can be retained as raw SSE'), and response_messages claims to handle '(or SSE payloads)', but streamed SSE chunks carry the assistant output in choices[0].delta, not choices[0].message, and the chunk itself has no top-level 'role'. As a result, response_messages(), tool_calls(), and has_tool_calls() silently return no assistant messages/tool calls for SSE-formatted response bodies, yielding wrong analysis/filter/digest results for streamed recordings.\"}\nDONE"
+}

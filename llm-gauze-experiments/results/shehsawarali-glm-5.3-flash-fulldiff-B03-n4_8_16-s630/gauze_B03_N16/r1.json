@@ -1,0 +1,99 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 4962,
+  "staged_tokens_est": 47858,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 351047195827617042,
+  "presented_order": [
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/extract.py",
+    "scripts/generate_config.py",
+    "source/app/config.py",
+    "source/app/__init__.py",
+    "source/app/recorder.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/base.py",
+    "source/app/proxy.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/classify.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/analysis/cli.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:11:34+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 159.9,
+  "prompt_chars": 217684,
+  "prompt_sha256": "09baa8dfae94411bb2a5232e2cb8a731f1f40734a673638f96f1b76943714c89",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 23,
+      "explanation": "ABORT_OUTCOMES contains \"stalled\", but stall aborts are actually recorded with outcome \"stall_aborted\" (the STALLED VerdictRoute's outcome in source/app/remediation/verdicts.py, used by proxy._stream_once when recording aborts). The set omits the real stall outcome and includes a value that never occurs, so any consumer classifying/filtering abort records by outcome will miss stall aborts."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) is executed unconditionally on the client's raw chat-completion body. An empty or malformed JSON body (which _ensure_stream, _client_wants_stream and _apply_overflow_guard all defend against, and which the buffered path forwards to get a normal upstream HTTP error) raises an unhandled JSONDecodeError here, crashing forward with a 500 instead of handling the request."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 54529,
+    "output": 225,
+    "reasoning": 30441,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 86987
+  },
+  "cost_usd": 0.023566,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 23, \"explanation\": \"ABORT_OUTCOMES contains \\\"stalled\\\", but stall aborts are actually recorded with outcome \\\"stall_aborted\\\" (the STALLED VerdictRoute's outcome in source/app/remediation/verdicts.py, used by proxy._stream_once when recording aborts). The set omits the real stall outcome and includes a value that never occurs, so any consumer classifying/filtering abort records by outcome will miss stall aborts.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) is executed unconditionally on the client's raw chat-completion body. An empty or malformed JSON body (which _ensure_stream, _client_wants_stream and _apply_overflow_guard all defend against, and which the buffered path forwards to get a normal upstream HTTP error) raises an unhandled JSONDecodeError here, crashing forward with a 500 instead of handling the request.\"}\nDONE"
+}

@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B13_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B13"
+  ],
+  "staged_lines": 3888,
+  "staged_tokens_est": 36857,
+  "context_staged": {
+    "B13": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 11618891720865436576,
+  "presented_order": [
+    "source/app/analysis/classify.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/stall.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/base.py",
+    "source/app/telemetry.py",
+    "source/app/analysis/cli.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:30:32+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 153.0,
+  "prompt_chars": 167606,
+  "prompt_sha256": "11e922fc06d9e136560605ae1680c5ec4f58a79a9b3e6fb41f8c2c152dfeff82",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "explanation": "Raw SSE text can never be parsed: json.loads() on an SSE stream raises JSONDecodeError and the except block returns, so the SSE-parsing loop at lines 162-174 is unreachable for actual SSE input (it is only reachable when the string is JSON `null`). Streamed bodies recorded as SSE therefore yield no payload objects, making decode_body/response_messages/tool_calls silently return empty for those records."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 219,
+      "explanation": "`then.replacement` is never validated as a valid `re.sub` template, so a replacement containing an invalid group reference (e.g. \"\\\\1\" when the pattern has no capture groups) passes validate_rules but raises `re.error` here when a message matches \u2014 crashing the request transform. It can also crash validate_rules itself (line 354 \u2192 _is_non_idempotent \u2192 _apply_action) at load time when a witness matches, since that call is not guarded either; re.compile's try/except only covers the pattern, not the replacement template."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B13": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 42226,
+    "output": 252,
+    "reasoning": 25771,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 70041
+  },
+  "cost_usd": 0.019399,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 153, \"explanation\": \"Raw SSE text can never be parsed: json.loads() on an SSE stream raises JSONDecodeError and the except block returns, so the SSE-parsing loop at lines 162-174 is unreachable for actual SSE input (it is only reachable when the string is JSON `null`). Streamed bodies recorded as SSE therefore yield no payload objects, making decode_body/response_messages/tool_calls silently return empty for those records.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 219, \"explanation\": \"`then.replacement` is never validated as a valid `re.sub` template, so a replacement containing an invalid group reference (e.g. \\\"\\\\\\\\1\\\" when the pattern has no capture groups) passes validate_rules but raises `re.error` here when a message matches \u2014 crashing the request transform. It can also crash validate_rules itself (line 354 \u2192 _is_non_idempotent \u2192 _apply_action) at load time when a witness matches, since that call is not guarded either; re.compile's try/except only covers the pattern, not the replacement template.\"}\nDONE"
+}

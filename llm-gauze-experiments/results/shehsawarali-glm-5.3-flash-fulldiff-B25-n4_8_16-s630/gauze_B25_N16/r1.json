@@ -1,0 +1,103 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B25_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B25"
+  ],
+  "staged_lines": 4373,
+  "staged_tokens_est": 42755,
+  "context_staged": {
+    "B25": [
+      "source/app/remediation/base.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 3370556283890934359,
+  "presented_order": [
+    "source/app/recorder.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/config.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/retry.py",
+    "source/app/proxy.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/overflow.py",
+    "source/app/__init__.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/pipeline.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/pipeline.py",
+    "scripts/generate_config.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:16:34+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 188.1,
+  "prompt_chars": 194338,
+  "prompt_sha256": "4583bd9881fef6751d8c3a1953999923003dcf788812b3e68bf7d2ad9e45a7c5",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) parses the raw client body without the try/except guarding used by every other body parser in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard). An empty or malformed JSON body sent to a chat-completions path (the common case, since every streaming feature is on by default) raises an unhandled JSONDecodeError and the request crashes with a 500 instead of being forwarded/answered like the buffered path does; a body that parses to a non-dict (e.g. []) gets past this line and then crashes later in a rung's apply() (dict(request_body) / body.get(...) on a list)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 782,
+      "explanation": "The buffered path reads the upstream body with upstream.aread() (line 703), which returns the content already decoded from Content-Encoding (httpx transparently gunzips), but the upstream's content-encoding response header is not removed \u2014 only hop-by-hop, content-length and content-type are filtered. A gzip-encoded upstream response is therefore delivered to the client with a stale 'Content-Encoding: gzip' header attached to already-decompressed bytes, so the client's decoder fails or returns garbage. The same flaw exists in _filtered_headers (line 347), used by _context_window_error_response and the streaming HTTP-error pass-through."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 749,
+      "explanation": "In the buffered retry loop the attempt record is written after await self._retry_decision(...), which sleeps for the backoff delay (line 603) when the decision is 'retry'. The recorded \"duration\" (time.time() - attempt_started) therefore includes the backoff sleep for any retried attempt, so the recorded per-attempt duration is wrong; the streaming path (_stream_once) records before the retry decision and measures only the attempt, so the two paths disagree."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B25": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 48518,
+    "output": 438,
+    "reasoning": 37307,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 88055
+  },
+  "cost_usd": 0.026204,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) parses the raw client body without the try/except guarding used by every other body parser in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard). An empty or malformed JSON body sent to a chat-completions path (the common case, since every streaming feature is on by default) raises an unhandled JSONDecodeError and the request crashes with a 500 instead of being forwarded/answered like the buffered path does; a body that parses to a non-dict (e.g. []) gets past this line and then crashes later in a rung's apply() (dict(request_body) / body.get(...) on a list).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 782, \"explanation\": \"The buffered path reads the upstream body with upstream.aread() (line 703), which returns the content already decoded from Content-Encoding (httpx transparently gunzips), but the upstream's content-encoding response header is not removed \u2014 only hop-by-hop, content-length and content-type are filtered. A gzip-encoded upstream response is therefore delivered to the client with a stale 'Content-Encoding: gzip' header attached to already-decompressed bytes, so the client's decoder fails or returns garbage. The same flaw exists in _filtered_headers (line 347), used by _context_window_error_response and the streaming HTTP-error pass-through.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 749, \"explanation\": \"In the buffered retry loop the attempt record is written after await self._retry_decision(...), which sleeps for the backoff delay (line 603) when the decision is 'retry'. The recorded \\\"duration\\\" (time.time() - attempt_started) therefore includes the backoff sleep for any retried attempt, so the recorded per-attempt duration is wrong; the streaming path (_stream_once) records before the retry decision and measures only the attempt, so the two paths disagree.\"}\nDONE"
+}

@@ -1,0 +1,98 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 4370,
+  "staged_tokens_est": 42718,
+  "context_staged": {
+    "B21": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 618070521929014620,
+  "presented_order": [
+    "source/app/pipeline.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/recorder.py",
+    "source/app/config.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/extract.py",
+    "source/app/__init__.py",
+    "source/app/proxy.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/cli.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:05:45+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 173.3,
+  "prompt_chars": 194173,
+  "prompt_sha256": "4cf969393c805cc939d6903207ff7a73a0caa2c46b5027e4913241480a9f21a4",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) raises an unhandled JSONDecodeError when the client sends an empty or non-JSON body to a chat-completions route. _ensure_stream (lines 182-193) and _client_wants_stream deliberately tolerate exactly these inputs (empty body is rewritten to b'{\"stream\": true}', unparseable bodies are passed through), but this bare parse runs first and crashes _forward_streaming with a 500, where the buffered path would forward the body upstream and return the upstream's error."
+    },
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns the entire first line with no cap at the configured threshold. Oversized tool results are very often a single huge line (e.g. one JSON blob), and for them no truncation happens at all: the context is never reclaimed, while the change record still reports \"truncated\": True and config.py documents the behavior as 'the first line, capped at the threshold', so the guard silently fails to bound the message size it exists to bound."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 48476,
+    "output": 254,
+    "reasoning": 34345,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 84867
+  },
+  "cost_usd": 0.024625,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) raises an unhandled JSONDecodeError when the client sends an empty or non-JSON body to a chat-completions route. _ensure_stream (lines 182-193) and _client_wants_stream deliberately tolerate exactly these inputs (empty body is rewritten to b'{\\\"stream\\\": true}', unparseable bodies are passed through), but this bare parse runs first and crashes _forward_streaming with a 500, where the buffered path would forward the body upstream and return the upstream's error.\"}\n{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns the entire first line with no cap at the configured threshold. Oversized tool results are very often a single huge line (e.g. one JSON blob), and for them no truncation happens at all: the context is never reclaimed, while the change record still reports \\\"truncated\\\": True and config.py documents the behavior as 'the first line, capped at the threshold', so the guard silently fails to bound the message size it exists to bound.\"}\nDONE"
+}

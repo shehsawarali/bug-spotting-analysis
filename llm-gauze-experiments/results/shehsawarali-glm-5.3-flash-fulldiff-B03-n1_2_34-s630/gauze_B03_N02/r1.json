@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 375,
+  "staged_tokens_est": 3323,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16257462942580605772,
+  "presented_order": [
+    "source/app/remediation/verdicts.py",
+    "source/app/analysis/classify.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:08:33+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 96.3,
+  "prompt_chars": 16447,
+  "prompt_sha256": "300c0e1e5c68d5f761f82cad75075bd48e2209c36ea3a10e265fd443e4970596",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 197,
+      "explanation": "_message_lists only extracts choices[].message, but streamed responses retained as raw SSE (which payload_objects explicitly supports and response_messages' docstring claims to handle) carry assistant content in choices[].delta per chunk; for an SSE response_body, response_messages therefore returns an empty list and tool_calls misses any tool calls emitted in the stream, producing wrong results for streamed recordings."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 4428,
+    "output": 101,
+    "reasoning": 16212,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 22533
+  },
+  "cost_usd": 0.008874,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 197, \"explanation\": \"_message_lists only extracts choices[].message, but streamed responses retained as raw SSE (which payload_objects explicitly supports and response_messages' docstring claims to handle) carry assistant content in choices[].delta per chunk; for an SSE response_body, response_messages therefore returns an empty list and tool_calls misses any tool calls emitted in the stream, producing wrong results for streamed recordings.\"}\nDONE"
+}

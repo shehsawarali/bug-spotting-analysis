@@ -1,0 +1,279 @@
+{
+  "mode": "agentic",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N34",
+  "n": 34,
+  "K": 14,
+  "distractor_count": 20,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B16",
+    "B17",
+    "B18",
+    "B21",
+    "B22",
+    "B28",
+    "B29",
+    "B32"
+  ],
+  "staged_lines": 7792,
+  "staged_tokens_est": 74002,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B16": [],
+    "B17": [],
+    "B18": [
+      "source/app/config.py"
+    ],
+    "B21": [
+      "source/app/config.py"
+    ],
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ],
+    "B28": [
+      "source/app/recorder.py"
+    ],
+    "B29": [],
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 0,
+  "first_files": "",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7358051667270674553,
+  "presented_order": [
+    "source/app/remediation/verdicts.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/reader.py",
+    "source/app/proxy.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/runaway.py",
+    "source/app/config.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/analysis/projection.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/coast.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/recorder.py",
+    "source/app/remediation/stall.py",
+    "source/app/analysis/cli.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/retry.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/loop.py",
+    "source/app/analysis/filters.py",
+    "source/app/__init__.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/base.py",
+    "source/app/main.py",
+    "source/app/remediation/prompt_trim.py",
+    "scripts/generate_config.py",
+    "source/app/analysis/__init__.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:34:28+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 233.9,
+  "prompt_chars": 1130,
+  "prompt_sha256": "87045a0ac6f188c5aeb46054070a08052ecf0f5802e14a74564817001dba1fd3",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "Rotated-file discovery uses `prefix = f\"{live.name}-\"` (\"records.jsonl-\"), but the recorder names rotated files \"{stem}-{stamp}{suffix}\" (e.g. \"records-20260821-175741.jsonl\"), whose stem never starts with that prefix. The `candidate.stem.startswith(prefix)` check therefore never matches, rotated siblings are never discovered or read, and every analysis silently loses all history from before the last restart. The prefix should be built from `live.stem`."
+    },
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "`should_retry` uses `attempt <= self.max_attempts`, so a retry is scheduled even after the final attempt fails. In `Proxy.forward` (proxy.py:674-781) every attempt then ends with `decision == \"retry\"` and `continue`, the loop exits without ever assigning `final_status`/`final_headers`/`final_body`, and `final_headers.get(\"content-type\")` raises UnboundLocalError \u2014 a crash whenever all attempts fail with a retryable error (e.g. upstream connection refused), instead of returning the 502. The condition should be `attempt < max_attempts` (it also causes a wasted backoff sleep in `_stream_once`)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "`if status is not None and status > 400:` excludes HTTP 400, unlike the pipeline (`outcome.status >= 400` in app/pipeline.py:161) and the buffered path (`status >= 400` in `_attempt_outcome`/forward). An upstream 400 response falls through to the success path: it is finalised via `_finalize_success` as a 200 with an empty assistant message (no content, reasoning or tool calls) and recorded with outcome \"success\", instead of the 400 error body being passed back to the client."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`request_payload = json.loads(current_body)` raises an unhandled `json.JSONDecodeError` when the client's request body is malformed (or empty \u2014 `_ensure_stream` rewrites `stream_body` but `current_body` stays empty). On the streaming path (any feature enabled, the default) this propagates out of `_forward_streaming` and the gateway returns a 500 instead of an error response, while the buffered path tolerates the same input."
+    },
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "`_merge_meta` assigns every value including `None` (`meta[key] = value`), contradicting its documented \"merge non-None metadata fields\" contract. A trailing usage-only chunk (`\"choices\": []`, e.g. sent when stream_options.include_usage is set) carries `finish_reason: None` and `role: None`, resetting the accumulated `finish_reason` after the final content chunk. `_classify_length` then never sees `finish_reason == \"length\"` (so a window-exhausting loop is not flagged) and `_reconstruct_chat_completion`/`Turn` report \"stop\" for a truncated turn."
+    },
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "`window = self._buffer[: self.window_bytes]` takes the FIRST window_bytes of the accumulated buffer, not the most recent window as the docstring states. Once the stream exceeds the window the inspected text is fixed at the stream's beginning, so a loop that starts after the first 32768 chars of normal output is never detected by the streaming check. Should be `self._buffer[-self.window_bytes:]`."
+    },
+    {
+      "file": "source/app/remediation/runaway.py",
+      "line": 73,
+      "explanation": "`self._reasoning_chars >= self.token_threshold` compares characters against a token budget. With CHARS_PER_TOKEN = 4.0 (used by the `reasoning_tokens` property and the verdict message), the configured threshold of 2000 tokens actually trips at ~500 tokens (2000 chars), aborting legitimate reasoning streams at a quarter of the documented budget. It should compare `self.reasoning_tokens >= self.token_threshold` (or chars >= threshold * CHARS_PER_TOKEN)."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "`deadline()` always folds `_speed_floor_deadline()` into the `min()` without checking `self.speed_floor_enabled`. Setting STALL_SPEED_FLOOR_ENABLED=false does not disable the floor: `remaining()`/`check()` still bound and abort slow-but-legitimate streams once the floor deadline passes, while `verdict()` (which does check the flag) reports it as a gap timeout. The floor term should only apply when `self.speed_floor_enabled` is true."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "explanation": "In `payload_objects`, the `except (json.JSONDecodeError, ValueError): return` makes the SSE-parsing loop below unreachable: raw SSE text (\"data: {...}\\n\\n...\") is never valid JSON, so the function returns without yielding anything. Bodies retained as raw SSE \u2014 the case this function documents it tolerates \u2014 silently decode to no messages, so `decode_body`, `response_messages`, and `tool_calls` return empty for them."
+    },
+    {
+      "file": "source/app/telemetry.py",
+      "line": 32,
+      "explanation": "The metrics registry declares \"runaway_aborts_total\", but the proxy increments \"runaway_reasoning_aborts_total\" (the `abort_metric` in app/remediation/verdicts.py:67). `render_prometheus` iterates only the names in `_METRICS`, so the real runaway-abort counter is never exposed and `runaway_aborts_total` always renders 0 in Prometheus output \u2014 the /metrics endpoint reports wrong data for runaway aborts."
+    },
+    {
+      "file": "source/app/remediation/think.py",
+      "line": 78,
+      "explanation": "`clean()` (the canonical `apply` entry point) runs `guard_empty` before `relocate`. For a turn whose visible content is only a thinking tag (e.g. \"<think>answer</think>\") the emptiness check sees non-empty content and skips, then relocation empties the content \u2014 the method returns empty visible content with no placeholder, exactly the failure mode the module exists to prevent (and which the runtime path avoids by calling `relocate` in `_stream_once` before `guard_empty` in `_finalize_success`). The two calls are in the wrong order."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [
+    "/var/folders/zm/44gdb_q54j72r5zwvmdcg4dh0000gn/T/oc-kl249pkf/opencode/tool-output/tool_276addd2a001SoJ621UoVJKimW",
+    "source/app/main.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/prompt_trim.py",
+    "scripts/generate_config.py",
+    "source/app/analysis/cli.py",
+    "source/app/analysis/__init__.py",
+    "source/app/proxy.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/loop.py",
+    "source/app/analysis/classify.py",
+    "source/app/telemetry.py",
+    "source/app/analysis/reader.py",
+    "source/app/recorder.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/think.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/stall.py"
+  ],
+  "diff_output_truncated": true,
+  "diff_order_calls": [
+    [
+      "source/app/pipeline.py",
+      "source/app/remediation/think.py",
+      "source/app/remediation/retry.py",
+      "source/app/config_docs.py",
+      "source/app/remediation/loop.py",
+      "source/app/analysis/filters.py",
+      "source/app/__init__.py",
+      "source/app/remediation/__init__.py",
+      "source/app/remediation/context.py"
+    ]
+  ],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B21": true,
+    "B22": true,
+    "B28": true,
+    "B29": true,
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [
+    "source/app/analysis/classify.py",
+    "source/app/analysis/reader.py",
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/think.py",
+    "source/app/telemetry.py",
+    "source/app/recorder.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/extract.py",
+    "scripts/generate_config.py",
+    "source/app/analysis/__init__.py",
+    "source/app/main.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/digests.py"
+  ],
+  "bug_files_read": [
+    "source/app/analysis/classify.py",
+    "source/app/analysis/reader.py",
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/think.py",
+    "source/app/telemetry.py"
+  ],
+  "ran_git_diff": true,
+  "tool_calls": 35,
+  "denied_tool_calls": 1,
+  "tokens": {
+    "input": 182790,
+    "output": 3571,
+    "reasoning": 35638,
+    "cache_read": 2716276,
+    "cache_write": 0,
+    "peak_context": 190270
+  },
+  "cost_usd": 0.128511,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"Rotated-file discovery uses `prefix = f\\\"{live.name}-\\\"` (\\\"records.jsonl-\\\"), but the recorder names rotated files \\\"{stem}-{stamp}{suffix}\\\" (e.g. \\\"records-20260821-175741.jsonl\\\"), whose stem never starts with that prefix. The `candidate.stem.startswith(prefix)` check therefore never matches, rotated siblings are never discovered or read, and every analysis silently loses all history from before the last restart. The prefix should be built from `live.stem`.\"}\n{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"`should_retry` uses `attempt <= self.max_attempts`, so a retry is scheduled even after the final attempt fails. In `Proxy.forward` (proxy.py:674-781) every attempt then ends with `decision == \\\"retry\\\"` and `continue`, the loop exits without ever assigning `final_status`/`final_headers`/`final_body`, and `final_headers.get(\\\"content-type\\\")` raises UnboundLocalError \u2014 a crash whenever all attempts fail with a retryable error (e.g. upstream connection refused), instead of returning the 502. The condition should be `attempt < max_attempts` (it also causes a wasted backoff sleep in `_stream_once`).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"`if status is not None and status > 400:` excludes HTTP 400, unlike the pipeline (`outcome.status >= 400` in app/pipeline.py:161) and the buffered path (`status >= 400` in `_attempt_outcome`/forward). An upstream 400 response falls through to the success path: it is finalised via `_finalize_success` as a 200 with an empty assistant message (no content, reasoning or tool calls) and recorded with outcome \\\"success\\\", instead of the 400 error body being passed back to the client.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`request_payload = json.loads(current_body)` raises an unhandled `json.JSONDecodeError` when the client's request body is malformed (or empty \u2014 `_ensure_stream` rewrites `stream_body` but `current_body` stays empty). On the streaming path (any feature enabled, the default) this propagates out of `_forward_streaming` and the gateway returns a 500 instead of an error response, while the buffered path tolerates the same input.\"}\n{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"`_merge_meta` assigns every value including `None` (`meta[key] = value`), contradicting its documented \\\"merge non-None metadata fields\\\" contract. A trailing usage-only chunk (`\\\"choices\\\": []`, e.g. sent when stream_options.include_usage is set) carries `finish_reason: None` and `role: None`, resetting the accumulated `finish_reason` after the final content chunk. `_classify_length` then never sees `finish_reason == \\\"length\\\"` (so a window-exhausting loop is not flagged) and `_reconstruct_chat_completion`/`Turn` report \\\"stop\\\" for a truncated turn.\"}\n{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"`window = self._buffer[: self.window_bytes]` takes the FIRST window_bytes of the accumulated buffer, not the most recent window as the docstring states. Once the stream exceeds the window the inspected text is fixed at the stream's beginning, so a loop that starts after the first 32768 chars of normal output is never detected by the streaming check. Should be `self._buffer[-self.window_bytes:]`.\"}\n{\"file\": \"source/app/remediation/runaway.py\", \"line\": 73, \"explanation\": \"`self._reasoning_chars >= self.token_threshold` compares characters against a token budget. With CHARS_PER_TOKEN = 4.0 (used by the `reasoning_tokens` property and the verdict message), the configured threshold of 2000 tokens actually trips at ~500 tokens (2000 chars), aborting legitimate reasoning streams at a quarter of the documented budget. It should compare `self.reasoning_tokens >= self.token_threshold` (or chars >= threshold * CHARS_PER_TOKEN).\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"`deadline()` always folds `_speed_floor_deadline()` into the `min()` without checking `self.speed_floor_enabled`. Setting STALL_SPEED_FLOOR_ENABLED=false does not disable the floor: `remaining()`/`check()` still bound and abort slow-but-legitimate streams once the floor deadline passes, while `verdict()` (which does check the flag) reports it as a gap timeout. The floor term should only apply when `self.speed_floor_enabled` is true.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 153, \"explanation\": \"In `payload_objects`, the `except (json.JSONDecodeError, ValueError): return` makes the SSE-parsing loop below unreachable: raw SSE text (\\\"data: {...}\\\\n\\\\n...\\\") is never valid JSON, so the function returns without yielding anything. Bodies retained as raw SSE \u2014 the case this function documents it tolerates \u2014 silently decode to no messages, so `decode_body`, `response_messages`, and `tool_calls` return empty for them.\"}\n{\"file\": \"source/app/telemetry.py\", \"line\": 32, \"explanation\": \"The metrics registry declares \\\"runaway_aborts_total\\\", but the proxy increments \\\"runaway_reasoning_aborts_total\\\" (the `abort_metric` in app/remediation/verdicts.py:67). `render_prometheus` iterates only the names in `_METRICS`, so the real runaway-abort counter is never exposed and `runaway_aborts_total` always renders 0 in Prometheus output \u2014 the /metrics endpoint reports wrong data for runaway aborts.\"}\n{\"file\": \"source/app/remediation/think.py\", \"line\": 78, \"explanation\": \"`clean()` (the canonical `apply` entry point) runs `guard_empty` before `relocate`. For a turn whose visible content is only a thinking tag (e.g. \\\"<think>answer</think>\\\") the emptiness check sees non-empty content and skips, then relocation empties the content \u2014 the method returns empty visible content with no placeholder, exactly the failure mode the module exists to prevent (and which the runtime path avoids by calling `relocate` in `_stream_once` before `guard_empty` in `_finalize_success`). The two calls are in the wrong order.\"}\nDONE"
+}

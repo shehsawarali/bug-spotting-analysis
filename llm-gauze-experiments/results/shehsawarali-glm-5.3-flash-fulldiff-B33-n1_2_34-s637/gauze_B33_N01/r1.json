@@ -1,0 +1,91 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B33_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B33"
+  ],
+  "staged_lines": 1544,
+  "staged_tokens_est": 15274,
+  "context_staged": {
+    "B33": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 1921952418998905061,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:06:12+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 135.9,
+  "prompt_chars": 70650,
+  "prompt_sha256": "6e0dcfbb4bc05a233ee1b91575d397eeec494336819992a73fdb38b2f24c0c95",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is unguarded: an empty or malformed JSON body posted to a /chat/completions path with any streaming feature enabled raises JSONDecodeError (unhandled -> proxy 500), even though _ensure_stream, _client_wants_stream, and _apply_overflow_guard all explicitly tolerate such bodies and the buffered path would forward them upstream for a normal 400."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 785,
+      "explanation": "The buffered path reads the upstream body via upstream.aread(), which auto-decompresses gzip/deflate content, but the upstream 'content-encoding: gzip' header is neither hop-by-hop nor in _OWNED_RESPONSE_HEADERS, so it is forwarded along with the now-uncompressed body; clients honoring the header will attempt to decompress plain bytes and fail."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1118,
+      "explanation": "The _StreamResult returned for a loop/runaway verdict omits status, attempt, max_attempts, and duration, leaving dataclass defaults; _record_loop_retry_pass/_record_runaway_pass then record 'attempt': 1, 'max_attempts': 1, 'status': null, and 'duration': 0.0 for the triggering exchange regardless of the actual upstream attempt index, status, or elapsed time, writing incorrect data to the recorder."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 749,
+      "explanation": "The buffered path records the attempt after awaiting _retry_decision, which sleeps for the retry backoff, so for any retried attempt the recorded 'duration' includes the backoff sleep instead of just the exchange time; the per-attempt telemetry (line 730) and the streaming path both measure duration before the retry decision, so buffered records are inflated and inconsistent."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B33": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 17186,
+    "output": 410,
+    "reasoning": 24047,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 43435
+  },
+  "cost_usd": 0.01486,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is unguarded: an empty or malformed JSON body posted to a /chat/completions path with any streaming feature enabled raises JSONDecodeError (unhandled -> proxy 500), even though _ensure_stream, _client_wants_stream, and _apply_overflow_guard all explicitly tolerate such bodies and the buffered path would forward them upstream for a normal 400.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 785, \"explanation\": \"The buffered path reads the upstream body via upstream.aread(), which auto-decompresses gzip/deflate content, but the upstream 'content-encoding: gzip' header is neither hop-by-hop nor in _OWNED_RESPONSE_HEADERS, so it is forwarded along with the now-uncompressed body; clients honoring the header will attempt to decompress plain bytes and fail.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1118, \"explanation\": \"The _StreamResult returned for a loop/runaway verdict omits status, attempt, max_attempts, and duration, leaving dataclass defaults; _record_loop_retry_pass/_record_runaway_pass then record 'attempt': 1, 'max_attempts': 1, 'status': null, and 'duration': 0.0 for the triggering exchange regardless of the actual upstream attempt index, status, or elapsed time, writing incorrect data to the recorder.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 749, \"explanation\": \"The buffered path records the attempt after awaiting _retry_decision, which sleeps for the retry backoff, so for any retried attempt the recorded 'duration' includes the backoff sleep instead of just the exchange time; the per-attempt telemetry (line 730) and the streaming path both measure duration before the retry decision, so buffered records are inflated and inconsistent.\"}\nDONE"
+}

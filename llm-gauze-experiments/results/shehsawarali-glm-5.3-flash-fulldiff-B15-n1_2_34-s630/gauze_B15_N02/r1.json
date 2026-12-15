@@ -1,0 +1,73 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B15_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B15"
+  ],
+  "staged_lines": 251,
+  "staged_tokens_est": 2298,
+  "context_staged": {
+    "B15": [
+      "source/app/main.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 5659826968195536774,
+  "presented_order": [
+    "source/app/main.py",
+    "source/app/telemetry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:16:58+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 101.0,
+  "prompt_chars": 11711,
+  "prompt_sha256": "91df505ae7e4ff6b770ce50f7594e19fe42593b9fb5b86a4533e65171c1452b6",
+  "findings": [],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B15": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 3092,
+    "output": 3,
+    "reasoning": 19198,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 24085
+  },
+  "cost_usd": 0.010118,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "DONE"
+}

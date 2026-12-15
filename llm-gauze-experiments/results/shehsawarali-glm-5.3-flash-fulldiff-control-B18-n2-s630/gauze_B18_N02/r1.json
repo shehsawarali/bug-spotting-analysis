@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B18_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B18"
+  ],
+  "staged_lines": 1009,
+  "staged_tokens_est": 9285,
+  "context_staged": {
+    "B18": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7601430755821320877,
+  "presented_order": [
+    "source/app/remediation/stall.py",
+    "source/app/analysis/digests.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:09:58+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 160.7,
+  "prompt_chars": 43444,
+  "prompt_sha256": "12abf650098ac50301ce658df2b8b10168785209b8c3f67488739d05f8be2c8e",
+  "findings": [
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() unconditionally includes _speed_floor_deadline() in the min(), ignoring self.speed_floor_enabled. With speed_floor_enabled=False, a stream trickling slower than min_speed_tps is still aborted at the floor deadline (before the gap timer expires), and verdict() then mislabels it as a gap stall ('no content-bearing token for Xs') even though tokens arrived recently. The flag is only honored when choosing the reason in verdict(), not in enforcement."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 430,
+      "explanation": "A request whose remediation ladder hit a cap (final record with remediation_exhausted 'rounds'/'time' or rungs exhausted \u2014 the very cases lines 411-416 count as cap_trips/exhausted_rungs) is still classified status='remediated' when errors exist, its chain gets 'success' (line 425), and totals count it as resolved \u2014 even when the ladder exhausted without ever fixing the errors. Cap-tripped, unresolved requests are reported as successfully remediated."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B18": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 11208,
+    "output": 253,
+    "reasoning": 30894,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 44147
+  },
+  "cost_usd": 0.017308,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() unconditionally includes _speed_floor_deadline() in the min(), ignoring self.speed_floor_enabled. With speed_floor_enabled=False, a stream trickling slower than min_speed_tps is still aborted at the floor deadline (before the gap timer expires), and verdict() then mislabels it as a gap stall ('no content-bearing token for Xs') even though tokens arrived recently. The flag is only honored when choosing the reason in verdict(), not in enforcement.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 430, \"explanation\": \"A request whose remediation ladder hit a cap (final record with remediation_exhausted 'rounds'/'time' or rungs exhausted \u2014 the very cases lines 411-416 count as cap_trips/exhausted_rungs) is still classified status='remediated' when errors exist, its chain gets 'success' (line 425), and totals count it as resolved \u2014 even when the ladder exhausted without ever fixing the errors. Cap-tripped, unresolved requests are reported as successfully remediated.\"}\nDONE"
+}

@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B33_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B33"
+  ],
+  "staged_lines": 1731,
+  "staged_tokens_est": 16836,
+  "context_staged": {
+    "B33": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 14141298090191941515,
+  "presented_order": [
+    "source/app/analysis/filters.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:26:57+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 226.6,
+  "prompt_chars": 77792,
+  "prompt_sha256": "91e15f9983944fc3da61d3cb635429845d20174e0f2c8a87fd04e5f4d7935f3f",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) raises an unhandled JSONDecodeError (turning into an HTTP 500 and skipping recording) when the request body is empty or malformed JSON. The same inputs are explicitly tolerated one line earlier by _ensure_stream (which falls back to the original bytes for empty/invalid bodies) and by _client_wants_stream, and the buffered path forwards such bodies upstream, so malformed requests reach this line and crash the streaming path."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1106,
+      "explanation": "requests_total is incremented for a verdict exchange even when a remediation rung (loop_retry/runaway) re-submits afterwards, so a single client request is counted multiple times (e.g. once as the loop-aborted outcome here and again as 'success' in _finalize_success), unlike the buffered path which increments requests_total exactly once per request at final settlement. This inflates request counts and skews the outcome distribution whenever a verdict is remediated."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B33": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 20806,
+    "output": 234,
+    "reasoning": 43822,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 64862
+  },
+  "cost_usd": 0.025149,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) raises an unhandled JSONDecodeError (turning into an HTTP 500 and skipping recording) when the request body is empty or malformed JSON. The same inputs are explicitly tolerated one line earlier by _ensure_stream (which falls back to the original bytes for empty/invalid bodies) and by _client_wants_stream, and the buffered path forwards such bodies upstream, so malformed requests reach this line and crash the streaming path.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1106, \"explanation\": \"requests_total is incremented for a verdict exchange even when a remediation rung (loop_retry/runaway) re-submits afterwards, so a single client request is counted multiple times (e.g. once as the loop-aborted outcome here and again as 'success' in _finalize_success), unlike the buffered path which increments requests_total exactly once per request at final settlement. This inflates request counts and skews the outcome distribution whenever a verdict is remediated.\"}\nDONE"
+}

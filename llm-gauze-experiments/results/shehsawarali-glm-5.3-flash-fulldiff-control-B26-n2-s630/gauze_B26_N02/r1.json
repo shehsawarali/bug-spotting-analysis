@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B26_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B26"
+  ],
+  "staged_lines": 1678,
+  "staged_tokens_est": 16466,
+  "context_staged": {
+    "B26": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 18423299621030072772,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/analysis/reader.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:14:49+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 153.0,
+  "prompt_chars": 76045,
+  "prompt_sha256": "690bc6e35d21603dbe7dd0a3b2fa5cfdc59a3ff1914df6b25107fca694f768c6",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) is unguarded. On the chat-completions path with any streaming feature enabled, an empty or malformed JSON body raises JSONDecodeError, which nothing in forward() or _forward_streaming() catches, so the client gets an unhandled 500 instead of the request being forwarded upstream. The sibling helpers (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim) all explicitly tolerate exactly this input, and the buffered path forwards it unchanged, so this is a crash on an edge case the code otherwise handles."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 882,
+      "explanation": "The remediation ladder is walked before checking result.response, so it also runs on terminal error results from _stream_once (transport-failure 502, non-retryable HTTP error, context-window abort). Those results carry a degenerate Turn (content='', reasoning='', tool_calls=[], finish_reason='stop', verdict=None) that is indistinguishable from a silent empty stop because Turn carries no error information. An enabled EmptyStopPolicy rung therefore fires and re-submits a request that already failed terminally (e.g. re-sends an oversized body after a context-window abort, or re-hammers a down upstream through its full retry cycle per pass) instead of returning the error immediately, and records phantom 'empty_stop triggered' passes with outcome 'success' for exchanges that actually failed."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B26": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 20385,
+    "output": 327,
+    "reasoning": 30854,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 51566
+  },
+  "cost_usd": 0.018648,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) is unguarded. On the chat-completions path with any streaming feature enabled, an empty or malformed JSON body raises JSONDecodeError, which nothing in forward() or _forward_streaming() catches, so the client gets an unhandled 500 instead of the request being forwarded upstream. The sibling helpers (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim) all explicitly tolerate exactly this input, and the buffered path forwards it unchanged, so this is a crash on an edge case the code otherwise handles.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 882, \"explanation\": \"The remediation ladder is walked before checking result.response, so it also runs on terminal error results from _stream_once (transport-failure 502, non-retryable HTTP error, context-window abort). Those results carry a degenerate Turn (content='', reasoning='', tool_calls=[], finish_reason='stop', verdict=None) that is indistinguishable from a silent empty stop because Turn carries no error information. An enabled EmptyStopPolicy rung therefore fires and re-submits a request that already failed terminally (e.g. re-sends an oversized body after a context-window abort, or re-hammers a down upstream through its full retry cycle per pass) instead of returning the error immediately, and records phantom 'empty_stop triggered' passes with outcome 'success' for exchanges that actually failed.\"}\nDONE"
+}

@@ -1,0 +1,92 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 2036,
+  "staged_tokens_est": 19585,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 9991120685935172360,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/verdicts.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:47:46+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 141.4,
+  "prompt_chars": 90252,
+  "prompt_sha256": "f0cb645367c7197a746823f627668dabf4ca3f95033cb49eb4473659c5d35549",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is unguarded. Unlike _ensure_stream and _client_wants_stream (which catch JSONDecodeError/UnicodeDecodeError), this parse runs on the raw client body: an empty body (json.loads(b'') raises) or any malformed JSON POSTed to a chat-completions path raises an unhandled exception (500) instead of being forwarded upstream, and the decode error bypasses the abort/record handling entirely."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 882,
+      "explanation": "The remediation ladder is consulted even when _stream_once returned a terminal non-verdict result (transport failure, non-retryable HTTP error, or context-window overflow). The Turn is built from the result's empty default fields (content='', reasoning='', tool_calls=[], finish_reason='stop', verdict=None), which is exactly the shape the empty_stop rung triggers on, so a terminal 502/401/context-overflow response is discarded and the request is re-prompted via empty_stop re-submission instead of being delivered; the code only guards against re-submitting when the whole-ladder caps are already exhausted, not when the outcome is terminal."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 23,
+      "explanation": "ABORT_OUTCOMES contains 'stalled', but the verdict registry emits 'stall_aborted' as the outcome label for stall aborts (VerdictRoute.outcome for VerdictKind.STALLED in verdicts.py), which is what the proxy records and increments in telemetry; any consumer filtering aborts by membership in ABORT_OUTCOMES will silently miss every stall-abort record."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 22366,
+    "output": 375,
+    "reasoning": 23127,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 47660
+  },
+  "cost_usd": 0.01516,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is unguarded. Unlike _ensure_stream and _client_wants_stream (which catch JSONDecodeError/UnicodeDecodeError), this parse runs on the raw client body: an empty body (json.loads(b'') raises) or any malformed JSON POSTed to a chat-completions path raises an unhandled exception (500) instead of being forwarded upstream, and the decode error bypasses the abort/record handling entirely.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 882, \"explanation\": \"The remediation ladder is consulted even when _stream_once returned a terminal non-verdict result (transport failure, non-retryable HTTP error, or context-window overflow). The Turn is built from the result's empty default fields (content='', reasoning='', tool_calls=[], finish_reason='stop', verdict=None), which is exactly the shape the empty_stop rung triggers on, so a terminal 502/401/context-overflow response is discarded and the request is re-prompted via empty_stop re-submission instead of being delivered; the code only guards against re-submitting when the whole-ladder caps are already exhausted, not when the outcome is terminal.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 23, \"explanation\": \"ABORT_OUTCOMES contains 'stalled', but the verdict registry emits 'stall_aborted' as the outcome label for stall aborts (VerdictRoute.outcome for VerdictKind.STALLED in verdicts.py), which is what the proxy records and increments in telemetry; any consumer filtering aborts by membership in ABORT_OUTCOMES will silently miss every stall-abort record.\"}\nDONE"
+}

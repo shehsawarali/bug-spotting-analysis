@@ -1,0 +1,107 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 2377,
+  "staged_tokens_est": 23152,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12273269662898577043,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/prompt_trim.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:10:07+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 255.4,
+  "prompt_chars": 106224,
+  "prompt_sha256": "716970a79030efce9f5a7b8052f4cea4768b133e2daec783921d5cb08efbc9b8",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 749,
+      "explanation": "In the buffered retry loop the record is written after _retry_decision has already awaited the backoff sleep, and 'duration' is computed at that point, so every retried attempt's recorded duration includes the inter-attempt backoff delay. The streaming path records before calling _retry_decision, so buffered latency data is inflated and inconsistent with the streaming path."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 782,
+      "explanation": "The outbound response keeps the upstream 'content-encoding' header, but the body was read via httpx aread(), which transparently decompresses gzip/deflate/brotli while leaving the header untouched. If the upstream compresses (the client's Accept-Encoding is forwarded, and httpx advertises gzip by default), the client receives decompressed bytes labeled as compressed and fails to decode them; the same applies to _filtered_headers-based error responses."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is unguarded: a chat-completions request with an empty or non-JSON body enters _forward_streaming (dispatch is URL-based), _ensure_stream and _client_wants_stream deliberately tolerate such bodies, but this parse raises an unhandled JSONDecodeError, turning the request into a 500 instead of forwarding it upstream (the buffered path relays the upstream's error for the same input)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1118,
+      "explanation": "The verdict-path _StreamResult leaves status/attempt/duration at their defaults (None/1/0.0), but loop_retry and runaway passes can only be triggered by a verdict result, so _record_loop_retry_pass/_record_runaway_pass always persist attempt=1, status=null and duration=0.0 for an exchange that really consumed an upstream attempt with a real status and duration."
+    },
+    {
+      "file": "source/app/telemetry.py",
+      "line": 32,
+      "explanation": "The registry declares 'runaway_aborts_total' but the proxy increments 'runaway_reasoning_aborts_total' (VerdictRoute.abort_metric in verdicts.py), and render_prometheus only exposes names listed in _METRICS, so runaway-reasoning aborts are never rendered in the Prometheus exposition while runaway_aborts_total is always rendered as 0."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 219,
+      "explanation": "A 'sub' replacement with an invalid group reference (e.g. '\\2' with a single-group pattern) is never validated: the pattern compiles, but the first pattern.sub() raises an uncaught re.error \u2014 during validate_rules/_is_non_idempotent at startup (crashing Proxy construction instead of the documented log-ERROR-and-disable path) or, when no witness is generated, on the first matching request (unhandled 500 per request)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 26229,
+    "output": 640,
+    "reasoning": 45713,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 74374
+  },
+  "cost_usd": 0.027165,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 749, \"explanation\": \"In the buffered retry loop the record is written after _retry_decision has already awaited the backoff sleep, and 'duration' is computed at that point, so every retried attempt's recorded duration includes the inter-attempt backoff delay. The streaming path records before calling _retry_decision, so buffered latency data is inflated and inconsistent with the streaming path.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 782, \"explanation\": \"The outbound response keeps the upstream 'content-encoding' header, but the body was read via httpx aread(), which transparently decompresses gzip/deflate/brotli while leaving the header untouched. If the upstream compresses (the client's Accept-Encoding is forwarded, and httpx advertises gzip by default), the client receives decompressed bytes labeled as compressed and fails to decode them; the same applies to _filtered_headers-based error responses.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is unguarded: a chat-completions request with an empty or non-JSON body enters _forward_streaming (dispatch is URL-based), _ensure_stream and _client_wants_stream deliberately tolerate such bodies, but this parse raises an unhandled JSONDecodeError, turning the request into a 500 instead of forwarding it upstream (the buffered path relays the upstream's error for the same input).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1118, \"explanation\": \"The verdict-path _StreamResult leaves status/attempt/duration at their defaults (None/1/0.0), but loop_retry and runaway passes can only be triggered by a verdict result, so _record_loop_retry_pass/_record_runaway_pass always persist attempt=1, status=null and duration=0.0 for an exchange that really consumed an upstream attempt with a real status and duration.\"}\n{\"file\": \"source/app/telemetry.py\", \"line\": 32, \"explanation\": \"The registry declares 'runaway_aborts_total' but the proxy increments 'runaway_reasoning_aborts_total' (VerdictRoute.abort_metric in verdicts.py), and render_prometheus only exposes names listed in _METRICS, so runaway-reasoning aborts are never rendered in the Prometheus exposition while runaway_aborts_total is always rendered as 0.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 219, \"explanation\": \"A 'sub' replacement with an invalid group reference (e.g. '\\\\2' with a single-group pattern) is never validated: the pattern compiles, but the first pattern.sub() raises an uncaught re.error \u2014 during validate_rules/_is_non_idempotent at startup (crashing Proxy construction instead of the documented log-ERROR-and-disable path) or, when no witness is generated, on the first matching request (unhandled 500 per request).\"}\nDONE"
+}

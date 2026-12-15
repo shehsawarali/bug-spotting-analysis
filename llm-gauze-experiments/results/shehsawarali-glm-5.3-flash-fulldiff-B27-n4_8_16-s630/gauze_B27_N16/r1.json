@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B27_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B27"
+  ],
+  "staged_lines": 4324,
+  "staged_tokens_est": 42249,
+  "context_staged": {
+    "B27": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 4809029300757303215,
+  "presented_order": [
+    "source/app/__init__.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/base.py",
+    "source/app/config.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/retry.py",
+    "source/app/proxy.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/overflow.py",
+    "source/app/recorder.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:16:10+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 204.8,
+  "prompt_chars": 192011,
+  "prompt_sha256": "88a366b985a81600c2052fffdcccf9eb7b6e1a15f2365972a12d15e2acd699fd",
+  "findings": [
+    {
+      "file": "source/app/remediation/coast.py",
+      "line": 120,
+      "explanation": "CoastPolicy.apply only shallow-copies the outer dict: `body.get(\"messages\") or []` returns the caller's live list, and the subsequent appends mutate request_body's messages in place, contradicting the documented contract that apply appends to 'a copy of the request body without mutating the input' (EmptyStopPolicy.apply correctly copies with list(...)). Any caller that reuses the request body after apply (e.g. re-running applies()/outcome classification or calling apply again) sees the coasted assistant message and re-prompt already injected into the original history."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "_ensure_stream explicitly tolerates an empty, unparseable, or non-dict JSON body (returning it unchanged or a default stream body), but the next line calls json.loads(current_body) with no guard: an empty or malformed body on a /chat/completions request raises an unhandled JSONDecodeError (500), and a valid-JSON non-dict body later reaches step.applies/apply where request_body.get(...) raises AttributeError."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B27": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 47995,
+    "output": 258,
+    "reasoning": 42025,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 92070
+  },
+  "cost_usd": 0.028395,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/coast.py\", \"line\": 120, \"explanation\": \"CoastPolicy.apply only shallow-copies the outer dict: `body.get(\\\"messages\\\") or []` returns the caller's live list, and the subsequent appends mutate request_body's messages in place, contradicting the documented contract that apply appends to 'a copy of the request body without mutating the input' (EmptyStopPolicy.apply correctly copies with list(...)). Any caller that reuses the request body after apply (e.g. re-running applies()/outcome classification or calling apply again) sees the coasted assistant message and re-prompt already injected into the original history.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"_ensure_stream explicitly tolerates an empty, unparseable, or non-dict JSON body (returning it unchanged or a default stream body), but the next line calls json.loads(current_body) with no guard: an empty or malformed body on a /chat/completions request raises an unhandled JSONDecodeError (500), and a valid-JSON non-dict body later reaches step.applies/apply where request_body.get(...) raises AttributeError.\"}\nDONE"
+}

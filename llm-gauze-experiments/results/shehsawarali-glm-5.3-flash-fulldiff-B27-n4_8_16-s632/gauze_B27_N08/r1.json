@@ -1,0 +1,93 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B27_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B27"
+  ],
+  "staged_lines": 2370,
+  "staged_tokens_est": 22999,
+  "context_staged": {
+    "B27": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 18395531543505173585,
+  "presented_order": [
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/config.py",
+    "source/app/remediation/coast.py",
+    "source/app/telemetry.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/extract.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:41:20+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 197.5,
+  "prompt_chars": 104884,
+  "prompt_sha256": "ffa622b34ba65d468d922adb37da3e7b9b4e78ee8654b0a50bcf47d9310b2e3e",
+  "findings": [
+    {
+      "file": "source/app/remediation/coast.py",
+      "line": 120,
+      "explanation": "apply() aliases the caller's list: body.get(\"messages\") is used directly instead of copied (unlike empty_stop.py's list(...)), so the subsequent .append() calls mutate request_body[\"messages\"] in place, injecting the replayed assistant turn and nudge into the original request body despite the documented copy semantics."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 219,
+      "explanation": "then.replacement is used as a re.sub template but never validated as one; an invalid template (bad escape like \\q or out-of-range group reference like \\9) raises re.error from Pattern.sub \u2014 uncaught inside validate_rules (via _is_non_idempotent -> _apply_action, crashing startup instead of reporting the rule invalid) or later in process(), failing the request."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 235,
+      "explanation": "Only drop/truncate are exempt from the idempotence check, but replace is also always idempotent (it maps any input to a fixed output, f(f(x)) == f(x)); a replace rule whose then.content matches its own when.content_regex is therefore always flagged by the generic output-matches check and rejected as 'not idempotent' (error appended around line 355), disabling the entire rule file at load for a valid configuration."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B27": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 28701,
+    "output": 317,
+    "reasoning": 32568,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 61586
+  },
+  "cost_usd": 0.020748,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/coast.py\", \"line\": 120, \"explanation\": \"apply() aliases the caller's list: body.get(\\\"messages\\\") is used directly instead of copied (unlike empty_stop.py's list(...)), so the subsequent .append() calls mutate request_body[\\\"messages\\\"] in place, injecting the replayed assistant turn and nudge into the original request body despite the documented copy semantics.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 219, \"explanation\": \"then.replacement is used as a re.sub template but never validated as one; an invalid template (bad escape like \\\\q or out-of-range group reference like \\\\9) raises re.error from Pattern.sub \u2014 uncaught inside validate_rules (via _is_non_idempotent -> _apply_action, crashing startup instead of reporting the rule invalid) or later in process(), failing the request.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 235, \"explanation\": \"Only drop/truncate are exempt from the idempotence check, but replace is also always idempotent (it maps any input to a fixed output, f(f(x)) == f(x)); a replace rule whose then.content matches its own when.content_regex is therefore always flagged by the generic output-matches check and rejected as 'not idempotent' (error appended around line 355), disabling the entire rule file at load for a valid configuration.\"}\nDONE"
+}

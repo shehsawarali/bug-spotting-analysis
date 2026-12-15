@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B18_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B18"
+  ],
+  "staged_lines": 229,
+  "staged_tokens_est": 2344,
+  "context_staged": {
+    "B18": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 11866177577170445132,
+  "presented_order": [
+    "source/app/remediation/stall.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:21:03+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 127.8,
+  "prompt_chars": 11821,
+  "prompt_sha256": "abff46ffbdb21cae956c82f55c2602208cd7e5070a80b2afa88c6196aca51c96",
+  "findings": [
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() always incorporates _speed_floor_deadline() even when speed_floor_enabled is False, so the speed floor still constrains the stall deadline and can abort a stream before gap_seconds elapses; verdict() then skips the floor branch (since speed_floor_enabled is False) and misreports the abort as a gap stall with elapsed time less than gap_seconds."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 215,
+      "explanation": "self._first_token or now treats a falsy 0.0 timestamp as missing: if the first token arrives at monotonic time 0.0 (e.g., an injected clock starting at zero), elapsed_seconds is computed as now - now = 0 instead of now - _first_token, producing a wrong detail value; should use an explicit None check."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B18": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 3038,
+    "output": 199,
+    "reasoning": 19817,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 24846
+  },
+  "cost_usd": 0.010517,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() always incorporates _speed_floor_deadline() even when speed_floor_enabled is False, so the speed floor still constrains the stall deadline and can abort a stream before gap_seconds elapses; verdict() then skips the floor branch (since speed_floor_enabled is False) and misreports the abort as a gap stall with elapsed time less than gap_seconds.\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 215, \"explanation\": \"self._first_token or now treats a falsy 0.0 timestamp as missing: if the first token arrives at monotonic time 0.0 (e.g., an injected clock starting at zero), elapsed_seconds is computed as now - now = 0 instead of now - _first_token, producing a wrong detail value; should use an explicit None check.\"}\nDONE"
+}

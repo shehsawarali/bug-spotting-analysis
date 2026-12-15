@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B15_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B15"
+  ],
+  "staged_lines": 251,
+  "staged_tokens_est": 2298,
+  "context_staged": {
+    "B15": [
+      "source/app/main.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12333466369635084452,
+  "presented_order": [
+    "source/app/main.py",
+    "source/app/telemetry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:38:14+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 54.1,
+  "prompt_chars": 11711,
+  "prompt_sha256": "91df505ae7e4ff6b770ce50f7594e19fe42593b9fb5b86a4533e65171c1452b6",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 113,
+      "explanation": "When the upstream recovers, set_upstream_down(False) sets _upstream_down back to False but never resets _upstream_down_since to None, so snapshot() forever reports the stale timestamp of the last outage alongside upstream_down: false, incorrectly implying the upstream has been down since that time."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B15": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 3092,
+    "output": 86,
+    "reasoning": 8614,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 13584
+  },
+  "cost_usd": 0.004868,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 113, \"explanation\": \"When the upstream recovers, set_upstream_down(False) sets _upstream_down back to False but never resets _upstream_down_since to None, so snapshot() forever reports the stale timestamp of the last outage alongside upstream_down: false, incorrectly implying the upstream has been down since that time.\"}\nDONE"
+}

@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B29_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B29"
+  ],
+  "staged_lines": 1971,
+  "staged_tokens_est": 19218,
+  "context_staged": {
+    "B29": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15741779270703766811,
+  "presented_order": [
+    "source/app/remediation/retry.py",
+    "source/app/analysis/filters.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/base.py",
+    "source/app/pipeline.py",
+    "source/app/config_docs.py",
+    "source/app/config.py",
+    "source/app/remediation/coast.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T02:03:17+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 85.1,
+  "prompt_chars": 87730,
+  "prompt_sha256": "acd2c98a10474029361481dad4baade4b9bda9fae6807778b237fb7a10f2cc58",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta overwrites every key with the incoming value, including None, despite its contract of merging only non-None fields. Since _extract_stream_chunk always emits all meta keys (None for missing ones), any later chunk that lacks a field resets it: e.g. with OpenAI stream_options.include_usage the trailing usage-only chunk has empty choices, so meta['finish_reason'] is overwritten with None after the real final chunk set it. _classify_length then never sees finish_reason == 'length' and the loop/runaway classification is silently skipped (role/id/usage are lost the same way)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B29": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 24147,
+    "output": 145,
+    "reasoning": 17096,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 41388
+  },
+  "cost_usd": 0.012243,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta overwrites every key with the incoming value, including None, despite its contract of merging only non-None fields. Since _extract_stream_chunk always emits all meta keys (None for missing ones), any later chunk that lacks a field resets it: e.g. with OpenAI stream_options.include_usage the trailing usage-only chunk has empty choices, so meta['finish_reason'] is overwritten with None after the real final chunk set it. _classify_length then never sees finish_reason == 'length' and the loop/runaway classification is silently skipped (role/id/usage are lost the same way).\"}\nDONE"
+}

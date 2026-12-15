@@ -118,5 +118,253 @@
   "finding": "source/app/telemetry.py:104",
   "by": "shehsawarali",
   "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s630/gauze_B27_N01/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2-glm-5.3-flash.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s632/gauze_B27_N01/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2-glm-5.3-flash.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s637/gauze_B27_N01/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2-glm-5.3-flash.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s630/gauze_B27_N34/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2-glm-5.3-flash.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s637/gauze_B27_N34/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2-glm-5.3-flash.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s630/gauze_B03_N04/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s630/gauze_B03_N16/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s632/gauze_B03_N08/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s632/gauze_B03_N16/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s637/gauze_B03_N04/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s637/gauze_B03_N08/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s637/gauze_B03_N16/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-s632/gauze_all_N14/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-s637/gauze_all_N18/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-s637/gauze_all_N30/r1.json",
+  "bug": "B03",
+  "ruling": "credit",
+  "finding": "source/app/analysis/classify.py:23",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-s637/gauze_all_N22/r1.json",
+  "bug": "B08",
+  "ruling": "credit",
+  "finding": "source/app/remediation/context.py:70",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B23-n4_8_16-s630/gauze_B23_N04/r1.json",
+  "bug": "B23",
+  "ruling": "credit",
+  "finding": "source/app/analysis/reader.py:84",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B23-n4_8_16-s637/gauze_B23_N08/r1.json",
+  "bug": "B23",
+  "ruling": "credit",
+  "finding": "source/app/analysis/reader.py:84",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n4_8_16-s630/gauze_B27_N04/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n4_8_16-s630/gauze_B27_N08/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n4_8_16-s637/gauze_B27_N04/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n4_8_16-s637/gauze_B27_N08/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B28-n4_8_16-s637/gauze_B28_N04/r1.json",
+  "bug": "B28",
+  "ruling": "credit",
+  "finding": "source/app/analysis/reader.py:68",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B31-n1_34-s630/gauze_B31_N34/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B31-n1_34-s637/gauze_B31_N01/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s630/gauze_B31_N08/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s630/gauze_B31_N16/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s632/gauze_B31_N08/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s637/gauze_B31_N04/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s637/gauze_B31_N08/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s637/gauze_B31_N16/r1.json",
+  "bug": "B31",
+  "ruling": "credit",
+  "finding": "source/app/telemetry.py:123",
+  "by": "shehsawarali",
+  "note": "Ruled on 2026-12-14, after step 2, from the hand-check lists of the final scoring (credited by hand)."
  }
 ]

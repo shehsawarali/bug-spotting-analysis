@@ -1,0 +1,99 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 4262,
+  "staged_tokens_est": 41538,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 1729382992301844575,
+  "presented_order": [
+    "source/app/remediation/coast.py",
+    "source/app/telemetry.py",
+    "source/app/proxy.py",
+    "source/app/remediation/overflow.py",
+    "source/app/main.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/recorder.py",
+    "source/app/config.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/runaway.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/empty_stop.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:30:07+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 187.5,
+  "prompt_chars": 188798,
+  "prompt_sha256": "4396c1cb99602dc61226fdf0c5cd95fac7fbdf9c8fbed2fc3d2e7ba627c83b04",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) is unguarded: unlike _ensure_stream/_client_wants_stream/_apply_prompt_trim/_apply_overflow_guard (which catch JSONDecodeError), this call raises for a malformed, empty, or non-JSON request body on a chat-completions path, so the request crashes with an unhandled exception (500) instead of being forwarded or answered with an error response."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 23,
+      "explanation": "ABORT_OUTCOMES contains \"stalled\", but stall aborts are recorded with outcome \"stall_aborted\" (VerdictRoute for VerdictKind.STALLED in app/remediation/verdicts.py), so membership tests against ABORT_OUTCOMES never match stall-abort records, misclassifying them in the analysis toolkit."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 47405,
+    "output": 202,
+    "reasoning": 34803,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 84202
+  },
+  "cost_usd": 0.024667,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) is unguarded: unlike _ensure_stream/_client_wants_stream/_apply_prompt_trim/_apply_overflow_guard (which catch JSONDecodeError), this call raises for a malformed, empty, or non-JSON request body on a chat-completions path, so the request crashes with an unhandled exception (500) instead of being forwarded or answered with an error response.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 23, \"explanation\": \"ABORT_OUTCOMES contains \\\"stalled\\\", but stall aborts are recorded with outcome \\\"stall_aborted\\\" (VerdictRoute for VerdictKind.STALLED in app/remediation/verdicts.py), so membership tests against ABORT_OUTCOMES never match stall-abort records, misclassifying them in the analysis toolkit.\"}\nDONE"
+}

@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 3434,
+  "staged_tokens_est": 33329,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6787597994072353772,
+  "presented_order": [
+    "source/app/analysis/pipeline.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/proxy.py",
+    "source/app/config.py",
+    "source/app/config_docs.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:57:55+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 174.2,
+  "prompt_chars": 152072,
+  "prompt_sha256": "9d93f7755fa4739e2b19b313f49a025c360847bb461372a1b331801fff2d3b62",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 32,
+      "explanation": "_METRICS registers the runaway abort counter as 'runaway_aborts_total', but the RUNAWAY_REASONING VerdictRoute in app/remediation/verdicts.py (abort_metric='runaway_reasoning_aborts_total') increments a different name via telemetry.incr(route.abort_metric). render_prometheus only renders names present in _METRICS, so runaway aborts are never exposed over Prometheus and runaway_aborts_total always renders 0 (the mismatched counter only shows up in the JSON snapshot)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) has no error handling: a chat-completions request with an empty or non-JSON body (which _ensure_stream, _client_wants_stream, _apply_prompt_trim, and _apply_overflow_guard all tolerate) reaches this line and raises an unhandled JSONDecodeError whenever any streaming feature is enabled (the default), crashing the request with an unhandled exception instead of forwarding the body upstream for a 4xx."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1106,
+      "explanation": "requests_total is incremented with the verdict outcome in _stream_once's verdict branch even when the verdict is not terminal: _forward_streaming then remediates (e.g. LoopRetryPolicy re-submits) and _finalize_success increments requests_total again with 'success'. A single client request that loops once and then succeeds is counted twice (loop_aborted + success), contradicting the metric's documented meaning ('Requests handled, by final outcome') and the buffered path, which increments exactly once per request."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 40095,
+    "output": 368,
+    "reasoning": 33558,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 74021
+  },
+  "cost_usd": 0.022977,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 32, \"explanation\": \"_METRICS registers the runaway abort counter as 'runaway_aborts_total', but the RUNAWAY_REASONING VerdictRoute in app/remediation/verdicts.py (abort_metric='runaway_reasoning_aborts_total') increments a different name via telemetry.incr(route.abort_metric). render_prometheus only renders names present in _METRICS, so runaway aborts are never exposed over Prometheus and runaway_aborts_total always renders 0 (the mismatched counter only shows up in the JSON snapshot).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) has no error handling: a chat-completions request with an empty or non-JSON body (which _ensure_stream, _client_wants_stream, _apply_prompt_trim, and _apply_overflow_guard all tolerate) reaches this line and raises an unhandled JSONDecodeError whenever any streaming feature is enabled (the default), crashing the request with an unhandled exception instead of forwarding the body upstream for a 4xx.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1106, \"explanation\": \"requests_total is incremented with the verdict outcome in _stream_once's verdict branch even when the verdict is not terminal: _forward_streaming then remediates (e.g. LoopRetryPolicy re-submits) and _finalize_success increments requests_total again with 'success'. A single client request that loops once and then succeeds is counted twice (loop_aborted + success), contradicting the metric's documented meaning ('Requests handled, by final outcome') and the buffered path, which increments exactly once per request.\"}\nDONE"
+}

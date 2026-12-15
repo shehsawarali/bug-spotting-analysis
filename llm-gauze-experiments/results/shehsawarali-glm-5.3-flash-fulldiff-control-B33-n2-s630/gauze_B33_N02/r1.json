@@ -1,0 +1,87 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B33_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B33"
+  ],
+  "staged_lines": 1731,
+  "staged_tokens_est": 16836,
+  "context_staged": {
+    "B33": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6149383568788572383,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/analysis/filters.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:14:59+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 139.2,
+  "prompt_chars": 77792,
+  "prompt_sha256": "5a652c991f0438a8746400e98d25ccb1621edb162eb39879e23869f9b97a10be",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) is unguarded, but current_body can be invalid or empty JSON on the first iteration (an empty/malformed chat-completions body). Every other body parser in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim) tolerates invalid JSON and would forward the body upstream to get the upstream's 400, but here JSONDecodeError propagates uncaught out of _forward_streaming, so the proxy crashes with a 500 instead of forwarding the request whenever any streaming feature is enabled."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 882,
+      "explanation": "The remediation ladder is consulted before checking result.response, but when _stream_once ends in an HTTP error, terminal transport failure, or context-window abort it returns a _StreamResult with empty content/reasoning/tool_calls and the default finish_reason='stop'. The Turn built from that result is indistinguishable from a silent empty stop (verdict=None, no tokens), so the empty_stop rung fires: step.apply re-prompts and the failed request is re-submitted upstream for several rounds (each recorded as an 'empty_stop triggered' pass) before the error response is finally returned. A failed exchange is not a model turn and must not trigger re-prompt remediation."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 749,
+      "explanation": "In the buffered retry loop the record is written only after await self._retry_decision(...), which sleeps for the backoff delay when it returns 'retry'. The recorded 'duration' is computed as time.time() - attempt_started after that sleep, so for every retried attempt the recorded duration includes the inter-attempt backoff wait rather than the attempt's own exchange time, producing inflated/incorrect durations in the recorded data."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B33": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 19016,
+    "output": 413,
+    "reasoning": 28788,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 50009
+  },
+  "cost_usd": 0.017507,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) is unguarded, but current_body can be invalid or empty JSON on the first iteration (an empty/malformed chat-completions body). Every other body parser in this file (_ensure_stream, _client_wants_stream, _apply_overflow_guard, _apply_prompt_trim) tolerates invalid JSON and would forward the body upstream to get the upstream's 400, but here JSONDecodeError propagates uncaught out of _forward_streaming, so the proxy crashes with a 500 instead of forwarding the request whenever any streaming feature is enabled.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 882, \"explanation\": \"The remediation ladder is consulted before checking result.response, but when _stream_once ends in an HTTP error, terminal transport failure, or context-window abort it returns a _StreamResult with empty content/reasoning/tool_calls and the default finish_reason='stop'. The Turn built from that result is indistinguishable from a silent empty stop (verdict=None, no tokens), so the empty_stop rung fires: step.apply re-prompts and the failed request is re-submitted upstream for several rounds (each recorded as an 'empty_stop triggered' pass) before the error response is finally returned. A failed exchange is not a model turn and must not trigger re-prompt remediation.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 749, \"explanation\": \"In the buffered retry loop the record is written only after await self._retry_decision(...), which sleeps for the backoff delay when it returns 'retry'. The recorded 'duration' is computed as time.time() - attempt_started after that sleep, so for every retried attempt the recorded duration includes the inter-attempt backoff wait rather than the attempt's own exchange time, producing inflated/incorrect durations in the recorded data.\"}\nDONE"
+}

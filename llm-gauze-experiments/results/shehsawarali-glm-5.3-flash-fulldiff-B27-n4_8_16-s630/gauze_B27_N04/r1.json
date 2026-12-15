@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B27_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B27"
+  ],
+  "staged_lines": 285,
+  "staged_tokens_est": 2818,
+  "context_staged": {
+    "B27": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2152392127332650940,
+  "presented_order": [
+    "source/app/remediation/verdicts.py",
+    "source/app/__init__.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/coast.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:11:58+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 15.2,
+  "prompt_chars": 14008,
+  "prompt_sha256": "33cdf5ea31a835a4baa618a4767f0cd8dedca53652f58e1c4aa09809ec629cbc",
+  "findings": [
+    {
+      "file": "source/app/remediation/coast.py",
+      "line": 121,
+      "explanation": "apply() claims to be pure and not mutate the input, but dict(request_body) is a shallow copy: body.get('messages') returns the same list object held by the caller's request_body, and messages.append(...) mutates it in place. The original request_body's messages list is corrupted with the replayed assistant turn and re-prompt, so re-applying the policy (e.g. across retry attempts) appends duplicates and violates the documented non-mutating contract; it should copy the list (e.g. list(body.get('messages') or []))."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B27": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 3682,
+    "output": 143,
+    "reasoning": 2627,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 8244
+  },
+  "cost_usd": 0.001991,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/coast.py\", \"line\": 121, \"explanation\": \"apply() claims to be pure and not mutate the input, but dict(request_body) is a shallow copy: body.get('messages') returns the same list object held by the caller's request_body, and messages.append(...) mutates it in place. The original request_body's messages list is corrupted with the replayed assistant turn and re-prompt, so re-applying the policy (e.g. across retry attempts) appends duplicates and violates the documented non-mutating contract; it should copy the list (e.g. list(body.get('messages') or [])).\"}\nDONE"
+}

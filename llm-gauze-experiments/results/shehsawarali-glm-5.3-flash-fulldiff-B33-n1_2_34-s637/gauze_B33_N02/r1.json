@@ -1,0 +1,84 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B33_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B33"
+  ],
+  "staged_lines": 1772,
+  "staged_tokens_est": 17352,
+  "context_staged": {
+    "B33": [
+      "source/app/remediation/base.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 14141298090191941515,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/remediation/base.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:08:29+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 130.9,
+  "prompt_chars": 80059,
+  "prompt_sha256": "ca9b6eb6fb316a50eb839d5b62a0d5c7d93bc0f846316667b4c4996e12981bd5",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 590,
+      "explanation": "Off-by-one in backoff indexing: after attempt N fails, the code calls policy.backoff.delay(attempt + 1), but Backoff.delay is documented as 1-based over retries ('the first retry is attempt 1'). The first retry (after attempt 1) therefore gets delay(2) instead of delay(1), shifting the whole backoff schedule one step ahead (e.g. the first retry waits initial*base instead of the configured initial delay), so retries sleep longer than configured."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) raises an unhandled json.JSONDecodeError when a request to a /chat/completions path has an empty or malformed JSON body (any streaming feature enabled routes it here), crashing the request with a 500 before any upstream call. The rest of the function explicitly tolerates such bodies (_ensure_stream and _client_wants_stream catch JSONDecodeError, and _ensure_stream even synthesizes '{\"stream\": true}' for an empty body), and the buffered path would forward the body verbatim, so this is an unhandled edge case that turns a forwardable request into a crash."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B33": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 19592,
+    "output": 278,
+    "reasoning": 25152,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 46814
+  },
+  "cost_usd": 0.015708,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 590, \"explanation\": \"Off-by-one in backoff indexing: after attempt N fails, the code calls policy.backoff.delay(attempt + 1), but Backoff.delay is documented as 1-based over retries ('the first retry is attempt 1'). The first retry (after attempt 1) therefore gets delay(2) instead of delay(1), shifting the whole backoff schedule one step ahead (e.g. the first retry waits initial*base instead of the configured initial delay), so retries sleep longer than configured.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) raises an unhandled json.JSONDecodeError when a request to a /chat/completions path has an empty or malformed JSON body (any streaming feature enabled routes it here), crashing the request with a 500 before any upstream call. The rest of the function explicitly tolerates such bodies (_ensure_stream and _client_wants_stream catch JSONDecodeError, and _ensure_stream even synthesizes '{\\\"stream\\\": true}' for an empty body), and the buffered path would forward the body verbatim, so this is an unhandled edge case that turns a forwardable request into a crash.\"}\nDONE"
+}

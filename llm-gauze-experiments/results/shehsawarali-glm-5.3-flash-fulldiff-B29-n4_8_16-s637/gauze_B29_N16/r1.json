@@ -1,0 +1,96 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B29_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B29"
+  ],
+  "staged_lines": 4415,
+  "staged_tokens_est": 42954,
+  "context_staged": {
+    "B29": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7097378010831314629,
+  "presented_order": [
+    "source/app/config_docs.py",
+    "source/app/pipeline.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/proxy.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/context.py",
+    "source/app/config.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/classify.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T02:05:25+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 123.0,
+  "prompt_chars": 195176,
+  "prompt_sha256": "779427584eb5bca8f9d6bc6c2062c6e86b78e9fde63934ea38822a62c36204f1",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta assigns every key from chunk_meta unconditionally, but _extract_stream_chunk always emits all keys (id/model/created/role/finish_reason/usage) with None for absent fields. Contrary to its documented 'merge non-None fields' contract, later chunks clobber earlier real values with None \u2014 e.g. an OpenAI-style trailing usage chunk with empty choices wipes the previously merged finish_reason (and role), so _classify_length never sees finish_reason=='length', the reconstructed chat.completion falls back to finish_reason 'stop', and usage reported earlier can be erased (breaking empty_stop's token_counts)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) runs on the raw client body with no error handling: an empty or invalid-JSON body on a chat-completions path (with any streaming feature enabled) raises an unhandled JSONDecodeError (500), and a valid non-dict JSON body later crashes CoastPolicy.applies/Remediation.apply (AttributeError/TypeError on .get/dict()). Every other body parser in the file (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard) deliberately tolerates malformed bodies and forwards them upstream, so this is an unhandled edge case that turns a forwardable request into a crash."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B29": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 50608,
+    "output": 308,
+    "reasoning": 22147,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 73063
+  },
+  "cost_usd": 0.018819,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta assigns every key from chunk_meta unconditionally, but _extract_stream_chunk always emits all keys (id/model/created/role/finish_reason/usage) with None for absent fields. Contrary to its documented 'merge non-None fields' contract, later chunks clobber earlier real values with None \u2014 e.g. an OpenAI-style trailing usage chunk with empty choices wipes the previously merged finish_reason (and role), so _classify_length never sees finish_reason=='length', the reconstructed chat.completion falls back to finish_reason 'stop', and usage reported earlier can be erased (breaking empty_stop's token_counts).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) runs on the raw client body with no error handling: an empty or invalid-JSON body on a chat-completions path (with any streaming feature enabled) raises an unhandled JSONDecodeError (500), and a valid non-dict JSON body later crashes CoastPolicy.applies/Remediation.apply (AttributeError/TypeError on .get/dict()). Every other body parser in the file (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard) deliberately tolerates malformed bodies and forwards them upstream, so this is an unhandled edge case that turns a forwardable request into a crash.\"}\nDONE"
+}

@@ -1,0 +1,77 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 260,
+  "staged_tokens_est": 2591,
+  "context_staged": {
+    "B22": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 14498108110565375624,
+  "presented_order": [
+    "source/app/telemetry.py",
+    "source/app/remediation/retry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:17:57+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 84.2,
+  "prompt_chars": 12931,
+  "prompt_sha256": "50a3e2114c2ae3c3e3026dd2de6a34095e099205f9259e5de6fe4a6d95fc18c0",
+  "findings": [
+    {
+      "file": "source/app/telemetry.py",
+      "line": 74,
+      "explanation": "_fmt_labels does not escape backslashes, double quotes, or newlines in label values when building Prometheus text exposition output. Any label value containing these characters (e.g., an exception message or reason string used as a label) produces malformed Prometheus exposition that scrapers will fail to parse, since the text format requires \\, \" and \\n to be escaped inside label values."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 5146,
+    "output": 101,
+    "reasoning": 15490,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 20737
+  },
+  "cost_usd": 0.008567,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/telemetry.py\", \"line\": 74, \"explanation\": \"_fmt_labels does not escape backslashes, double quotes, or newlines in label values when building Prometheus text exposition output. Any label value containing these characters (e.g., an exception message or reason string used as a label) produces malformed Prometheus exposition that scrapers will fail to parse, since the text format requires \\\\, \\\" and \\\\n to be escaped inside label values.\"}\nDONE"
+}

@@ -1,0 +1,89 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B32_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B32"
+  ],
+  "staged_lines": 1905,
+  "staged_tokens_est": 19105,
+  "context_staged": {
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 353783302861576965,
+  "presented_order": [
+    "source/app/pipeline.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:48:08+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 135.0,
+  "prompt_chars": 87730,
+  "prompt_sha256": "8ef8504aa40ad79dc2160e1edbfd22cadc529ce4f54385b86c0c63a696f77ce5",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "HTTP 400 responses are not treated as errors: the guard uses `status > 400`, which excludes exactly 400 (the buffered path uses `status < 400` for success). An upstream 400 falls through to the success path, so the proxy discards the error body and returns a reconstructed 200 response with an empty assistant message (or triggers empty-turn remediation like empty-stop re-prompting) instead of forwarding the 400 error to the client."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`request_payload = json.loads(current_body)` is unguarded and raises json.JSONDecodeError for an empty or invalid-JSON request body, even though `_ensure_stream` and `_client_wants_stream` explicitly tolerate such bodies (empty bodies get rewritten to `{\"stream\": true}`). The exception propagates out of `_forward_streaming`, turning a forwardable request into an unhandled 500 instead of being sent upstream."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1118,
+      "explanation": "The verdict-abort `_StreamResult` is returned without `status`, `attempt`, `max_attempts`, or `duration`, so they keep their defaults (None/1/1/0.0). When the runaway or loop_retry ladder rung then fires, `_record_runaway_pass`/`_record_loop_retry_pass` read `result.attempt`, `result.status`, `result.resp_headers`, and `result.duration` and record incorrect values (attempt always 1, status null, duration 0.0) even though the actual aborted exchange had the real attempt number, HTTP 200, and a real duration (which the abort record written moments earlier in `_stream_once` correctly captured)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 21093,
+    "output": 393,
+    "reasoning": 25725,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 49003
+  },
+  "cost_usd": 0.016277,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"HTTP 400 responses are not treated as errors: the guard uses `status > 400`, which excludes exactly 400 (the buffered path uses `status < 400` for success). An upstream 400 falls through to the success path, so the proxy discards the error body and returns a reconstructed 200 response with an empty assistant message (or triggers empty-turn remediation like empty-stop re-prompting) instead of forwarding the 400 error to the client.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`request_payload = json.loads(current_body)` is unguarded and raises json.JSONDecodeError for an empty or invalid-JSON request body, even though `_ensure_stream` and `_client_wants_stream` explicitly tolerate such bodies (empty bodies get rewritten to `{\\\"stream\\\": true}`). The exception propagates out of `_forward_streaming`, turning a forwardable request into an unhandled 500 instead of being sent upstream.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1118, \"explanation\": \"The verdict-abort `_StreamResult` is returned without `status`, `attempt`, `max_attempts`, or `duration`, so they keep their defaults (None/1/1/0.0). When the runaway or loop_retry ladder rung then fires, `_record_runaway_pass`/`_record_loop_retry_pass` read `result.attempt`, `result.status`, `result.resp_headers`, and `result.duration` and record incorrect values (attempt always 1, status null, duration 0.0) even though the actual aborted exchange had the real attempt number, HTTP 200, and a real duration (which the abort record written moments earlier in `_stream_once` correctly captured).\"}\nDONE"
+}

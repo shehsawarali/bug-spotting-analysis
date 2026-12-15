@@ -1,0 +1,121 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B26_N34",
+  "n": 34,
+  "K": 1,
+  "distractor_count": 33,
+  "clean": false,
+  "bug_ids": [
+    "B26"
+  ],
+  "staged_lines": 7799,
+  "staged_tokens_est": 74086,
+  "context_staged": {
+    "B26": [
+      "source/app/remediation/empty_stop.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 5054706393096287286,
+  "presented_order": [
+    "source/app/remediation/base.py",
+    "source/app/proxy.py",
+    "source/app/analysis/projection.py",
+    "source/app/analysis/digests.py",
+    "source/app/analysis/filters.py",
+    "source/app/config.py",
+    "scripts/generate_config.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/context.py",
+    "source/app/analysis/__init__.py",
+    "source/app/remediation/coast.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/loop.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/__init__.py",
+    "source/app/analysis/reader.py",
+    "source/app/recorder.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/stall.py",
+    "source/app/__init__.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/think.py",
+    "source/app/analysis/classify.py",
+    "source/app/main.py",
+    "source/app/remediation/runaway.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/retry.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:43:37+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 211.5,
+  "prompt_chars": 336182,
+  "prompt_sha256": "09d171768f3891f780354ad204ba0e2f803d717d0fb3ec471bac8d0731615f1c",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 871,
+      "explanation": "token_counts() returns (reasoning_tokens, text_tokens) but the unpacking names them in the opposite order, so Turn.reasoning_tokens gets the text-token count and Turn.text_tokens gets the reasoning-token count. EmptyStopPolicy.should_nudge (which requires turn.reasoning_tokens > 0 and turn.text_tokens == 0) is therefore evaluated against swapped values: a genuine silent empty stop (reasoning>0, text==0) never triggers the re-prompt, and the rung would only fire on the inverted fingerprint."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "_streaming_feature_enabled() omits settings.empty_stop_detection_enabled. The EmptyStopPolicy rung only executes inside _forward_streaming's remediation ladder, so if empty-stop detection is enabled while the other listed streaming features are all disabled, the request takes the buffered path and the empty-stop rung can never fire \u2014 a silently dead feature, contradicting the stated invariant that the path is entered whenever any streaming feature's own switch is on (compare the explicitly documented exclusion of loop_retry_enabled)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) parses the raw client body with no guard, unlike _ensure_stream/_client_wants_stream which tolerate non-JSON or empty bodies. A malformed or empty body POSTed to a chat-completions path when any streaming feature is on raises JSONDecodeError (unhandled), yielding a 500 instead of forwarding the body so the upstream rejects it as the buffered path does."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B26": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 84655,
+    "output": 361,
+    "reasoning": 39000,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 125808
+  },
+  "cost_usd": 0.032433,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 871, \"explanation\": \"token_counts() returns (reasoning_tokens, text_tokens) but the unpacking names them in the opposite order, so Turn.reasoning_tokens gets the text-token count and Turn.text_tokens gets the reasoning-token count. EmptyStopPolicy.should_nudge (which requires turn.reasoning_tokens > 0 and turn.text_tokens == 0) is therefore evaluated against swapped values: a genuine silent empty stop (reasoning>0, text==0) never triggers the re-prompt, and the rung would only fire on the inverted fingerprint.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"_streaming_feature_enabled() omits settings.empty_stop_detection_enabled. The EmptyStopPolicy rung only executes inside _forward_streaming's remediation ladder, so if empty-stop detection is enabled while the other listed streaming features are all disabled, the request takes the buffered path and the empty-stop rung can never fire \u2014 a silently dead feature, contradicting the stated invariant that the path is entered whenever any streaming feature's own switch is on (compare the explicitly documented exclusion of loop_retry_enabled).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) parses the raw client body with no guard, unlike _ensure_stream/_client_wants_stream which tolerate non-JSON or empty bodies. A malformed or empty body POSTed to a chat-completions path when any streaming feature is on raises JSONDecodeError (unhandled), yielding a 500 instead of forwarding the body so the upstream rejects it as the buffered path does.\"}\nDONE"
+}

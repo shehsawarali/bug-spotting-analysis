@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 881,
+  "staged_tokens_est": 7971,
+  "context_staged": {
+    "B21": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16715246611544878009,
+  "presented_order": [
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/digests.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:16:26+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 36.0,
+  "prompt_chars": 37548,
+  "prompt_sha256": "c3e3d8227a947e98fab775b2274151d7652f31ea575d24ee2e31111368e46986",
+  "findings": [
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns the first line of the content with no length limit, so an oversized tool result that is a single long line (e.g. minified JSON) is not actually truncated. With truncate=True the rewritten message becomes warning + the entire original content, which can be larger than the original, so the guard fails to reclaim context, contradicting the documented contract that the truncation prefix is bounded by the same character threshold used for triggering."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 256,
+      "explanation": "errors_by_type is incremented for every error record regardless of outcome, but it is reported as 'upstream_failures.by_error_type'. Unlike upstream_by_reason (gated on outcome == 'upstream_failure'), this mixes error types from http_error, context_window_exceeded, and other outcomes into the upstream-failure breakdown, producing wrong counts that don't correspond to upstream_failures.count."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 9737,
+    "output": 220,
+    "reasoning": 6378,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 18127
+  },
+  "cost_usd": 0.004813,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns the first line of the content with no length limit, so an oversized tool result that is a single long line (e.g. minified JSON) is not actually truncated. With truncate=True the rewritten message becomes warning + the entire original content, which can be larger than the original, so the guard fails to reclaim context, contradicting the documented contract that the truncation prefix is bounded by the same character threshold used for triggering.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 256, \"explanation\": \"errors_by_type is incremented for every error record regardless of outcome, but it is reported as 'upstream_failures.by_error_type'. Unlike upstream_by_reason (gated on outcome == 'upstream_failure'), this mixes error types from http_error, context_window_exceeded, and other outcomes into the upstream-failure breakdown, producing wrong counts that don't correspond to upstream_failures.count.\"}\nDONE"
+}

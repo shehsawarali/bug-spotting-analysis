@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B25_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B25"
+  ],
+  "staged_lines": 1161,
+  "staged_tokens_est": 10923,
+  "context_staged": {
+    "B25": [
+      "source/app/remediation/base.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 1139714745463389228,
+  "presented_order": [
+    "source/app/remediation/loop_retry.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/prompt_trim.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:34:38+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 238.6,
+  "prompt_chars": 50694,
+  "prompt_sha256": "1615b43b5d8f9edacec9a11d0490b7ff251b5ace997fc6a3bb0dfbc2516f4fa2",
+  "findings": [
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 219,
+      "explanation": "pattern.sub raises re.error when then.replacement is an invalid replacement template (e.g. a backreference like \\1 when the pattern has no capture group, or an unknown escape). _is_non_idempotent invokes _apply_action on a witness that is guaranteed to match while validate_rules runs, and neither validate_rules nor from_settings catches re.error (only pattern compilation is guarded at load time), so such a rule file crashes PromptTrimTransform.from_settings at startup instead of logging an error and disabling trimming as documented. When no witness can be generated (e.g. patterns containing backreferences), the invalid rule passes validation and the same re.error is raised unhandled per-request inside process, failing the request."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B25": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 12985,
+    "output": 173,
+    "reasoning": 44215,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 59165
+  },
+  "cost_usd": 0.024196,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 219, \"explanation\": \"pattern.sub raises re.error when then.replacement is an invalid replacement template (e.g. a backreference like \\\\1 when the pattern has no capture group, or an unknown escape). _is_non_idempotent invokes _apply_action on a witness that is guaranteed to match while validate_rules runs, and neither validate_rules nor from_settings catches re.error (only pattern compilation is guarded at load time), so such a rule file crashes PromptTrimTransform.from_settings at startup instead of logging an error and disabling trimming as documented. When no witness can be generated (e.g. patterns containing backreferences), the invalid rule passes validation and the same re.error is raised unhandled per-request inside process, failing the request.\"}\nDONE"
+}

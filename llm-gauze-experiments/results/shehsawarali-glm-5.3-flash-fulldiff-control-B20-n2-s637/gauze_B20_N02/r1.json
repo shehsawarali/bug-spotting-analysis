@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B20_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B20"
+  ],
+  "staged_lines": 1818,
+  "staged_tokens_est": 17857,
+  "context_staged": {
+    "B20": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 10603866697531228605,
+  "presented_order": [
+    "source/app/analysis/cli.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:23:27+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 162.6,
+  "prompt_chars": 82303,
+  "prompt_sha256": "8debaa5d938465a95f46ed68561f3a8c7165f6afd55bf8258a51a029ae482e52",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 858,
+      "explanation": "request_payload = json.loads(current_body) parses the raw client body with no error handling. _ensure_stream and _client_wants_stream explicitly tolerate empty or malformed JSON bodies, but for an empty or invalid body sent to a chat-completions path when any streaming feature is enabled this raises an unhandled JSONDecodeError, producing a 500 instead of forwarding the request (the buffered path handles such bodies gracefully)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 880,
+      "explanation": "_first_applicable_step is consulted even when _stream_once returned a terminal non-verdict response (final HTTP error, transport failure, or context-window abort). Those results carry an empty Turn (finish_reason 'stop', no content/reasoning/tool_calls, verdict None) that is indistinguishable from a silent empty stop, so the empty-stop rung fires and the exchange is re-prompted/resubmitted instead of returning the error to the client \u2014 including re-submitting a context-overflow request after a context-window abort. There is no guard skipping the ladder for terminal error responses."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B20": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 21943,
+    "output": 251,
+    "reasoning": 32552,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 54746
+  },
+  "cost_usd": 0.019693,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 858, \"explanation\": \"request_payload = json.loads(current_body) parses the raw client body with no error handling. _ensure_stream and _client_wants_stream explicitly tolerate empty or malformed JSON bodies, but for an empty or invalid body sent to a chat-completions path when any streaming feature is enabled this raises an unhandled JSONDecodeError, producing a 500 instead of forwarding the request (the buffered path handles such bodies gracefully).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 880, \"explanation\": \"_first_applicable_step is consulted even when _stream_once returned a terminal non-verdict response (final HTTP error, transport failure, or context-window abort). Those results carry an empty Turn (finish_reason 'stop', no content/reasoning/tool_calls, verdict None) that is indistinguishable from a silent empty stop, so the empty-stop rung fires and the exchange is re-prompted/resubmitted instead of returning the error to the client \u2014 including re-submitting a context-overflow request after a context-window abort. There is no guard skipping the ladder for terminal error responses.\"}\nDONE"
+}

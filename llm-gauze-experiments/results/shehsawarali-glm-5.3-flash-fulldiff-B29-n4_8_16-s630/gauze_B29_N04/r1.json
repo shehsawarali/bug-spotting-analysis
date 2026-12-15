@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B29_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B29"
+  ],
+  "staged_lines": 521,
+  "staged_tokens_est": 5362,
+  "context_staged": {
+    "B29": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 10375153660159444426,
+  "presented_order": [
+    "source/app/__init__.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/retry.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:17:13+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 56.0,
+  "prompt_chars": 25355,
+  "prompt_sha256": "45b5775449fabe413dec77066d4071c984d49327f3ce6a9d0b493024760d8df5",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta assigns every key unconditionally (meta[key] = value) including the None values produced by _extract_stream_chunk, contradicting its contract of merging only non-None fields. Any later chunk lacking a field clobbers previously accumulated metadata: e.g. a trailing usage-only chunk (choices: []) yields meta with finish_reason/id/model/role all None, so meta['finish_reason'] becomes None and _classify_length never sees finish_reason == 'length', silently skipping the length-capped loop/runaway verdict; the role captured from the first delta is likewise lost."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B29": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 6157,
+    "output": 141,
+    "reasoning": 9895,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 17985
+  },
+  "cost_usd": 0.005995,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta assigns every key unconditionally (meta[key] = value) including the None values produced by _extract_stream_chunk, contradicting its contract of merging only non-None fields. Any later chunk lacking a field clobbers previously accumulated metadata: e.g. a trailing usage-only chunk (choices: []) yields meta with finish_reason/id/model/role all None, so meta['finish_reason'] becomes None and _classify_length never sees finish_reason == 'length', silently skipping the length-capped loop/runaway verdict; the role captured from the first delta is likewise lost.\"}\nDONE"
+}

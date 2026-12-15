@@ -1,0 +1,188 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N14",
+  "n": 14,
+  "K": 14,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B16",
+    "B17",
+    "B18",
+    "B21",
+    "B22",
+    "B28",
+    "B29",
+    "B32"
+  ],
+  "staged_lines": 3846,
+  "staged_tokens_est": 37402,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B16": [],
+    "B17": [],
+    "B18": [],
+    "B21": [],
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ],
+    "B28": [],
+    "B29": [],
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 0,
+  "first_files": "",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 11214274880939236247,
+  "presented_order": [
+    "source/app/remediation/base.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/context.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/overflow.py",
+    "source/app/proxy.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:09:13+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 222.2,
+  "prompt_chars": 170163,
+  "prompt_sha256": "16fb7255e150d936e1903245f211b6e2bbcaae55809d7743d50201ff92feb7ca",
+  "findings": [
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "should_retry uses attempt <= max_attempts, so on the final allowed attempt it still returns True ('retry'); the loop then continues and exits without ever assigning final_status/final_headers/final_body, so Proxy.forward raises UnboundLocalError (500) whenever all buffered attempts fail retryably; the streaming path likewise wastes a backoff sleep and skips its terminal requests_total increment/log."
+    },
+    {
+      "file": "source/app/remediation/runaway.py",
+      "line": 73,
+      "explanation": "check() compares accumulated character count (_reasoning_chars) against token_threshold (a token budget). With ~4 chars/token it trips at roughly one quarter of the configured budget, aborting healthy reasoning streams far too early, and the verdict reports ~threshold/4 tokens while claiming the token_threshold was exceeded."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() always folds in _speed_floor_deadline() without checking speed_floor_enabled (which verdict() does check), so with the speed floor disabled, streams trickling below min_speed_tps are still aborted early and then mislabeled as gap stalls."
+    },
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "the window is sliced from the head of the buffer (self._buffer[:window_bytes]) instead of the tail, so the 'sliding' window never advances past the stream's first window_bytes characters: a loop that begins later in a long stream is never detected, and the check keeps evaluating stale text."
+    },
+    {
+      "file": "source/app/remediation/think.py",
+      "line": 78,
+      "explanation": "clean() applies guard_empty before relocate: content consisting only of a think tag is non-empty when guard_empty runs (no placeholder emitted), then relocate empties it, so the client receives an empty visible turn with no placeholder \u2014 exactly the case the floor exists to prevent. The order must be relocate first, then guard_empty (as the proxy does)."
+    },
+    {
+      "file": "source/app/remediation/tool_call.py",
+      "line": 97,
+      "explanation": "open containers are closed outermost-first (iterating the stack bottom-to-top). For nested mixed containers, e.g. '{\"a\": [1', the repaired text is '{\"a\": [1}]' which fails json.loads, so a deterministically repairable truncation is flagged unfixable instead of being repaired. The loop must iterate reversed(stack) to close innermost-first."
+    },
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "prefix is built from live.name ('records.jsonl-') but rotated files are named records-<timestamp>.jsonl (stems 'records-\u2026', per the module docstring and the _TIMESTAMP_RE format), so candidate.stem.startswith(prefix) rejects every rotated file: analysis silently sees only the live file and loses all history."
+    },
+    {
+      "file": "source/app/remediation/verdicts.py",
+      "line": 67,
+      "explanation": "abort_metric is 'runaway_reasoning_aborts_total' but telemetry registers the counter as 'runaway_aborts_total'; the proxy's increments land on an unregistered metric that render_prometheus never exposes, while runaway_aborts_total is always rendered as 0."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "uses status > 400 instead of >= 400, so an upstream 400 response (e.g. the context-window rejection carried in the body) falls through to the success path: the error body is discarded and the client receives a fabricated empty 200 chat.completion instead of the upstream error. pipeline.py and _attempt_outcome both use >= 400."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "explanation": "on JSONDecodeError the generator returns instead of falling through to the SSE parsing, so a raw SSE body (multiple 'data:' lines, not whole-string JSON) yields no objects; the splitlines/data: loop below is unreachable, and decode_body/response_messages/tool_calls silently return nothing for SSE-recorded responses."
+    },
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns the entire first line and ignores self.threshold; single-line (JSON) tool results \u2014 the common case \u2014 are never actually truncated, so the context is not reclaimed while the change record still reports truncated: True. The prefix must be bounded by the threshold characters (the module states trigger and truncation prefix share the character unit)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B21": true,
+    "B22": true,
+    "B28": true,
+    "B29": true,
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 41924,
+    "output": 1046,
+    "reasoning": 36627,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 81389
+  },
+  "cost_usd": 0.025179,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"should_retry uses attempt <= max_attempts, so on the final allowed attempt it still returns True ('retry'); the loop then continues and exits without ever assigning final_status/final_headers/final_body, so Proxy.forward raises UnboundLocalError (500) whenever all buffered attempts fail retryably; the streaming path likewise wastes a backoff sleep and skips its terminal requests_total increment/log.\"}\n{\"file\": \"source/app/remediation/runaway.py\", \"line\": 73, \"explanation\": \"check() compares accumulated character count (_reasoning_chars) against token_threshold (a token budget). With ~4 chars/token it trips at roughly one quarter of the configured budget, aborting healthy reasoning streams far too early, and the verdict reports ~threshold/4 tokens while claiming the token_threshold was exceeded.\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() always folds in _speed_floor_deadline() without checking speed_floor_enabled (which verdict() does check), so with the speed floor disabled, streams trickling below min_speed_tps are still aborted early and then mislabeled as gap stalls.\"}\n{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"the window is sliced from the head of the buffer (self._buffer[:window_bytes]) instead of the tail, so the 'sliding' window never advances past the stream's first window_bytes characters: a loop that begins later in a long stream is never detected, and the check keeps evaluating stale text.\"}\n{\"file\": \"source/app/remediation/think.py\", \"line\": 78, \"explanation\": \"clean() applies guard_empty before relocate: content consisting only of a think tag is non-empty when guard_empty runs (no placeholder emitted), then relocate empties it, so the client receives an empty visible turn with no placeholder \u2014 exactly the case the floor exists to prevent. The order must be relocate first, then guard_empty (as the proxy does).\"}\n{\"file\": \"source/app/remediation/tool_call.py\", \"line\": 97, \"explanation\": \"open containers are closed outermost-first (iterating the stack bottom-to-top). For nested mixed containers, e.g. '{\\\"a\\\": [1', the repaired text is '{\\\"a\\\": [1}]' which fails json.loads, so a deterministically repairable truncation is flagged unfixable instead of being repaired. The loop must iterate reversed(stack) to close innermost-first.\"}\n{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"prefix is built from live.name ('records.jsonl-') but rotated files are named records-<timestamp>.jsonl (stems 'records-\u2026', per the module docstring and the _TIMESTAMP_RE format), so candidate.stem.startswith(prefix) rejects every rotated file: analysis silently sees only the live file and loses all history.\"}\n{\"file\": \"source/app/remediation/verdicts.py\", \"line\": 67, \"explanation\": \"abort_metric is 'runaway_reasoning_aborts_total' but telemetry registers the counter as 'runaway_aborts_total'; the proxy's increments land on an unregistered metric that render_prometheus never exposes, while runaway_aborts_total is always rendered as 0.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"uses status > 400 instead of >= 400, so an upstream 400 response (e.g. the context-window rejection carried in the body) falls through to the success path: the error body is discarded and the client receives a fabricated empty 200 chat.completion instead of the upstream error. pipeline.py and _attempt_outcome both use >= 400.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 153, \"explanation\": \"on JSONDecodeError the generator returns instead of falling through to the SSE parsing, so a raw SSE body (multiple 'data:' lines, not whole-string JSON) yields no objects; the splitlines/data: loop below is unreachable, and decode_body/response_messages/tool_calls silently return nothing for SSE-recorded responses.\"}\n{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns the entire first line and ignores self.threshold; single-line (JSON) tool results \u2014 the common case \u2014 are never actually truncated, so the context is not reclaimed while the change record still reports truncated: True. The prefix must be bounded by the threshold characters (the module states trigger and truncation prefix share the character unit).\"}\nDONE"
+}

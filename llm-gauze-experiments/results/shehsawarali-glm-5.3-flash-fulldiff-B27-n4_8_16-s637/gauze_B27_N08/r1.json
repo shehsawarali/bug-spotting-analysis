@@ -1,0 +1,83 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B27_N08",
+  "n": 8,
+  "K": 1,
+  "distractor_count": 7,
+  "clean": false,
+  "bug_ids": [
+    "B27"
+  ],
+  "staged_lines": 1676,
+  "staged_tokens_est": 15874,
+  "context_staged": {
+    "B27": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 8532525427102862581,
+  "presented_order": [
+    "source/app/remediation/retry.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/coast.py",
+    "source/app/config.py",
+    "source/app/remediation/base.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/__init__.py",
+    "source/app/analysis/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T02:00:53+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 18.7,
+  "prompt_chars": 72923,
+  "prompt_sha256": "37d4366688ff8bcc0e27b0d283910574a138c3d66430244d3a9240a878c4ac53",
+  "findings": [
+    {
+      "file": "source/app/remediation/coast.py",
+      "line": 121,
+      "explanation": "`dict(request_body)` is a shallow copy, so `body.get(\"messages\")` returns the same list object held by the original request body; the subsequent `messages.append(...)` calls mutate the caller's input request despite the documented pure/non-mutating contract, polluting the original body for later ladder rungs and recording."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B27": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 20860,
+    "output": 94,
+    "reasoning": 3326,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 24280
+  },
+  "cost_usd": 0.004839,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/coast.py\", \"line\": 121, \"explanation\": \"`dict(request_body)` is a shallow copy, so `body.get(\\\"messages\\\")` returns the same list object held by the original request body; the subsequent `messages.append(...)` calls mutate the caller's input request despite the documented pure/non-mutating contract, polluting the original body for later ladder rungs and recording.\"}\nDONE"
+}

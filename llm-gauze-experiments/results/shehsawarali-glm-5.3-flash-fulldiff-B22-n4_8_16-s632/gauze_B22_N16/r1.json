@@ -1,0 +1,104 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N16",
+  "n": 16,
+  "K": 1,
+  "distractor_count": 15,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 4262,
+  "staged_tokens_est": 41534,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7206610444295964738,
+  "presented_order": [
+    "source/app/analysis/classify.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/__init__.py",
+    "source/app/recorder.py",
+    "source/app/analysis/cli.py",
+    "source/app/main.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/proxy.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/config.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/runaway.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:37:29+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 148.8,
+  "prompt_chars": 188782,
+  "prompt_sha256": "538169bf6a3e551858c3787b087ec407a97d7a869f4dd640065bc82149d0526a",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 169,
+      "explanation": "_streaming_feature_enabled() omits settings.empty_stop_detection_enabled from its `any(...)` check, so if an operator enables only empty-stop detection (disabling loop/stall/runaway/extract/coast/think/tool-call features), chat completions are routed through the buffered forwarder and the EmptyStopPolicy rung can never trigger, silently disabling the feature."
+    },
+    {
+      "file": "source/app/remediation/verdicts.py",
+      "line": 67,
+      "explanation": "The runaway route's abort_metric is 'runaway_reasoning_aborts_total', but telemetry._METRICS registers the counter as 'runaway_aborts_total'. Since render_prometheus() only iterates registered metric names, runaway-reasoning abort increments land in an unregistered counter and are never exposed in the Prometheus output, while 'runaway_aborts_total' is always rendered as 0."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) is unguarded: for a chat-completions request with an empty or non-JSON body (which _ensure_stream, _apply_prompt_trim and _apply_overflow_guard all deliberately tolerate by passing the body through), json.loads raises JSONDecodeError that propagates out of forward(), turning the request into an unhandled 500 instead of forwarding it upstream for a proper client error."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 47405,
+    "output": 312,
+    "reasoning": 24847,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 74356
+  },
+  "cost_usd": 0.019744,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 169, \"explanation\": \"_streaming_feature_enabled() omits settings.empty_stop_detection_enabled from its `any(...)` check, so if an operator enables only empty-stop detection (disabling loop/stall/runaway/extract/coast/think/tool-call features), chat completions are routed through the buffered forwarder and the EmptyStopPolicy rung can never trigger, silently disabling the feature.\"}\n{\"file\": \"source/app/remediation/verdicts.py\", \"line\": 67, \"explanation\": \"The runaway route's abort_metric is 'runaway_reasoning_aborts_total', but telemetry._METRICS registers the counter as 'runaway_aborts_total'. Since render_prometheus() only iterates registered metric names, runaway-reasoning abort increments land in an unregistered counter and are never exposed in the Prometheus output, while 'runaway_aborts_total' is always rendered as 0.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) is unguarded: for a chat-completions request with an empty or non-JSON body (which _ensure_stream, _apply_prompt_trim and _apply_overflow_guard all deliberately tolerate by passing the body through), json.loads raises JSONDecodeError that propagates out of forward(), turning the request into an unhandled 500 instead of forwarding it upstream for a proper client error.\"}\nDONE"
+}

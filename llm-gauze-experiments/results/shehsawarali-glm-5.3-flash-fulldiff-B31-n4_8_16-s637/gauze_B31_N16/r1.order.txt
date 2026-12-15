@@ -1,0 +1,16 @@
+source/app/analysis/pipeline.py
+source/app/remediation/context.py
+source/app/remediation/__init__.py
+source/app/remediation/deadlines.py
+source/app/analysis/filters.py
+source/app/remediation/extract.py
+source/app/telemetry.py
+source/app/remediation/loop.py
+source/app/analysis/classify.py
+source/app/analysis/reader.py
+source/app/remediation/coast.py
+source/app/config.py
+source/app/remediation/prompt_trim.py
+source/app/pipeline.py
+source/app/config_docs.py
+source/app/remediation/base.py

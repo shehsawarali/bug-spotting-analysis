@@ -1,0 +1,87 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N04",
+  "n": 4,
+  "K": 1,
+  "distractor_count": 3,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 2195,
+  "staged_tokens_est": 21199,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2037829162355445062,
+  "presented_order": [
+    "source/app/remediation/verdicts.py",
+    "source/app/analysis/cli.py",
+    "source/app/proxy.py",
+    "source/app/analysis/classify.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T01:24:06+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 166.1,
+  "prompt_chars": 97497,
+  "prompt_sha256": "8c5e4e1f14dea50b8d4f0f876075feca0523d193baafd8eb15d02e0c988af255",
+  "findings": [
+    {
+      "file": "source/app/remediation/verdicts.py",
+      "line": 57,
+      "explanation": "The STALLED route's outcome label is \"stall_aborted\", but the stable outcome vocabulary declared in classify.py's ABORT_OUTCOMES (line 23) is \"stalled\". The proxy records and emits this label verbatim for stall aborts (proxy.py lines 1091/1106), so stall-abort records and requests_total telemetry carry \"stall_aborted\", which matches neither ATTEMPT_OUTCOMES nor ABORT_OUTCOMES \u2014 any consumer classifying/grouping by ABORT_OUTCOMES will never recognize a stall abort."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "For a chat-completions request whose body is not valid JSON, _ensure_stream (lines 186-189) deliberately tolerates unparseable bodies by passing them through unchanged, but the very next statement `request_payload = json.loads(current_body)` raises an unhandled JSONDecodeError. The request crashes with a 500 instead of being forwarded upstream (the buffered path forwards such bodies and returns the upstream's error response)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 25928,
+    "output": 255,
+    "reasoning": 30108,
+    "cache_read": 0,
+    "cache_write": 0,
+    "peak_context": 56291
+  },
+  "cost_usd": 0.019071,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/verdicts.py\", \"line\": 57, \"explanation\": \"The STALLED route's outcome label is \\\"stall_aborted\\\", but the stable outcome vocabulary declared in classify.py's ABORT_OUTCOMES (line 23) is \\\"stalled\\\". The proxy records and emits this label verbatim for stall aborts (proxy.py lines 1091/1106), so stall-abort records and requests_total telemetry carry \\\"stall_aborted\\\", which matches neither ATTEMPT_OUTCOMES nor ABORT_OUTCOMES \u2014 any consumer classifying/grouping by ABORT_OUTCOMES will never recognize a stall abort.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"For a chat-completions request whose body is not valid JSON, _ensure_stream (lines 186-189) deliberately tolerates unparseable bodies by passing them through unchanged, but the very next statement `request_payload = json.loads(current_body)` raises an unhandled JSONDecodeError. The request crashes with a 500 instead of being forwarded upstream (the buffered path forwards such bodies and returns the upstream's error response).\"}\nDONE"
+}
