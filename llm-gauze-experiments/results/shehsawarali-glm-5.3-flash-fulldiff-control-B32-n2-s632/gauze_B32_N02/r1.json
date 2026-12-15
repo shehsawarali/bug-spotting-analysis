@@ -1,0 +1,87 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B32_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B32"
+  ],
+  "staged_lines": 1820,
+  "staged_tokens_est": 17875,
+  "context_staged": {
+    "B32": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6058089911729240532,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/analysis/cli.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:19:29+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 85.3,
+  "prompt_chars": 82388,
+  "prompt_sha256": "b50d03e58b8c663a27118dcfeb0ef353eb14853cab7a668cc471d820e446ec8f",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The streaming path treats HTTP error statuses with `status > 400`, so an upstream 400 response falls through to the success path: `_stream_once` returns an empty turn and `_finalize_success` answers the client with 200 and an empty assistant message (or a bare `data: [DONE]` SSE stream) while recording outcome \"success\". The buffered path correctly uses `status >= 400` (line 147), so only the streaming path misclassifies 400 responses."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`request_payload = json.loads(current_body)` is unguarded, but `current_body` can be empty or malformed JSON on the first iteration (the entry condition in `forward` only checks the path, and `_ensure_stream` at lines 843/859 explicitly tolerates empty/invalid bodies by returning `b'{\"stream\": true}'` or the raw bytes). An empty or non-JSON POST to a chat-completions path raises an unhandled JSONDecodeError (500) here, whereas the buffered path would forward such a body upstream."
+    },
+    {
+      "file": "source/app/analysis/cli.py",
+      "line": 78,
+      "explanation": "For digest options whose annotation is not in `_OPTION_TYPES` (e.g. `str`), `_validate_option` returns the value produced by `_parse_value`, which coerces text to bool/int/float. So `digest <name> opt=true` passes `True`, and `opt=5` passes the int `5`, to a parameter annotated `str`, causing wrong results or type errors (e.g. `AttributeError` on `.upper()`/`.startswith()`) inside the digest function; the raw text should be passed for string annotations."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 20169,
+    "output": 399,
+    "reasoning": 15419,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 37779
+  },
+  "cost_usd": 0.010988,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The streaming path treats HTTP error statuses with `status > 400`, so an upstream 400 response falls through to the success path: `_stream_once` returns an empty turn and `_finalize_success` answers the client with 200 and an empty assistant message (or a bare `data: [DONE]` SSE stream) while recording outcome \\\"success\\\". The buffered path correctly uses `status >= 400` (line 147), so only the streaming path misclassifies 400 responses.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`request_payload = json.loads(current_body)` is unguarded, but `current_body` can be empty or malformed JSON on the first iteration (the entry condition in `forward` only checks the path, and `_ensure_stream` at lines 843/859 explicitly tolerates empty/invalid bodies by returning `b'{\\\"stream\\\": true}'` or the raw bytes). An empty or non-JSON POST to a chat-completions path raises an unhandled JSONDecodeError (500) here, whereas the buffered path would forward such a body upstream.\"}\n{\"file\": \"source/app/analysis/cli.py\", \"line\": 78, \"explanation\": \"For digest options whose annotation is not in `_OPTION_TYPES` (e.g. `str`), `_validate_option` returns the value produced by `_parse_value`, which coerces text to bool/int/float. So `digest <name> opt=true` passes `True`, and `opt=5` passes the int `5`, to a parameter annotated `str`, causing wrong results or type errors (e.g. `AttributeError` on `.upper()`/`.startswith()`) inside the digest function; the raw text should be passed for string annotations.\"}\nDONE"
+}

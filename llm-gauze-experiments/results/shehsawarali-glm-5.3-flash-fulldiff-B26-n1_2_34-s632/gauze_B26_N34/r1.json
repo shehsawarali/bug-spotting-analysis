@@ -1,0 +1,121 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B26_N34",
+  "n": 34,
+  "K": 1,
+  "distractor_count": 33,
+  "clean": false,
+  "bug_ids": [
+    "B26"
+  ],
+  "staged_lines": 7799,
+  "staged_tokens_est": 74086,
+  "context_staged": {
+    "B26": [
+      "source/app/remediation/empty_stop.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 9384788794228764881,
+  "presented_order": [
+    "source/app/analysis/__init__.py",
+    "source/app/__init__.py",
+    "source/app/analysis/projection.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/main.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/extract.py",
+    "source/app/analysis/filters.py",
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/__init__.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/telemetry.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/recorder.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/loop.py",
+    "source/app/analysis/cli.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/retry.py",
+    "source/app/config.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/empty_stop.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:21:55+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 192.4,
+  "prompt_chars": 336182,
+  "prompt_sha256": "617d35e623155a06a777e550dfb35d0f2c19eb686acb12cfe05a35d4b94b8bed",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 871,
+      "explanation": "token_counts() returns (reasoning_tokens, text_tokens) but this unpacks it as (text_tokens, reasoning_tokens), swapping the values stored on Turn. EmptyStopPolicy.should_nudge requires reasoning_tokens > 0 and text_tokens == 0, so with the values swapped the silent-empty-stop fingerprint can never match and the empty-stop remediation rung never fires."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) unconditionally parses the request body on every ladder iteration, but an empty or non-JSON body can reach here (the surrounding helpers _ensure_stream, _apply_prompt_trim and _apply_overflow_guard all deliberately tolerate such bodies and pass the original bytes through); json.loads(b\"\") raises JSONDecodeError, so a chat-completion request with an empty/invalid body crashes with an unhandled 500 instead of a client error."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 127,
+      "explanation": "_attempt_count only counts kind-'attempt' records, but on the streaming path the successful final attempt is recorded as kind 'final' (_finalize_success always adds rounds/remediation_seconds/remediation_exhausted, making is_final true and is_attempt false). So for any request that failed then succeeded, attempts are undercounted by one and 'retries' (attempts - 1) is wrong: e.g. one failed attempt followed by success reports retries=0, which drops the request from the stuck digest's request list and buckets it as 0 retries in endpoint's retry_distribution."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B26": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 84655,
+    "output": 384,
+    "reasoning": 33202,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 120033
+  },
+  "cost_usd": 0.029545,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 871, \"explanation\": \"token_counts() returns (reasoning_tokens, text_tokens) but this unpacks it as (text_tokens, reasoning_tokens), swapping the values stored on Turn. EmptyStopPolicy.should_nudge requires reasoning_tokens > 0 and text_tokens == 0, so with the values swapped the silent-empty-stop fingerprint can never match and the empty-stop remediation rung never fires.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) unconditionally parses the request body on every ladder iteration, but an empty or non-JSON body can reach here (the surrounding helpers _ensure_stream, _apply_prompt_trim and _apply_overflow_guard all deliberately tolerate such bodies and pass the original bytes through); json.loads(b\\\"\\\") raises JSONDecodeError, so a chat-completion request with an empty/invalid body crashes with an unhandled 500 instead of a client error.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 127, \"explanation\": \"_attempt_count only counts kind-'attempt' records, but on the streaming path the successful final attempt is recorded as kind 'final' (_finalize_success always adds rounds/remediation_seconds/remediation_exhausted, making is_final true and is_attempt false). So for any request that failed then succeeded, attempts are undercounted by one and 'retries' (attempts - 1) is wrong: e.g. one failed attempt followed by success reports retries=0, which drops the request from the stuck digest's request list and buckets it as 0 retries in endpoint's retry_distribution.\"}\nDONE"
+}

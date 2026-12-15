@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B20_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B20"
+  ],
+  "staged_lines": 1903,
+  "staged_tokens_est": 19087,
+  "context_staged": {
+    "B20": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 10603866697531228605,
+  "presented_order": [
+    "source/app/pipeline.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:47:48+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 165.4,
+  "prompt_chars": 87645,
+  "prompt_sha256": "870a1a14ff3b41928069672c73379225bad5bc2f3a43621b91568c928ebd8001",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 858,
+      "explanation": "request_payload = json.loads(current_body) raises an unhandled json.JSONDecodeError when the request body is empty or malformed JSON on a chat-completions path. The code explicitly anticipates such bodies elsewhere (_ensure_stream returns b'{\"stream\": true}' for an empty body and passes invalid JSON through unchanged; _client_wants_stream/_apply_overflow_guard guard the decode), so an empty/invalid body reaches this loop when any streaming feature is enabled, and the unguarded json.loads crashes the request with an unhandled exception instead of yielding a response."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B20": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 21083,
+    "output": 139,
+    "reasoning": 30273,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 53287
+  },
+  "cost_usd": 0.018422,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 858, \"explanation\": \"request_payload = json.loads(current_body) raises an unhandled json.JSONDecodeError when the request body is empty or malformed JSON on a chat-completions path. The code explicitly anticipates such bodies elsewhere (_ensure_stream returns b'{\\\"stream\\\": true}' for an empty body and passes invalid JSON through unchanged; _client_wants_stream/_apply_overflow_guard guard the decode), so an empty/invalid body reaches this loop when any streaming feature is enabled, and the unguarded json.loads crashes the request with an unhandled exception instead of yielding a response.\"}\nDONE"
+}

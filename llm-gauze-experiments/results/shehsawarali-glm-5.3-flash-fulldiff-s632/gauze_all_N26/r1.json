@@ -1,0 +1,194 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N26",
+  "n": 26,
+  "K": 14,
+  "distractor_count": 12,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B16",
+    "B17",
+    "B18",
+    "B21",
+    "B22",
+    "B28",
+    "B29",
+    "B32"
+  ],
+  "staged_lines": 6370,
+  "staged_tokens_est": 60827,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B16": [],
+    "B17": [],
+    "B18": [
+      "source/app/config.py"
+    ],
+    "B21": [
+      "source/app/config.py"
+    ],
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ],
+    "B28": [],
+    "B29": [],
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 0,
+  "first_files": "",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 3945581905950041246,
+  "presented_order": [
+    "source/app/remediation/think.py",
+    "source/app/config.py",
+    "source/app/remediation/runaway.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/overflow.py",
+    "source/app/telemetry.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/__init__.py",
+    "source/app/analysis/__init__.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/main.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/proxy.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/coast.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/verdicts.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:20:27+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 155.4,
+  "prompt_chars": 276109,
+  "prompt_sha256": "35409b72516890afae0aa285cebb4dedddf55f64fab2d0122654c0705d769272",
+  "findings": [
+    {
+      "file": "source/app/remediation/think.py",
+      "line": 78,
+      "explanation": "clean() applies guard_empty before relocate: a turn whose content is only a think tag (e.g. '<think>...</think>') passes the emptiness check, then relocation strips the tag leaving content empty with non-empty reasoning, so no placeholder is emitted and the client still receives an empty visible turn \u2014 the exact case the guard exists to prevent. Relocation must run before the placeholder floor."
+    },
+    {
+      "file": "source/app/remediation/runaway.py",
+      "line": 73,
+      "explanation": "check() compares _reasoning_chars (a character count) against token_threshold (a token budget, default 2000 tokens). The detector trips after ~2000 characters (~500 tokens at the class's own 4 chars/token), i.e. at 1/4 of the configured budget, causing premature runaway aborts/nudges. It should compare self.reasoning_tokens (chars / CHARS_PER_TOKEN) against the threshold."
+    },
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 64,
+      "explanation": "matches() lowercases the markers but not the text being searched, so the documented case-insensitive matching is broken: an upstream body/exception like 'Context length exceeded' never matches marker 'context length exceeded'. A non-retryable context-window overflow is then misclassified as retryable and retried until attempts are exhausted."
+    },
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "_check_window slices self._buffer[:self.window_bytes], taking the oldest window_bytes characters, not the most recent as the docstring states. Once the buffer exceeds the window size, the examined text is frozen at the start of the stream, so a loop that begins after the first window of genuine varied output is never detected during streaming (the window never slides)."
+    },
+    {
+      "file": "source/app/remediation/tool_call.py",
+      "line": 97,
+      "explanation": "The loop 'for opener in stack' iterates the opener stack outermost-first, closing outer containers before inner ones, contradicting the 'innermost-first' comment. For a nested truncation like '{\"a\": [1, 2' it produces '{\"a\": [1, 2}]' which fails json.loads, so _try_repair_arguments returns None and a deterministically repairable truncation is flagged as unfixable instead of being repaired."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() unconditionally min()'s in _speed_floor_deadline() without checking speed_floor_enabled, so setting stall_speed_floor_enabled=False does not disable the minimum-speed floor: streams are still aborted early by the floor, and the resulting verdict() (which does check the flag) mislabels the abort as a gap stall."
+    },
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "should_retry uses 'attempt <= self.max_attempts', allowing a retry after the final attempt. When the last attempt fails retryably, _retry_decision sleeps and returns \"retry\"; in Proxy.forward's buffered loop the 'continue' then exhausts the range, leaving final_status/final_headers/final_body unassigned, and line 781 raises UnboundLocalError (500 instead of the 502/upstream response), plus a wasted backoff sleep. Should be 'attempt < self.max_attempts'."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "'status is not None and status > 400' misses an exactly-400 upstream response: the streaming pipeline reads the error body for status >= 400 and returns it, but here a 400 falls through to the success path, where the empty turn is finalised into a 200 chat.completion (empty or placeholder content, or an empty SSE stream) \u2014 the upstream error is never forwarded and the record is written with outcome 'success'. Should be 'status >= 400'."
+    },
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns the entire first line with no cap at self.threshold, so a tool result that is one long line (common for JSON results) is forwarded in full with only the warning prepended. The documented behaviour ('first line, capped at the threshold') never reclaims context for such messages, while the change record still reports truncated=True."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B21": true,
+    "B22": true,
+    "B28": true,
+    "B29": true,
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 69356,
+    "output": 1000,
+    "reasoning": 23937,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 96085
+  },
+  "cost_usd": 0.022926,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/think.py\", \"line\": 78, \"explanation\": \"clean() applies guard_empty before relocate: a turn whose content is only a think tag (e.g. '<think>...</think>') passes the emptiness check, then relocation strips the tag leaving content empty with non-empty reasoning, so no placeholder is emitted and the client still receives an empty visible turn \u2014 the exact case the guard exists to prevent. Relocation must run before the placeholder floor.\"}\n{\"file\": \"source/app/remediation/runaway.py\", \"line\": 73, \"explanation\": \"check() compares _reasoning_chars (a character count) against token_threshold (a token budget, default 2000 tokens). The detector trips after ~2000 characters (~500 tokens at the class's own 4 chars/token), i.e. at 1/4 of the configured budget, causing premature runaway aborts/nudges. It should compare self.reasoning_tokens (chars / CHARS_PER_TOKEN) against the threshold.\"}\n{\"file\": \"source/app/remediation/context.py\", \"line\": 64, \"explanation\": \"matches() lowercases the markers but not the text being searched, so the documented case-insensitive matching is broken: an upstream body/exception like 'Context length exceeded' never matches marker 'context length exceeded'. A non-retryable context-window overflow is then misclassified as retryable and retried until attempts are exhausted.\"}\n{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"_check_window slices self._buffer[:self.window_bytes], taking the oldest window_bytes characters, not the most recent as the docstring states. Once the buffer exceeds the window size, the examined text is frozen at the start of the stream, so a loop that begins after the first window of genuine varied output is never detected during streaming (the window never slides).\"}\n{\"file\": \"source/app/remediation/tool_call.py\", \"line\": 97, \"explanation\": \"The loop 'for opener in stack' iterates the opener stack outermost-first, closing outer containers before inner ones, contradicting the 'innermost-first' comment. For a nested truncation like '{\\\"a\\\": [1, 2' it produces '{\\\"a\\\": [1, 2}]' which fails json.loads, so _try_repair_arguments returns None and a deterministically repairable truncation is flagged as unfixable instead of being repaired.\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() unconditionally min()'s in _speed_floor_deadline() without checking speed_floor_enabled, so setting stall_speed_floor_enabled=False does not disable the minimum-speed floor: streams are still aborted early by the floor, and the resulting verdict() (which does check the flag) mislabels the abort as a gap stall.\"}\n{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"should_retry uses 'attempt <= self.max_attempts', allowing a retry after the final attempt. When the last attempt fails retryably, _retry_decision sleeps and returns \\\"retry\\\"; in Proxy.forward's buffered loop the 'continue' then exhausts the range, leaving final_status/final_headers/final_body unassigned, and line 781 raises UnboundLocalError (500 instead of the 502/upstream response), plus a wasted backoff sleep. Should be 'attempt < self.max_attempts'.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"'status is not None and status > 400' misses an exactly-400 upstream response: the streaming pipeline reads the error body for status >= 400 and returns it, but here a 400 falls through to the success path, where the empty turn is finalised into a 200 chat.completion (empty or placeholder content, or an empty SSE stream) \u2014 the upstream error is never forwarded and the record is written with outcome 'success'. Should be 'status >= 400'.\"}\n{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns the entire first line with no cap at self.threshold, so a tool result that is one long line (common for JSON results) is forwarded in full with only the warning prepended. The documented behaviour ('first line, capped at the threshold') never reclaims context for such messages, while the change record still reports truncated=True.\"}\nDONE"
+}

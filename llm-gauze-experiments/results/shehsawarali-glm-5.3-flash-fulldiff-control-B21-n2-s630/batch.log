@@ -1,0 +1,4 @@
+agent 'reviewer' from /Users/shehsawarali/Downloads/bug-spotting-analysis/llm-gauze-experiments/env-setup/opencode.fulldiff.json; model opencode/glm-5.3-flash
+[1/1] gauze_B21_N02 r1 attempt 1 ...
+    ok: 2 findings, bug lines shown 1/1, 61.2s
+results in /Users/shehsawarali/Downloads/bug-spotting-analysis/llm-gauze-experiments/results/shehsawarali-glm-5.3-flash-fulldiff-control-B21-n2-s630

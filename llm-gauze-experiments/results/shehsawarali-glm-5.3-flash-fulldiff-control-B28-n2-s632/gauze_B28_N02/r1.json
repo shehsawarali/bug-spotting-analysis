@@ -1,0 +1,77 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B28_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B28"
+  ],
+  "staged_lines": 218,
+  "staged_tokens_est": 2013,
+  "context_staged": {
+    "B28": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 4113792220926295677,
+  "presented_order": [
+    "source/app/remediation/context.py",
+    "source/app/analysis/reader.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:18:18+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 25.7,
+  "prompt_chars": 10416,
+  "prompt_sha256": "97ad811e686564d453390a1784126aed0e7e9c2ba6800b358a24fe2a1e5928e1",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "The rotated-file prefix is built from the live file's full name (`records.jsonl-`), but the module docstring says rotated files are named `records-20260821-175741.jsonl` (stem `records-20260821-175741`). Such stems start with `records-`, not `records.jsonl-`, so the `candidate.stem.startswith(prefix)` check at line 68 filters out every rotated file; only the live file is ever read, silently dropping all history from the analysis."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B28": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 2778,
+    "output": 136,
+    "reasoning": 4602,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 9308
+  },
+  "cost_usd": 0.002839,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"The rotated-file prefix is built from the live file's full name (`records.jsonl-`), but the module docstring says rotated files are named `records-20260821-175741.jsonl` (stem `records-20260821-175741`). Such stems start with `records-`, not `records.jsonl-`, so the `candidate.stem.startswith(prefix)` check at line 68 filters out every rotated file; only the live file is ever read, silently dropping all history from the analysis.\"}\nDONE"
+}

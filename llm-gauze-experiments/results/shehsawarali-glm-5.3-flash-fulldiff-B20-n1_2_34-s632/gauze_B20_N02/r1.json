@@ -1,0 +1,84 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B20_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B20"
+  ],
+  "staged_lines": 1903,
+  "staged_tokens_est": 19087,
+  "context_staged": {
+    "B20": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 4133512993967994860,
+  "presented_order": [
+    "source/app/pipeline.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:09:42+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 198.9,
+  "prompt_chars": 87645,
+  "prompt_sha256": "870a1a14ff3b41928069672c73379225bad5bc2f3a43621b91568c928ebd8001",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 858,
+      "explanation": "request_payload = json.loads(current_body) raises an unhandled json.JSONDecodeError when the client sends a malformed or non-object JSON body to a chat-completions path while any streaming feature is enabled. Every other body parser in the module (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard) deliberately tolerates invalid JSON and forwards the body verbatim so the upstream can reject it, but here the proxy crashes with an unhandled exception (HTTP 500, nothing recorded) before the request is even sent upstream."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 880,
+      "explanation": "The remediation ladder is consulted for every result, including terminal non-verdict results from _stream_once (HTTP error, transport failure, context-window). Those _StreamResults carry default success-shaped fields (empty content/reasoning/tool_calls and finish_reason 'stop'), so the Turn built from them is indistinguishable from a silent empty model stop. Content-keyed rungs \u2014 notably empty_stop, whose trigger is exactly an empty turn with finish_reason 'stop' \u2014 fire on an upstream failure: the proxy re-submits a modified request (appending a re-prompt nudge, and even making a context-window overflow larger) and records bogus remediation passes instead of returning the upstream error response. Only verdict-carrying results (loop_retry/runaway) need the ladder; failure results should be returned before this consultation."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B20": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 21081,
+    "output": 329,
+    "reasoning": 36677,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 59879
+  },
+  "cost_usd": 0.021719,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 858, \"explanation\": \"request_payload = json.loads(current_body) raises an unhandled json.JSONDecodeError when the client sends a malformed or non-object JSON body to a chat-completions path while any streaming feature is enabled. Every other body parser in the module (_ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard) deliberately tolerates invalid JSON and forwards the body verbatim so the upstream can reject it, but here the proxy crashes with an unhandled exception (HTTP 500, nothing recorded) before the request is even sent upstream.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 880, \"explanation\": \"The remediation ladder is consulted for every result, including terminal non-verdict results from _stream_once (HTTP error, transport failure, context-window). Those _StreamResults carry default success-shaped fields (empty content/reasoning/tool_calls and finish_reason 'stop'), so the Turn built from them is indistinguishable from a silent empty model stop. Content-keyed rungs \u2014 notably empty_stop, whose trigger is exactly an empty turn with finish_reason 'stop' \u2014 fire on an upstream failure: the proxy re-submits a modified request (appending a re-prompt nudge, and even making a context-window overflow larger) and records bogus remediation passes instead of returning the upstream error response. Only verdict-carrying results (loop_retry/runaway) need the ladder; failure results should be returned before this consultation.\"}\nDONE"
+}

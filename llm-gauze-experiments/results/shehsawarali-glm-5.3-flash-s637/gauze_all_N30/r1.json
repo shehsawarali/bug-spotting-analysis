@@ -1,0 +1,257 @@
+{
+  "mode": "agentic",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N30",
+  "n": 30,
+  "K": 14,
+  "distractor_count": 16,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B16",
+    "B17",
+    "B18",
+    "B21",
+    "B22",
+    "B28",
+    "B29",
+    "B32"
+  ],
+  "staged_lines": 6011,
+  "staged_tokens_est": 57233,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B16": [],
+    "B17": [],
+    "B18": [],
+    "B21": [],
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ],
+    "B28": [
+      "source/app/recorder.py"
+    ],
+    "B29": [],
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 0,
+  "first_files": "",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15250096920180857813,
+  "presented_order": [
+    "source/app/remediation/loop.py",
+    "source/app/telemetry.py",
+    "source/app/pipeline.py",
+    "source/app/recorder.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/stall.py",
+    "source/app/analysis/classify.py",
+    "source/app/__init__.py",
+    "source/app/analysis/filters.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/reader.py",
+    "source/app/proxy.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/think.py",
+    "source/app/analysis/__init__.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/analysis/projection.py",
+    "source/app/remediation/__init__.py",
+    "source/app/main.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/extract.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:30:29+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 254.3,
+  "prompt_chars": 1130,
+  "prompt_sha256": "87045a0ac6f188c5aeb46054070a08052ecf0f5802e14a74564817001dba1fd3",
+  "findings": [
+    {
+      "file": "source/app/pipeline.py",
+      "line": 80,
+      "explanation": "_merge_meta's contract is to merge only non-None fields, but it assigns every value unconditionally, so any chunk arriving after the finish_reason chunk (e.g. OpenAI/LiteLLM's trailing usage-only chunk with empty choices, which is how usage reaches meta for the empty-stop rung) resets meta['finish_reason'] (and role/id/model) to None. _classify_length then never sees finish_reason=='length', so length-exhaustion loop/runaway verdicts never fire, and the reconstructed response reports finish_reason 'stop' instead of 'length'."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) is unguarded: for a chat-completions request whose body is empty or not valid JSON (which _ensure_stream, _client_wants_stream, prompt-trim and the overflow guard all tolerate and pass through), this raises an unhandled JSONDecodeError (500). A JSON body that parses to a non-dict (e.g. a list) flows on to step.applies() where CoastPolicy.applies calls request_body.get('tools'), raising AttributeError. The buffered path forwards such bodies and passes the upstream error back instead of crashing."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The streaming path treats an upstream HTTP error as an error only when status > 400, so a 400 response falls through to the success branch: the turn is finalised as success and the client receives HTTP 200 with an empty assistant message (or an empty SSE stream) instead of the upstream's 400 error body. The buffered path correctly uses status < 400 (line 777), and the pipeline itself marks status >= 400 as an error body."
+    },
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "Off-by-one: attempt is the just-failed attempt number and max_attempts is the total attempt budget, but 'attempt <= self.max_attempts' returns True after the final attempt, ordering one more retry. In Proxy.forward's buffered loop every attempt can then exit via 'continue' without ever assigning final_status/final_headers/final_body, so after all max_attempts attempts fail retryably (e.g. upstream down) the code after the loop hits an UnboundLocalError (500) instead of returning the intended 502 upstream-failure response."
+    },
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 64,
+      "explanation": "matches() lowercases the markers at construction but never lowercases the incoming text, so matching is case-sensitive despite the documented 'matched case-insensitively' contract. A capitalized upstream overflow message (e.g. 'Context length exceeded' or 'Input is too long') is not recognized, the detector defers to the fallback, and the doomed oversized request is retried retry_max_attempts times before returning a generic 502 \u2014 exactly the behavior this detector exists to prevent."
+    },
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "_check_window slices self._buffer[:self.window_bytes], taking the oldest prefix, while the docstrings specify the 'most recent window_bytes' / a 'sliding byte window'. Once the buffer exceeds the window size the checked window is permanently frozen on the first 32 KB, so a loop that starts after the first window of varied output is never detected (the stale prefix's compression ratio stays normal), and the buffer grows without bound. Should be self._buffer[-self.window_bytes:]."
+    },
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns content.split('\n', 1)[0] with no cap at the threshold, so a single-line oversized tool result (e.g. one huge line of minified JSON, the common case) is 'truncated' to its entire original content plus the warning. The context is not reclaimed and the content actually grows, while the change record still reports truncated: True, defeating the guard's documented purpose of a bounded prefix."
+    },
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() always applies the speed floor via min(gap_deadline, self._speed_floor_deadline()) without consulting self.speed_floor_enabled, so setting stall_speed_floor_enabled=False does not disable the floor: a slow-but-alive stream (below min_speed_tps but within the gap window) is still declared stalled at first_token + speed_window_seconds and aborted, with the verdict mislabeled as a gap stall."
+    },
+    {
+      "file": "source/app/telemetry.py",
+      "line": 160,
+      "explanation": "render_prometheus emits each latency bucket's own count (observe_latency increments exactly one bucket per sample) instead of the cumulative count of all samples <= le that the Prometheus histogram format requires. The exposed upstream_latency_seconds_bucket series therefore under-report (e.g. a 0.5s sample appears only under le=\"1\" and as 0 under le=\"5\"..le=\"600\"), so any Prometheus consumer computing rates/quantiles gets wrong results."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [
+    "/var/folders/zm/44gdb_q54j72r5zwvmdcg4dh0000gn/T/oc-deh343kv/opencode/tool-output/tool_276a9e676001TntjGZgrZaGtGg",
+    "source/app/proxy.py",
+    "source/app/config.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/main.py",
+    "source/app/remediation/__init__.py",
+    "scripts/generate_config.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/projection.py",
+    "source/app/analysis/__init__.py",
+    "source/app/analysis/digests.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/prompt_trim.py"
+  ],
+  "diff_output_truncated": true,
+  "diff_order_calls": [
+    [
+      "source/app/remediation/coast.py",
+      "source/app/remediation/overflow.py",
+      "source/app/remediation/context.py",
+      "source/app/remediation/prompt_trim.py",
+      "source/app/analysis/reader.py",
+      "source/app/proxy.py"
+    ]
+  ],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B21": true,
+    "B22": true,
+    "B28": true,
+    "B29": true,
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/extract.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/__init__.py",
+    "source/app/analysis/__init__.py",
+    "source/app/remediation/retry.py",
+    "source/app/main.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/projection.py"
+  ],
+  "bug_files_read": [
+    "source/app/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/verdicts.py"
+  ],
+  "ran_git_diff": true,
+  "tool_calls": 37,
+  "denied_tool_calls": 2,
+  "tokens": {
+    "input": 148765,
+    "output": 2954,
+    "reasoning": 38356,
+    "cache_read": 1422064,
+    "cache_write": 0,
+    "peak_context": 155352
+  },
+  "cost_usd": 0.085632,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/pipeline.py\", \"line\": 80, \"explanation\": \"_merge_meta's contract is to merge only non-None fields, but it assigns every value unconditionally, so any chunk arriving after the finish_reason chunk (e.g. OpenAI/LiteLLM's trailing usage-only chunk with empty choices, which is how usage reaches meta for the empty-stop rung) resets meta['finish_reason'] (and role/id/model) to None. _classify_length then never sees finish_reason=='length', so length-exhaustion loop/runaway verdicts never fire, and the reconstructed response reports finish_reason 'stop' instead of 'length'.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) is unguarded: for a chat-completions request whose body is empty or not valid JSON (which _ensure_stream, _client_wants_stream, prompt-trim and the overflow guard all tolerate and pass through), this raises an unhandled JSONDecodeError (500). A JSON body that parses to a non-dict (e.g. a list) flows on to step.applies() where CoastPolicy.applies calls request_body.get('tools'), raising AttributeError. The buffered path forwards such bodies and passes the upstream error back instead of crashing.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The streaming path treats an upstream HTTP error as an error only when status > 400, so a 400 response falls through to the success branch: the turn is finalised as success and the client receives HTTP 200 with an empty assistant message (or an empty SSE stream) instead of the upstream's 400 error body. The buffered path correctly uses status < 400 (line 777), and the pipeline itself marks status >= 400 as an error body.\"}\n{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"Off-by-one: attempt is the just-failed attempt number and max_attempts is the total attempt budget, but 'attempt <= self.max_attempts' returns True after the final attempt, ordering one more retry. In Proxy.forward's buffered loop every attempt can then exit via 'continue' without ever assigning final_status/final_headers/final_body, so after all max_attempts attempts fail retryably (e.g. upstream down) the code after the loop hits an UnboundLocalError (500) instead of returning the intended 502 upstream-failure response.\"}\n{\"file\": \"source/app/remediation/context.py\", \"line\": 64, \"explanation\": \"matches() lowercases the markers at construction but never lowercases the incoming text, so matching is case-sensitive despite the documented 'matched case-insensitively' contract. A capitalized upstream overflow message (e.g. 'Context length exceeded' or 'Input is too long') is not recognized, the detector defers to the fallback, and the doomed oversized request is retried retry_max_attempts times before returning a generic 502 \u2014 exactly the behavior this detector exists to prevent.\"}\n{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"_check_window slices self._buffer[:self.window_bytes], taking the oldest prefix, while the docstrings specify the 'most recent window_bytes' / a 'sliding byte window'. Once the buffer exceeds the window size the checked window is permanently frozen on the first 32 KB, so a loop that starts after the first window of varied output is never detected (the stale prefix's compression ratio stays normal), and the buffer grows without bound. Should be self._buffer[-self.window_bytes:].\"}\n{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns content.split('\\n', 1)[0] with no cap at the threshold, so a single-line oversized tool result (e.g. one huge line of minified JSON, the common case) is 'truncated' to its entire original content plus the warning. The context is not reclaimed and the content actually grows, while the change record still reports truncated: True, defeating the guard's documented purpose of a bounded prefix.\"}\n{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() always applies the speed floor via min(gap_deadline, self._speed_floor_deadline()) without consulting self.speed_floor_enabled, so setting stall_speed_floor_enabled=False does not disable the floor: a slow-but-alive stream (below min_speed_tps but within the gap window) is still declared stalled at first_token + speed_window_seconds and aborted, with the verdict mislabeled as a gap stall.\"}\n{\"file\": \"source/app/telemetry.py\", \"line\": 160, \"explanation\": \"render_prometheus emits each latency bucket's own count (observe_latency increments exactly one bucket per sample) instead of the cumulative count of all samples <= le that the Prometheus histogram format requires. The exposed upstream_latency_seconds_bucket series therefore under-report (e.g. a 0.5s sample appears only under le=\\\"1\\\" and as 0 under le=\\\"5\\\"..le=\\\"600\\\"), so any Prometheus consumer computing rates/quantiles gets wrong results.\"}\nDONE"
+}

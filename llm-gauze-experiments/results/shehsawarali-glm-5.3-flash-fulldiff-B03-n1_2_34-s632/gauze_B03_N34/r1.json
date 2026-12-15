@@ -1,0 +1,122 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N34",
+  "n": 34,
+  "K": 1,
+  "distractor_count": 33,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 7799,
+  "staged_tokens_est": 74087,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 16144409694700153676,
+  "presented_order": [
+    "source/app/remediation/loop.py",
+    "source/app/main.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/proxy.py",
+    "source/app/remediation/context.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/runaway.py",
+    "source/app/__init__.py",
+    "source/app/remediation/extract.py",
+    "scripts/generate_config.py",
+    "source/app/analysis/projection.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/overflow.py",
+    "source/app/telemetry.py",
+    "source/app/analysis/cli.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/__init__.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/__init__.py",
+    "source/app/recorder.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/config.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:54:27+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 324.7,
+  "prompt_chars": 336188,
+  "prompt_sha256": "e9c6628e9d45aaea856357bb2c26c223e62311555118293b1f2acba86fb9731f",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "_forward_streaming runs json.loads(current_body) on the raw client body with no guard. A POST to a /chat/completions path with an empty body (b\"\") or malformed JSON enters this path whenever any streaming feature is enabled, and json.loads raises an unhandled JSONDecodeError, turning the request into a 500 (every other body parser in the module, e.g. _ensure_stream/_apply_overflow_guard, deliberately tolerates such bodies and would let the upstream return a clean 4xx). A valid-JSON non-object body likewise survives json.loads but then crashes CoastPolicy.applies, which calls request_body.get(...) on the non-dict payload."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 785,
+      "explanation": "In the buffered forward path the upstream body is read with upstream.aread(), which httpx transparently decompresses (content-encoding gzip/deflate/br), but the response headers are forwarded verbatim: the filter only drops hop-by-hop headers plus content-length/content-type (_OWNED_RESPONSE_HEADERS), leaving the upstream's content-encoding header attached to the now-plain body. A client honouring that header will try to decompress the already-decoded JSON and fail. The same defect exists in _filtered_headers used for the streaming http-error pass-through (line 1205)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1118,
+      "explanation": "The _StreamResult returned for a content verdict (loop/runaway) sets only response/loop_verdict/loop_stream/outcome, leaving attempt=1, max_attempts=1, status=None and duration=0.0 at their dataclass defaults. When the remediation ladder then fires (runaway nudge or loop retry), _record_runaway_pass/_record_loop_retry_pass persist those defaults, writing attempt:1, max_attempts:1, status:null and duration:0.0 into the pass records even when the verdict occurred on, say, upstream attempt 3 of 3 after retries with a 200 status and a multi-minute duration, so the recorded data is wrong."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 84655,
+    "output": 480,
+    "reasoning": 60862,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 147789
+  },
+  "cost_usd": 0.043423,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"_forward_streaming runs json.loads(current_body) on the raw client body with no guard. A POST to a /chat/completions path with an empty body (b\\\"\\\") or malformed JSON enters this path whenever any streaming feature is enabled, and json.loads raises an unhandled JSONDecodeError, turning the request into a 500 (every other body parser in the module, e.g. _ensure_stream/_apply_overflow_guard, deliberately tolerates such bodies and would let the upstream return a clean 4xx). A valid-JSON non-object body likewise survives json.loads but then crashes CoastPolicy.applies, which calls request_body.get(...) on the non-dict payload.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 785, \"explanation\": \"In the buffered forward path the upstream body is read with upstream.aread(), which httpx transparently decompresses (content-encoding gzip/deflate/br), but the response headers are forwarded verbatim: the filter only drops hop-by-hop headers plus content-length/content-type (_OWNED_RESPONSE_HEADERS), leaving the upstream's content-encoding header attached to the now-plain body. A client honouring that header will try to decompress the already-decoded JSON and fail. The same defect exists in _filtered_headers used for the streaming http-error pass-through (line 1205).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1118, \"explanation\": \"The _StreamResult returned for a content verdict (loop/runaway) sets only response/loop_verdict/loop_stream/outcome, leaving attempt=1, max_attempts=1, status=None and duration=0.0 at their dataclass defaults. When the remediation ladder then fires (runaway nudge or loop retry), _record_runaway_pass/_record_loop_retry_pass persist those defaults, writing attempt:1, max_attempts:1, status:null and duration:0.0 into the pass records even when the verdict occurred on, say, upstream attempt 3 of 3 after retries with a 200 status and a multi-minute duration, so the recorded data is wrong.\"}\nDONE"
+}

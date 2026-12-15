@@ -1,0 +1,87 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B21_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B21"
+  ],
+  "staged_lines": 881,
+  "staged_tokens_est": 7971,
+  "context_staged": {
+    "B21": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 10627173393157673196,
+  "presented_order": [
+    "source/app/analysis/digests.py",
+    "source/app/remediation/overflow.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:22:08+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 78.8,
+  "prompt_chars": 37548,
+  "prompt_sha256": "cd7a68eab88589899b197084f04dcc5cc660e3dfb47f6dfc1472c28f2d928d82",
+  "findings": [
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 256,
+      "explanation": "errors_by_type is incremented for every failed attempt regardless of outcome, but it is emitted as upstream_failures.by_error_type (line 317) alongside count/by_reason which only cover outcome == 'upstream_failure'. Error types from http_error/context_window_exceeded/etc. are mixed into the upstream-failure breakdown, so the reported breakdown does not correspond to the upstream_failures count."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 430,
+      "explanation": "A request whose final ladder summary shows the remediation hit a cap (remediation_exhausted set, or rungs with outcome 'exhausted') is still given status 'remediated' whenever errors or passes exist, and is counted in totals.resolved. The errors were not actually fixed in that case, so resolved/unresolved counts and per-request status are wrong."
+    },
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns only the first line (content.split('\\n', 1)[0]) instead of a prefix bounded by the character threshold. For single-line oversized content (e.g. one-line JSON, base64, minified output) nothing is truncated, so the message remains over the threshold and the context is not reclaimed, contradicting the documented 'bounded prefix' truncation that shares the threshold's character unit."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B21": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 9733,
+    "output": 317,
+    "reasoning": 14700,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 26542
+  },
+  "cost_usd": 0.009022,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/digests.py\", \"line\": 256, \"explanation\": \"errors_by_type is incremented for every failed attempt regardless of outcome, but it is emitted as upstream_failures.by_error_type (line 317) alongside count/by_reason which only cover outcome == 'upstream_failure'. Error types from http_error/context_window_exceeded/etc. are mixed into the upstream-failure breakdown, so the reported breakdown does not correspond to the upstream_failures count.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 430, \"explanation\": \"A request whose final ladder summary shows the remediation hit a cap (remediation_exhausted set, or rungs with outcome 'exhausted') is still given status 'remediated' whenever errors or passes exist, and is counted in totals.resolved. The errors were not actually fixed in that case, so resolved/unresolved counts and per-request status are wrong.\"}\n{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns only the first line (content.split('\\\\n', 1)[0]) instead of a prefix bounded by the character threshold. For single-line oversized content (e.g. one-line JSON, base64, minified output) nothing is truncated, so the message remains over the threshold and the context is not reclaimed, contradicting the documented 'bounded prefix' truncation that shares the threshold's character unit.\"}\nDONE"
+}

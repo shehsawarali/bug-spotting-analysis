@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B18_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B18"
+  ],
+  "staged_lines": 982,
+  "staged_tokens_est": 9902,
+  "context_staged": {
+    "B18": [
+      "source/app/config.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 7601430755821320877,
+  "presented_order": [
+    "source/app/remediation/stall.py",
+    "source/app/config.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:25:54+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 48.4,
+  "prompt_chars": 45766,
+  "prompt_sha256": "a121274f505b86f6f253fa10277e58468150b1682352454f9f5dd9dc671a9c8b",
+  "findings": [
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() always takes the min with _speed_floor_deadline() without checking self.speed_floor_enabled, so the speed floor keeps shortening the stall deadline (and aborts streams) even when stall_speed_floor_enabled=False. The flag is only consulted in verdict(), so with the floor disabled a stream is still aborted early and then misreported with the gap-timer reason (e.g. claiming a 60s token gap when tokens arrived seconds ago)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B18": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 11960,
+    "output": 118,
+    "reasoning": 8413,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 22283
+  },
+  "cost_usd": 0.006113,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() always takes the min with _speed_floor_deadline() without checking self.speed_floor_enabled, so the speed floor keeps shortening the stall deadline (and aborts streams) even when stall_speed_floor_enabled=False. The flag is only consulted in verdict(), so with the floor disabled a stream is still aborted early and then misreported with the gap-timer reason (e.g. claiming a 60s token gap when tokens arrived seconds ago).\"}\nDONE"
+}

@@ -118,5 +118,45 @@
   "finding": "source/app/telemetry.py:104",
   "by": "shehsawarali",
   "note": "Ruled on 2026-12-14, after step 2. Reading proposed by Claude from the finding's text and approved by shehsawarali."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s630/gauze_B27_N01/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2-glm-5.3-flash.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s632/gauze_B27_N01/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2-glm-5.3-flash.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s637/gauze_B27_N01/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2-glm-5.3-flash.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s630/gauze_B27_N34/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2-glm-5.3-flash.sh, credited by hand)."
+ },
+ {
+  "review": "results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s637/gauze_B27_N34/r1.json",
+  "bug": "B27",
+  "ruling": "credit",
+  "finding": "source/app/remediation/coast.py:121",
+  "by": "shehsawarali",
+  "note": "Ruled before the step-2 selection (step2-glm-5.3-flash.sh, credited by hand)."
  }
 ]

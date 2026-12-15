@@ -1,0 +1,82 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B20_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B20"
+  ],
+  "staged_lines": 1818,
+  "staged_tokens_est": 17857,
+  "context_staged": {
+    "B20": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2738743994330695506,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/analysis/cli.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:12:24+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 194.3,
+  "prompt_chars": 82303,
+  "prompt_sha256": "1db3fe4a0b42aac5fc3c0b3da602737181be2195705f3688776d2fbaa004c84e",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 858,
+      "explanation": "request_payload = json.loads(current_body) raises an unhandled JSONDecodeError when a chat-completions request carries an empty or malformed (non-JSON) body and any streaming feature is enabled. _ensure_stream on line 857 explicitly tolerates such bodies (even supplying a fallback for the empty case), but this line crashes first, so the request dies with an unhandled exception instead of being forwarded for the upstream to reject."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 783,
+      "explanation": "The buffered forwarder reads the upstream body with upstream.aread() (line 702), which returns the content-decoded body (httpx transparently decompresses gzip/deflate), but only hop-by-hop and content-length/content-type headers are stripped. The upstream 'content-encoding: gzip' header is forwarded verbatim along with the already-decompressed bytes, so clients honoring Content-Encoding try to gunzip plain data and fail to decode the response."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B20": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 20147,
+    "output": 229,
+    "reasoning": 40248,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 62416
+  },
+  "cost_usd": 0.023314,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 858, \"explanation\": \"request_payload = json.loads(current_body) raises an unhandled JSONDecodeError when a chat-completions request carries an empty or malformed (non-JSON) body and any streaming feature is enabled. _ensure_stream on line 857 explicitly tolerates such bodies (even supplying a fallback for the empty case), but this line crashes first, so the request dies with an unhandled exception instead of being forwarded for the upstream to reject.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 783, \"explanation\": \"The buffered forwarder reads the upstream body with upstream.aread() (line 702), which returns the content-decoded body (httpx transparently decompresses gzip/deflate), but only hop-by-hop and content-length/content-type headers are stripped. The upstream 'content-encoding: gzip' header is forwarded verbatim along with the already-decompressed bytes, so clients honoring Content-Encoding try to gunzip plain data and fail to decode the response.\"}\nDONE"
+}

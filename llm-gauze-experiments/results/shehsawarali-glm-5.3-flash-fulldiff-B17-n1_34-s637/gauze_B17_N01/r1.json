@@ -1,0 +1,76 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B17_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B17"
+  ],
+  "staged_lines": 135,
+  "staged_tokens_est": 1334,
+  "context_staged": {
+    "B17": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6406266716941308297,
+  "presented_order": [
+    "source/app/remediation/runaway.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:40:31+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 15.7,
+  "prompt_chars": 7313,
+  "prompt_sha256": "4e8bc37e5a52ee23a65c6cd071c9015764e9f1690e3dd95da859688c04edbd7d",
+  "findings": [
+    {
+      "file": "source/app/remediation/runaway.py",
+      "line": 73,
+      "explanation": "Unit mismatch: _reasoning_chars (a character count) is compared directly against token_threshold (a token budget). Given CHARS_PER_TOKEN = 4.0 (used by reasoning_tokens to convert chars to tokens), the check should compare tokens, e.g. self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN. As written, the detector fires after ~threshold/4 tokens (e.g. ~500 tokens for a 2000-token budget), aborting legitimate reasoning streams far too early, and the verdict's reported reasoning_tokens will be below token_threshold while claiming the budget was exceeded."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B17": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 1946,
+    "output": 152,
+    "reasoning": 2491,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 6381
+  },
+  "cost_usd": 0.001667,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/runaway.py\", \"line\": 73, \"explanation\": \"Unit mismatch: _reasoning_chars (a character count) is compared directly against token_threshold (a token budget). Given CHARS_PER_TOKEN = 4.0 (used by reasoning_tokens to convert chars to tokens), the check should compare tokens, e.g. self._reasoning_chars >= self.token_threshold * self.CHARS_PER_TOKEN. As written, the detector fires after ~threshold/4 tokens (e.g. ~500 tokens for a 2000-token budget), aborting legitimate reasoning streams far too early, and the verdict's reported reasoning_tokens will be below token_threshold while claiming the budget was exceeded.\"}\nDONE"
+}

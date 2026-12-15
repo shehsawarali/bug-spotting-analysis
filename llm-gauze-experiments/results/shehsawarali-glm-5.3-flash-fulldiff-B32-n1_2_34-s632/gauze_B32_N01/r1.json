@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B32_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B32"
+  ],
+  "staged_lines": 1544,
+  "staged_tokens_est": 15273,
+  "context_staged": {
+    "B32": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 10983263682525023943,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:23:12+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 70.4,
+  "prompt_chars": 70645,
+  "prompt_sha256": "3b4930916a15377bbb5d0abaa75f34c31da88312820b8860f5f77093c5905e10",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The HTTP-error check uses `status > 400` instead of `status >= 400` (the buffered path at line 147 uses `>= 400`). An upstream 400 response therefore falls through to the success path: `_stream_once` returns a success _StreamResult with empty content, and the client receives a 200 with an empty reconstructed assistant message instead of the upstream 400 error body."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`json.loads(current_body)` is called on the raw client body with no error handling. For an empty or malformed JSON body sent to the chat completions endpoint it raises an uncaught JSONDecodeError (every other parse site \u2014 _ensure_stream, _client_wants_stream, the request transforms \u2014 guards against this), crashing the request with a 500 instead of forwarding or handling it."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 17181,
+    "output": 208,
+    "reasoning": 13147,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 32328
+  },
+  "cost_usd": 0.009308,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The HTTP-error check uses `status > 400` instead of `status >= 400` (the buffered path at line 147 uses `>= 400`). An upstream 400 response therefore falls through to the success path: `_stream_once` returns a success _StreamResult with empty content, and the client receives a 200 with an empty reconstructed assistant message instead of the upstream 400 error body.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`json.loads(current_body)` is called on the raw client body with no error handling. For an empty or malformed JSON body sent to the chat completions endpoint it raises an uncaught JSONDecodeError (every other parse site \u2014 _ensure_stream, _client_wants_stream, the request transforms \u2014 guards against this), crashing the request with a 500 instead of forwarding or handling it.\"}\nDONE"
+}

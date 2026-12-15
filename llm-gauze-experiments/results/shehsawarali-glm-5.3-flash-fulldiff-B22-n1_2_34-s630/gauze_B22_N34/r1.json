@@ -1,0 +1,122 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B22_N34",
+  "n": 34,
+  "K": 1,
+  "distractor_count": 33,
+  "clean": false,
+  "bug_ids": [
+    "B22"
+  ],
+  "staged_lines": 7799,
+  "staged_tokens_est": 74083,
+  "context_staged": {
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12547111208446458736,
+  "presented_order": [
+    "source/app/telemetry.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/analysis/reader.py",
+    "source/app/analysis/classify.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/stall.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/analysis/__init__.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/think.py",
+    "source/app/config.py",
+    "source/app/remediation/extract.py",
+    "source/app/analysis/cli.py",
+    "source/app/pipeline.py",
+    "source/app/recorder.py",
+    "source/app/analysis/projection.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/main.py",
+    "source/app/__init__.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:29:06+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 276.1,
+  "prompt_chars": 336172,
+  "prompt_sha256": "57a785b0de9c89926f6721c5b7e16426fc2052b73f29d5526eaa2fb6fa6c090a",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) parses the client's raw body with no validation: a malformed-JSON chat-completions body raises an unhandled JSONDecodeError (500), and a valid-JSON non-object body (e.g. a JSON array/string) flows into the remediation ladder where CoastPolicy.should_nudge calls request_body.get(\"tools\"), raising AttributeError. _ensure_stream/_apply_overflow_guard deliberately tolerate such bodies, so the unguarded parse here crashes requests that should be forwarded or rejected with a 4xx."
+    },
+    {
+      "file": "source/app/analysis/digests.py",
+      "line": 134,
+      "explanation": "_attempt_count only counts records classified as attempts, but on the streaming path the successful attempt is recorded by _finalize_success as a 'final' record (it always carries rounds/remediation keys, so is_final is True and is_attempt is False), while only failed attempts get attempt records. So for streaming requests max(len(attempts), highest) equals the number of failed attempts, and the callers' retries = attempts - 1 undercounts by one: e.g. one transport failure followed by a success reports attempts=1/retries=0 instead of 2/1, skewing _request_summary, retry_storms, and the endpoint digest's retry_distribution (the buffered path, which records the success attempt, is correct, so the two paths disagree)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 911,
+      "explanation": "When a rung wants to fire but a whole-ladder cap is reached on a verdict turn, remediation_exhausted is computed (lines 885-887) but the code returns the abort response at 'if result.response is not None:' without going through _finalize_success, so remediation_rounds_exhausted_total/remediation_time_exhausted_total are never incremented and the abort record carries no remediation_exhausted marker \u2014 the ladder was stopped by the cap but the cap-trip is silently unreported, unlike the identical non-verdict case which reports it."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B22": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 84657,
+    "output": 501,
+    "reasoning": 49110,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 136060
+  },
+  "cost_usd": 0.037558,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) parses the client's raw body with no validation: a malformed-JSON chat-completions body raises an unhandled JSONDecodeError (500), and a valid-JSON non-object body (e.g. a JSON array/string) flows into the remediation ladder where CoastPolicy.should_nudge calls request_body.get(\\\"tools\\\"), raising AttributeError. _ensure_stream/_apply_overflow_guard deliberately tolerate such bodies, so the unguarded parse here crashes requests that should be forwarded or rejected with a 4xx.\"}\n{\"file\": \"source/app/analysis/digests.py\", \"line\": 134, \"explanation\": \"_attempt_count only counts records classified as attempts, but on the streaming path the successful attempt is recorded by _finalize_success as a 'final' record (it always carries rounds/remediation keys, so is_final is True and is_attempt is False), while only failed attempts get attempt records. So for streaming requests max(len(attempts), highest) equals the number of failed attempts, and the callers' retries = attempts - 1 undercounts by one: e.g. one transport failure followed by a success reports attempts=1/retries=0 instead of 2/1, skewing _request_summary, retry_storms, and the endpoint digest's retry_distribution (the buffered path, which records the success attempt, is correct, so the two paths disagree).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 911, \"explanation\": \"When a rung wants to fire but a whole-ladder cap is reached on a verdict turn, remediation_exhausted is computed (lines 885-887) but the code returns the abort response at 'if result.response is not None:' without going through _finalize_success, so remediation_rounds_exhausted_total/remediation_time_exhausted_total are never incremented and the abort record carries no remediation_exhausted marker \u2014 the ladder was stopped by the cap but the cap-trip is silently unreported, unlike the identical non-verdict case which reports it.\"}\nDONE"
+}

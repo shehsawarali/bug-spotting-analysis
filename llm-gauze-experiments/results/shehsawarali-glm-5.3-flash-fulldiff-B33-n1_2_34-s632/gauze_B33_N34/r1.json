@@ -1,0 +1,122 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B33_N34",
+  "n": 34,
+  "K": 1,
+  "distractor_count": 33,
+  "clean": false,
+  "bug_ids": [
+    "B33"
+  ],
+  "staged_lines": 7799,
+  "staged_tokens_est": 74087,
+  "context_staged": {
+    "B33": [
+      "source/app/remediation/base.py",
+      "source/app/remediation/retry.py"
+    ]
+  },
+  "context_first": 2,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 143080806653393054,
+  "presented_order": [
+    "source/app/analysis/__init__.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/extract.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/analysis/cli.py",
+    "source/app/analysis/projection.py",
+    "source/app/recorder.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/proxy.py",
+    "source/app/__init__.py",
+    "source/app/remediation/loop.py",
+    "source/app/telemetry.py",
+    "source/app/pipeline.py",
+    "source/app/config_docs.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/analysis/digests.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/think.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/coast.py",
+    "source/app/config.py",
+    "source/app/main.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/__init__.py",
+    "source/app/remediation/stall.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:36:35+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 339.6,
+  "prompt_chars": 336186,
+  "prompt_sha256": "08743e41cacb35501d86f5337685fb05526001814033360f5932f8c04f80f6e8",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) is unguarded. An empty or malformed JSON body reaching the streaming path (the rest of the path deliberately tolerates such bodies via _ensure_stream/_client_wants_stream/_apply_overflow_guard) raises JSONDecodeError here, and a valid-but-non-object JSON body passes this line and then crashes rung triggers (e.g. CoastPolicy.applies calls request_body.get on a list) \u2014 both surface as unhandled 500s instead of being handled/forwarded like the buffered path does."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 590,
+      "explanation": "policy.backoff.delay(attempt + 1) violates the Backoff contract (base.py: 'attempt is 1-based; the first retry is attempt 1'; retry.py: 'the first retry waits initial', delay(1) == initial). Since `attempt` is the failed attempt number, the upcoming first retry should use delay(attempt)=delay(1)=initial; passing attempt+1 makes the first retry wait initial*base and shifts every subsequent delay one exponent too large."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 219,
+      "explanation": "rule.pattern.sub(rule.replacement or \"\", content) raises re.error when the replacement references groups the pattern doesn't have (e.g. replacement \"\\\\2\" with pattern \"(a+)\"). Replacement templates are never validated: during load, _is_non_idempotent calls _apply_action with a generated witness, so such a rule crashes from_settings/Proxy startup with an unhandled re.error; if no witness is generated the rule passes validation and the re.error is raised per-request inside process, 500-ing every matching request \u2014 instead of the file being reported invalid and trimming disabled."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B33": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 84658,
+    "output": 405,
+    "reasoning": 46385,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 133240
+  },
+  "cost_usd": 0.036147,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) is unguarded. An empty or malformed JSON body reaching the streaming path (the rest of the path deliberately tolerates such bodies via _ensure_stream/_client_wants_stream/_apply_overflow_guard) raises JSONDecodeError here, and a valid-but-non-object JSON body passes this line and then crashes rung triggers (e.g. CoastPolicy.applies calls request_body.get on a list) \u2014 both surface as unhandled 500s instead of being handled/forwarded like the buffered path does.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 590, \"explanation\": \"policy.backoff.delay(attempt + 1) violates the Backoff contract (base.py: 'attempt is 1-based; the first retry is attempt 1'; retry.py: 'the first retry waits initial', delay(1) == initial). Since `attempt` is the failed attempt number, the upcoming first retry should use delay(attempt)=delay(1)=initial; passing attempt+1 makes the first retry wait initial*base and shifts every subsequent delay one exponent too large.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 219, \"explanation\": \"rule.pattern.sub(rule.replacement or \\\"\\\", content) raises re.error when the replacement references groups the pattern doesn't have (e.g. replacement \\\"\\\\\\\\2\\\" with pattern \\\"(a+)\\\"). Replacement templates are never validated: during load, _is_non_idempotent calls _apply_action with a generated witness, so such a rule crashes from_settings/Proxy startup with an unhandled re.error; if no witness is generated the rule passes validation and the re.error is raised per-request inside process, 500-ing every matching request \u2014 instead of the file being reported invalid and trimming disabled.\"}\nDONE"
+}

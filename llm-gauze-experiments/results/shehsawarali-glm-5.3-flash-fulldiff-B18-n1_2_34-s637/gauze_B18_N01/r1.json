@@ -1,0 +1,76 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B18_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B18"
+  ],
+  "staged_lines": 229,
+  "staged_tokens_est": 2344,
+  "context_staged": {
+    "B18": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 5289414940515298640,
+  "presented_order": [
+    "source/app/remediation/stall.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:42:03+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 101.3,
+  "prompt_chars": 11821,
+  "prompt_sha256": "abff46ffbdb21cae956c82f55c2602208cd7e5070a80b2afa88c6196aca51c96",
+  "findings": [
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() applies the speed floor unconditionally: it returns min(gap_deadline, self._speed_floor_deadline()) without checking self.speed_floor_enabled. When the floor is disabled (speed_floor_enabled=False), the detector still aborts streams whose trailing-window token rate falls below min_speed_tps, instead of relying only on the TTFT and gap timers. The flag is honored only in verdict() (line 197), so the trip still happens but is misreported as a gap stall ('no content-bearing token for 60s') even when the last token arrived far more recently than gap_seconds."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B18": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 3040,
+    "output": 150,
+    "reasoning": 17639,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 22621
+  },
+  "cost_usd": 0.009404,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() applies the speed floor unconditionally: it returns min(gap_deadline, self._speed_floor_deadline()) without checking self.speed_floor_enabled. When the floor is disabled (speed_floor_enabled=False), the detector still aborts streams whose trailing-window token rate falls below min_speed_tps, instead of relying only on the TTFT and gap timers. The flag is honored only in verdict() (line 197), so the trip still happens but is misreported as a gap stall ('no content-bearing token for 60s') even when the last token arrived far more recently than gap_seconds.\"}\nDONE"
+}

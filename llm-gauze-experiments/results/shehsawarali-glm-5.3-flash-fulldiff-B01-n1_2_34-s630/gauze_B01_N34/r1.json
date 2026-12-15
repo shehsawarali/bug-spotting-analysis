@@ -1,0 +1,121 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B01_N34",
+  "n": 34,
+  "K": 1,
+  "distractor_count": 33,
+  "clean": false,
+  "bug_ids": [
+    "B01"
+  ],
+  "staged_lines": 7799,
+  "staged_tokens_est": 74086,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 17060211067011119236,
+  "presented_order": [
+    "source/app/analysis/reader.py",
+    "source/app/pipeline.py",
+    "source/app/remediation/stall.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/telemetry.py",
+    "source/app/main.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/runaway.py",
+    "source/app/config.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/proxy.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/loop.py",
+    "source/app/remediation/__init__.py",
+    "source/app/recorder.py",
+    "source/app/analysis/classify.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/coast.py",
+    "source/app/__init__.py",
+    "source/app/analysis/__init__.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/overflow.py",
+    "source/app/analysis/projection.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/extract.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/remediation/empty_stop.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T21:22:32+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 298.7,
+  "prompt_chars": 336183,
+  "prompt_sha256": "b8969fbd148eb7e4089724286e2a433de7d0956cc7c1bc81fab3074ceda4458c",
+  "findings": [
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "should_retry uses `attempt <= self.max_attempts`, so a retry is scheduled even after the final attempt fails. When all attempts fail with a retryable error (or retry_max_attempts=1, documented as '1 = no retry'), _retry_decision returns \"retry\" on the last attempt: proxy.forward's buffered loop then exhausts range(1, max_attempts+1) without ever assigning final_status/final_headers/final_body and crashes with UnboundLocalError at the `final_headers.get(\"content-type\")` line (client gets a 500), while the streaming loop falls into the defensive fallback and returns a generic 502 'upstream failure' instead of the last real upstream status/body (e.g. a 429 with its error body). It also sleeps the backoff delay and increments retries_total for a retry that never occurs."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`request_payload = json.loads(current_body)` parses the raw client body with no error handling. A POST to a chat/completions path with an empty or malformed/non-JSON body reaches here whenever any streaming feature is enabled (the empty-body case is even explicitly tolerated by _ensure_stream, which returns b'{\"stream\": true}'), and json.loads raises json.JSONDecodeError. The exception is unhandled, so the request dies with an unhandled exception/500 instead of being forwarded or rejected with a 4xx."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 715,
+      "explanation": "The buffered path calls `policy.detector.diagnose_status(status, body=resp_body)` for every status, including 2xx, and ContextWindowDetector.diagnose_status matches its markers against any body while ignoring the status entirely. A successful 200 response whose body text merely contains a marker substring (e.g. an assistant answer mentioning 'maximum context length') is classified as a terminal context_window_exceeded: _retry_decision returns \"context_window\", the attempt is recorded with outcome context_window_exceeded, and requests_total/context_window_aborts_total are incremented for a response that actually succeeded (the streaming path, by contrast, only runs diagnose_status for status >= 400)."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B01": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 84655,
+    "output": 523,
+    "reasoning": 50395,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 137365
+  },
+  "cost_usd": 0.038211,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"should_retry uses `attempt <= self.max_attempts`, so a retry is scheduled even after the final attempt fails. When all attempts fail with a retryable error (or retry_max_attempts=1, documented as '1 = no retry'), _retry_decision returns \\\"retry\\\" on the last attempt: proxy.forward's buffered loop then exhausts range(1, max_attempts+1) without ever assigning final_status/final_headers/final_body and crashes with UnboundLocalError at the `final_headers.get(\\\"content-type\\\")` line (client gets a 500), while the streaming loop falls into the defensive fallback and returns a generic 502 'upstream failure' instead of the last real upstream status/body (e.g. a 429 with its error body). It also sleeps the backoff delay and increments retries_total for a retry that never occurs.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`request_payload = json.loads(current_body)` parses the raw client body with no error handling. A POST to a chat/completions path with an empty or malformed/non-JSON body reaches here whenever any streaming feature is enabled (the empty-body case is even explicitly tolerated by _ensure_stream, which returns b'{\\\"stream\\\": true}'), and json.loads raises json.JSONDecodeError. The exception is unhandled, so the request dies with an unhandled exception/500 instead of being forwarded or rejected with a 4xx.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 715, \"explanation\": \"The buffered path calls `policy.detector.diagnose_status(status, body=resp_body)` for every status, including 2xx, and ContextWindowDetector.diagnose_status matches its markers against any body while ignoring the status entirely. A successful 200 response whose body text merely contains a marker substring (e.g. an assistant answer mentioning 'maximum context length') is classified as a terminal context_window_exceeded: _retry_decision returns \\\"context_window\\\", the attempt is recorded with outcome context_window_exceeded, and requests_total/context_window_aborts_total are incremented for a response that actually succeeded (the streaming path, by contrast, only runs diagnose_status for status >= 400).\"}\nDONE"
+}

@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B03_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B03"
+  ],
+  "staged_lines": 375,
+  "staged_tokens_est": 3323,
+  "context_staged": {
+    "B03": [
+      "source/app/analysis/classify.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 14574180116236218260,
+  "presented_order": [
+    "source/app/analysis/classify.py",
+    "source/app/remediation/verdicts.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:48:56+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 72.1,
+  "prompt_chars": 16447,
+  "prompt_sha256": "9b23327fb772a7d46e2d14a10cbca016553a4a652f023f3bb26cd3f63f6d65a9",
+  "findings": [
+    {
+      "file": "source/app/remediation/verdicts.py",
+      "line": 57,
+      "explanation": "The STALLED route's outcome label \"stall_aborted\" does not match the recorder's stall outcome \"stalled\" that source/app/analysis/classify.py defines (ABORT_OUTCOMES and the module docstring record vocabulary). The LOOP and RUNAWAY_REASONING routes use the recorder's exact outcome strings (\"loop_aborted\", \"runaway_reasoning_aborted\"), so the stall route emits an outcome that analysis stages filtering on ABORT_OUTCOMES will never recognize as a watchdog abort, misclassifying stall events."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B03": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 4422,
+    "output": 140,
+    "reasoning": 13119,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 19473
+  },
+  "cost_usd": 0.007347,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/verdicts.py\", \"line\": 57, \"explanation\": \"The STALLED route's outcome label \\\"stall_aborted\\\" does not match the recorder's stall outcome \\\"stalled\\\" that source/app/analysis/classify.py defines (ABORT_OUTCOMES and the module docstring record vocabulary). The LOOP and RUNAWAY_REASONING routes use the recorder's exact outcome strings (\\\"loop_aborted\\\", \\\"runaway_reasoning_aborted\\\"), so the stall route emits an outcome that analysis stages filtering on ABORT_OUTCOMES will never recognize as a watchdog abort, misclassifying stall events.\"}\nDONE"
+}

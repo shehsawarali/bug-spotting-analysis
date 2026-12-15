@@ -1,0 +1,159 @@
+{
+  "info": {
+    "id": "ses_d893d21f8ffePY5ziQ5yJ4sW5m",
+    "slug": "sunny-star",
+    "projectID": "91e22c719bfc57dc76da951c12022a16df7392c1",
+    "directory": "/Users/shehsawarali/Downloads/llm-gauze-workspaces/run-8dfa1af059/pr-6f1cd8020b",
+    "path": "",
+    "title": "r1.a1.events",
+    "agent": "reviewer",
+    "model": {
+      "id": "glm-5.3-flash",
+      "providerID": "opencode",
+      "variant": "default"
+    },
+    "version": "1.19.4",
+    "summary": {
+      "additions": 0,
+      "deletions": 0,
+      "files": 0
+    },
+    "cost": 0.00082596,
+    "tokens": {
+      "input": 1358,
+      "output": 121,
+      "reasoning": 1016,
+      "cache": {
+        "read": 1792,
+        "write": 0
+      }
+    },
+    "permission": [
+      {
+        "permission": "question",
+        "pattern": "*",
+        "action": "deny"
+      },
+      {
+        "permission": "plan_enter",
+        "pattern": "*",
+        "action": "deny"
+      },
+      {
+        "permission": "plan_exit",
+        "pattern": "*",
+        "action": "deny"
+      }
+    ],
+    "time": {
+      "created": 1797288812039,
+      "updated": 1797288818741
+    }
+  },
+  "messages": [
+    {
+      "info": {
+        "role": "user",
+        "time": {
+          "created": 1797288812059
+        },
+        "agent": "reviewer",
+        "model": {
+          "providerID": "opencode",
+          "modelID": "glm-5.3-flash"
+        },
+        "id": "msg_276c2de1b001aOeifNbQIfwlSo",
+        "sessionID": "ses_d893d21f8ffePY5ziQ5yJ4sW5m"
+      },
+      "parts": [
+        {
+          "type": "text",
+          "text": "Review the pull request below. It adds the files shown between the <file> tags. Each file is given in full,\nand every line starts with its line number and a colon (\"N: \"), which is not part of the file.\nYou have no tools and cannot open other files: the rest of the repository is not shown.\n\nReport only correctness bugs in these files: code that will behave incorrectly at runtime,\nsuch as wrong results, crashes, unhandled edge cases, or incorrect API use.\nDo not report style, naming, documentation, performance, or design issues.\n\nThink it through as much as you need. Your FINAL message must contain nothing except the lines described below.\n\nFINAL message format:\n- One JSON object per line for each bug, exactly these three keys:\n  {\"file\": \"<path relative to repo root>\", \"line\": <line number in the current file>, \"explanation\": \"<what is wrong and why it causes incorrect behavior>\"}\n- After the last bug (or immediately, if you found none), a final line: DONE\n- No prose, headings, summaries, markdown, bullet points, or code fences before, between, or after these lines.\n\nExample of a valid FINAL message:\n{\"file\": \"src/pkg/module.py\", \"line\": 42, \"explanation\": \"<what is wrong and why it causes incorrect behavior>\"}\nDONE\n\nPULL REQUEST:\n\n<file path=\"source/app/remediation/context.py\" lines=\"83\">\n1: \"\"\"Context-window overflow detection.\n2: \n3: The upstream (llama.cpp behind LiteLLM) rejects a request that no longer fits\n4: its context window with a deterministic error *message* — carried in the HTTP\n5: response body or, occasionally, an exception message — rather than a distinct\n6: status code. Retrying cannot succeed: the same oversized input fails identically\n7: every time. Recognising the message lets the gateway fail fast with an explicit\n8: ``context_window_exceeded`` response instead of burning ``retry_max_attempts``\n9: attempts and then returning a misleading generic 502.\n10: \"\"\"\n11: \n12: from app.config import settings\n13: from app.remediation.base import Detector, Diagnosis, DiagnosisCode\n14: \n15: # Default substrings (matched case-insensitively) that llama.cpp emits when the\n16: # context window fills. Kept exact — never word-fuzzy — so there are no false\n17: # positives. Overridable via ``CONTEXT_WINDOW_MARKERS`` for other versions.\n18: _DEFAULT_MARKERS = (\n19:     \"exceeded the context window\",\n20:     \"context window exceeded\",\n21:     \"context length exceeded\",\n22:     \"maximum context length\",\n23:     \"prompt is too long\",\n24:     \"prompt is longer than the context\",\n25:     \"input is too long\",\n26:     \"ran out of context\",\n27:     # LiteLLM's own phrasing when it wraps the underlying provider's error.\n28:     \"exceeds the available context size\",\n29: )\n30: \n31: # Backward-compatible alias; the typed constant is\n32: # ``DiagnosisCode.CONTEXT_WINDOW_EXCEEDED``.\n33: CONTEXT_WINDOW_CODE = DiagnosisCode.CONTEXT_WINDOW_EXCEEDED\n34: \n35: \n36: def _decode(body: bytes | None) -> str:\n37:     if not body:\n38:         return \"\"\n39:     return body.decode(\"utf-8\", errors=\"replace\")\n40: \n41: \n42: class ContextWindowDetector(Detector):\n43:     \"\"\"Recognises a context-window-fill error and defers everything else.\n44: \n45:     Wraps a fallback :class:`Detector` (the transient-failure classifier) so it\n46:     can slot into the existing ``RetryPolicy`` unchanged: it only *overrides*\n47:     the verdict when the context-window signature is present.\n48:     \"\"\"\n49: \n50:     def __init__(\n51:         self,\n52:         fallback: Detector,\n53:         markers: tuple[str, ...] | None = None,\n54:     ) -> None:\n55:         self.fallback = fallback\n56:         self.markers = tuple(m.lower() for m in (markers or _DEFAULT_MARKERS))\n57: \n58:     @classmethod\n59:     def from_settings(cls, fallback: Detector) -> \"ContextWindowDetector\":\n60:         markers = tuple(s.strip() for s in settings.context_window_markers.split(\",\") if s.strip())\n61:         return cls(fallback, markers or _DEFAULT_MARKERS)\n62: \n63:     def matches(self, text: str) -> bool:\n64:         return any(marker in text for marker in self.markers)\n65: \n66:     def _overflow(self) -> Diagnosis:\n67:         return Diagnosis(\n68:             retryable=False,\n69:             reason=\"context window exceeded\",\n70:             code=CONTEXT_WINDOW_CODE,\n71:         )\n72: \n73:     def diagnose_exception(self, exc: Exception) -> Diagnosis:\n74:         # The overflow normally arrives as an HTTP body; a few stacks surface\n75:         # it as an exception message instead. Catch either.\n76:         if self.matches(str(exc)):\n77:             return self._overflow()\n78:         return self.fallback.diagnose_exception(exc)\n79: \n80:     def diagnose_status(self, status: int, body: bytes | None = None) -> Diagnosis:\n81:         if self.matches(_decode(body)):\n82:             return self._overflow()\n83:         return self.fallback.diagnose_status(status, body)\n</file>\n\nEND OF PULL REQUEST. Reply now with your FINAL message, in the format described above.\n",
+          "id": "prt_276c2de20001MX4yZXlQ84JcnO",
+          "sessionID": "ses_d893d21f8ffePY5ziQ5yJ4sW5m",
+          "messageID": "msg_276c2de1b001aOeifNbQIfwlSo"
+        }
+      ]
+    },
+    {
+      "info": {
+        "parentID": "msg_276c2de1b001aOeifNbQIfwlSo",
+        "role": "assistant",
+        "mode": "reviewer",
+        "agent": "reviewer",
+        "path": {
+          "cwd": "/Users/shehsawarali/Downloads/llm-gauze-workspaces/run-8dfa1af059/pr-6f1cd8020b",
+          "root": "/Users/shehsawarali/Downloads/llm-gauze-workspaces/run-8dfa1af059/pr-6f1cd8020b"
+        },
+        "cost": 0.00082596,
+        "tokens": {
+          "total": 4287,
+          "input": 1358,
+          "output": 121,
+          "reasoning": 1016,
+          "cache": {
+            "write": 0,
+            "read": 1792
+          }
+        },
+        "modelID": "glm-5.3-flash",
+        "providerID": "opencode",
+        "time": {
+          "created": 1797288812442,
+          "completed": 1797288818729
+        },
+        "finish": "stop",
+        "id": "msg_276c2df9a001v16xuXTZovzLp3",
+        "sessionID": "ses_d893d21f8ffePY5ziQ5yJ4sW5m"
+      },
+      "parts": [
+        {
+          "type": "step-start",
+          "id": "prt_276c2e349001RANyoOHJ4hbYXP",
+          "sessionID": "ses_d893d21f8ffePY5ziQ5yJ4sW5m",
+          "messageID": "msg_276c2df9a001v16xuXTZovzLp3"
+        },
+        {
+          "type": "reasoning",
+          "text": "Let me analyze this file for correctness bugs.\n\nThe file is `source/app/remediation/context.py`, a context-window overflow detector.\n\nLet me go through the logic:\n\n1. `_decode(body: bytes | None) -> str` — decodes bytes with UTF-8, replacing errors. Seems fine. Empty body returns \"\".\n\n2. `ContextWindowDetector.__init__` — takes fallback detector and markers. `markers or _DEFAULT_MARKERS` — if markers is an empty tuple (explicitly passed as `()`), falls back to defaults. Hmm, but wait: `markers or _DEFAULT_MARKERS` — if markers is None, use defaults. If markers is a non-empty tuple, use it. If markers is an empty tuple, use defaults. That seems intentional.\n\n   `self.markers = tuple(m.lower() for m in (markers or _DEFAULT_MARKERS))` — lowercases markers for case-insensitive matching.\n\n3. `from_settings` — splits `settings.context_window_markers` by comma, strips, filters empties. If the result is empty, uses defaults. Passes to `cls(fallback, markers)`. In `__init__`, `markers or _DEFAULT_MARKERS` — markers here is already either a non-empty tuple or... wait, `markers or _DEFAULT_MARKERS` in `from_settings` already handles empty, then passes `markers or _DEFAULT_MARKERS` as the second arg. Actually in `from_settings`, `markers` is the tuple of stripped strings, possibly empty; `markers or _DEFAULT_MARKERS` ensures non-empty is passed. Then in `__init__`, `markers or _DEFAULT_MARKERS` again — fine.\n\n4. `matches(self, text: str) -> bool` — `any(marker in text for marker in self.markers)`.\n\n   **Bug**: The markers are lowercased in `__init__` (`m.lower()`), but `text` is not lowercased in `matches`. The docstring/comment says markers are \"matched case-insensitively\" (line 15-16: \"Default substrings (matched case-insensitively)\"), but `matches` does a case-sensitive `in` check against the lowercased markers and the original-case text. So \"Exceeded the context window\" (capital E) in the body would NOT match the lowercased marker \"exceeded the context window\". This is a correctness bug — the case-insensitive matching intent is not implemented. The fix would be `text.lower()` or comparing against lowercased text.\n\n   Line 64 is the `matches` implementation. The bug is at line 64.\n\n   Wait — but is this definitely a bug? The comment at line 15-16 says \"Default substrings (matched case-insensitively)\". The markers are lowered at line 56 but the text isn't. So the matching is effectively: marker (lowercase) in text (original case). If the error message from llama.cpp is e.g. \"the request exceeded the context window\" — lowercase would match. But if it's \"Prompt is too long: ...\" with capital P, the marker \"prompt is too long\" wouldn't be found in \"Prompt is too long\". So yes, this is a real bug: case-insensitive matching is broken.\n\n5. `diagnose_exception` — checks `self.matches(str(exc))`, returns overflow, else fallback. Fine.\n\n6. `diagnose_status` — checks `self.matches(_decode(body))`, returns overflow, else fallback with status and body. Fine.\n\nAny other issues?\n\n- `from_settings` — `settings.context_window_markers` — we can't verify this attribute exists since config isn't shown. Presumably it does.\n\n- `_decode` handles `None` and empty bytes. `body.decode` with errors=\"replace\" — fine.\n\n- The `matches` with lowercased markers but non-lowered text — this is the main bug.\n\nLet me double-check line numbers: line 64 is `return any(marker in text for marker in self.markers)`. Yes.\n\nIs there anything else? Line 56: `self.markers = tuple(m.lower() for m in (markers or _DEFAULT_MARKERS))`. The lowercasing here is fine per se; the bug manifests at line 64 where text isn't lowered. I'll report line 64.\n\nCould there be an issue with `markers` param being `None` vs empty — no.\n\nCould `DiagnosisCode.CONTEXT_WINDOW_EXCEEDED` not exist? We can't verify; base.py isn't shown. Presumably it exists.\n\nAnything about `diagnose_status` falling back with the original body — that's fine, fallback presumably handles decoding.\n\nOne more consideration: `str(exc)` for exceptions — fine.\n\nSo the single bug: case-insensitive matching not implemented in `matches`.\n\nOutput format: JSON object per line, then DONE. No other text.",
+          "time": {
+            "start": 1797288813386,
+            "end": 1797288818122
+          },
+          "id": "prt_276c2e34a001naE7F4lLr0Ot44",
+          "sessionID": "ses_d893d21f8ffePY5ziQ5yJ4sW5m",
+          "messageID": "msg_276c2df9a001v16xuXTZovzLp3"
+        },
+        {
+          "type": "text",
+          "text": "{\"file\": \"source/app/remediation/context.py\", \"line\": 64, \"explanation\": \"matches() claims case-insensitive matching (markers are lowercased in __init__, and the module docstring says markers are matched case-insensitively), but the input text is never lowercased before the substring check. A real error message like \\\"Prompt is too long\\\" or \\\"Context length exceeded\\\" will not contain the lowercased marker, so the detector misses the overflow and incorrectly defers to the fallback (potentially retrying a non-retryable error).\"}\nDONE",
+          "time": {
+            "start": 1797288818126,
+            "end": 1797288818715
+          },
+          "id": "prt_276c2f5ce001JBhsXC0k4i9QTi",
+          "sessionID": "ses_d893d21f8ffePY5ziQ5yJ4sW5m",
+          "messageID": "msg_276c2df9a001v16xuXTZovzLp3"
+        },
+        {
+          "reason": "stop",
+          "type": "step-finish",
+          "tokens": {
+            "total": 4287,
+            "input": 1358,
+            "output": 121,
+            "reasoning": 1016,
+            "cache": {
+              "write": 0,
+              "read": 1792
+            }
+          },
+          "cost": 0.00082596,
+          "id": "prt_276c2f822001D7JhO56BOmCCO9",
+          "sessionID": "ses_d893d21f8ffePY5ziQ5yJ4sW5m",
+          "messageID": "msg_276c2df9a001v16xuXTZovzLp3"
+        }
+      ]
+    }
+  ]
+}

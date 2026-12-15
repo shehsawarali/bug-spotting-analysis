@@ -1,0 +1,87 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B26_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B26"
+  ],
+  "staged_lines": 1678,
+  "staged_tokens_est": 16466,
+  "context_staged": {
+    "B26": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 5319751236152545867,
+  "presented_order": [
+    "source/app/analysis/reader.py",
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:25:15+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 179.3,
+  "prompt_chars": 76045,
+  "prompt_sha256": "022b3e2a61d9635122490767bbf2a42a8a664fd50a955157b3b08973e0c7cc33",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "request_payload = json.loads(current_body) has no error handling, but current_body is the raw client body on the first iteration and _ensure_stream intentionally leaves empty or malformed bodies untouched. An empty or non-JSON POST to a chat-completions path (with any streaming feature enabled) raises an uncaught JSONDecodeError/UnicodeDecodeError, crashing the request with a 500, whereas the buffered path tolerates such bodies and forwards them upstream."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 749,
+      "explanation": "The record's duration is computed after `await self._retry_decision(...)`, which internally awaits the backoff sleep (asyncio.sleep) before returning \"retry\". For every retried attempt the recorded duration therefore includes the inter-attempt backoff delay, inflating the recorded attempt duration (telemetry at line 730 measures it correctly, and the streaming path records before deciding, so its durations exclude the sleep)."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1192,
+      "explanation": "In _stream_once's HTTP-error path, `_retry_decision` (which sleeps the backoff delay when returning \"retry\") is awaited at lines 1177-1181 before the record is written, so the recorded duration for a retried HTTP-error attempt includes the backoff sleep \u2014 unlike the transport-error path in the same function, which records before deciding and thus measures only the attempt itself."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B26": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 18593,
+    "output": 327,
+    "reasoning": 34199,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 54911
+  },
+  "cost_usd": 0.020106,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"request_payload = json.loads(current_body) has no error handling, but current_body is the raw client body on the first iteration and _ensure_stream intentionally leaves empty or malformed bodies untouched. An empty or non-JSON POST to a chat-completions path (with any streaming feature enabled) raises an uncaught JSONDecodeError/UnicodeDecodeError, crashing the request with a 500, whereas the buffered path tolerates such bodies and forwards them upstream.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 749, \"explanation\": \"The record's duration is computed after `await self._retry_decision(...)`, which internally awaits the backoff sleep (asyncio.sleep) before returning \\\"retry\\\". For every retried attempt the recorded duration therefore includes the inter-attempt backoff delay, inflating the recorded attempt duration (telemetry at line 730 measures it correctly, and the streaming path records before deciding, so its durations exclude the sleep).\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1192, \"explanation\": \"In _stream_once's HTTP-error path, `_retry_decision` (which sleeps the backoff delay when returning \\\"retry\\\") is awaited at lines 1177-1181 before the record is written, so the recorded duration for a retried HTTP-error attempt includes the backoff sleep \u2014 unlike the transport-error path in the same function, which records before deciding and thus measures only the attempt itself.\"}\nDONE"
+}

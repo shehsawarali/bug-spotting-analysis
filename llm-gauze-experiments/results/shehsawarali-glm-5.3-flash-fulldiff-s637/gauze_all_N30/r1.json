@@ -1,0 +1,201 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_all_N30",
+  "n": 30,
+  "K": 14,
+  "distractor_count": 16,
+  "clean": false,
+  "bug_ids": [
+    "B01",
+    "B03",
+    "B06",
+    "B08",
+    "B10",
+    "B13",
+    "B16",
+    "B17",
+    "B18",
+    "B21",
+    "B22",
+    "B28",
+    "B29",
+    "B32"
+  ],
+  "staged_lines": 6011,
+  "staged_tokens_est": 57233,
+  "context_staged": {
+    "B01": [
+      "source/app/proxy.py"
+    ],
+    "B03": [
+      "source/app/analysis/classify.py",
+      "source/app/proxy.py"
+    ],
+    "B06": [],
+    "B08": [],
+    "B10": [],
+    "B13": [],
+    "B16": [],
+    "B17": [],
+    "B18": [],
+    "B21": [],
+    "B22": [
+      "source/app/remediation/verdicts.py",
+      "source/app/proxy.py"
+    ],
+    "B28": [
+      "source/app/recorder.py"
+    ],
+    "B29": [],
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 0,
+  "first_files": "",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15250096920180857813,
+  "presented_order": [
+    "source/app/remediation/loop.py",
+    "source/app/telemetry.py",
+    "source/app/pipeline.py",
+    "source/app/recorder.py",
+    "source/app/analysis/cli.py",
+    "source/app/remediation/base.py",
+    "source/app/remediation/stall.py",
+    "source/app/analysis/classify.py",
+    "source/app/__init__.py",
+    "source/app/analysis/filters.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/context.py",
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/reader.py",
+    "source/app/proxy.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/think.py",
+    "source/app/analysis/__init__.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/analysis/projection.py",
+    "source/app/remediation/__init__.py",
+    "source/app/main.py",
+    "scripts/generate_config.py",
+    "source/app/remediation/retry.py",
+    "source/app/remediation/extract.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:24:09+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 157.8,
+  "prompt_chars": 260004,
+  "prompt_sha256": "2cc090c401bd5e55a4ed6a2bf620b26cf4ec32cb1fa377e9f681ddac040b1eb2",
+  "findings": [
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 23,
+      "explanation": "ABORT_OUTCOMES contains \"stalled\" but stall aborts are recorded with outcome \"stall_aborted\" (VerdictRoute in app/remediation/verdicts.py), so stall-abort records never match this set."
+    },
+    {
+      "file": "source/app/analysis/classify.py",
+      "line": 153,
+      "explanation": "payload_objects returns from inside the except when json.loads fails, so raw SSE text (never valid JSON as a whole) yields nothing; the data:-line parsing below is only reachable for the literal string \"null\", so streamed bodies retained as SSE are silently dropped."
+    },
+    {
+      "file": "source/app/remediation/base.py",
+      "line": 95,
+      "explanation": "Off-by-one: should_retry returns True when attempt == max_attempts, so in Proxy.forward every attempt can end with decision \"retry\"; the retry loop then exits by exhaustion without assigning final_status/final_headers/final_body, raising UnboundLocalError at proxy.py:781 when all attempts fail with a retryable error."
+    },
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 64,
+      "explanation": "matches() lowercases the markers but not the searched text, so matching is case-sensitive despite the documented case-insensitive contract; an overflow body like \"Context window exceeded...\" is not recognized and the non-retryable overflow is misclassified and retried instead of failing fast."
+    },
+    {
+      "file": "source/app/remediation/loop.py",
+      "line": 90,
+      "explanation": "The window is sliced from the front of the buffer (buffer[:window_bytes]) instead of the most recent bytes; once the buffer exceeds window_bytes the checked content never changes, so a loop that develops later in the stream is never detected, contradicting the documented sliding/most-recent-window behavior."
+    },
+    {
+      "file": "source/app/remediation/overflow.py",
+      "line": 101,
+      "explanation": "_bounded_prefix returns the entire first line with no character bound; for single-line content (typical JSON tool results) 'truncation' keeps the whole oversized body (and _rewrite grows it further with the warning), so the context is never reclaimed even when truncate is enabled."
+    },
+    {
+      "file": "source/app/remediation/think.py",
+      "line": 78,
+      "explanation": "clean() runs guard_empty before relocate, so content that only becomes empty after think tags are relocated (e.g. content \"<think>\u2026</think>\" with empty reasoning) is returned with empty visible content and no placeholder, violating the guard's non-empty-response guarantee (the proxy correctly applies relocate first, then guard_empty)."
+    },
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "prefix is f\"{live.name}-\" (\"records.jsonl-\") but the Recorder rotates records.jsonl to records-<timestamp>.jsonl (stem \"records-<timestamp>\", recorder.py:45), so candidate.stem.startswith(prefix) never matches and rotated files are silently excluded from all analysis reads."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "json.loads(current_body) is unguarded; a chat-completions request whose body is not valid JSON (which _ensure_stream/_client_wants_stream explicitly tolerate earlier) raises JSONDecodeError out of forward, turning a client error into an unhandled 500."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "status > 400 should be >= 400: the pipeline returns error_body for any status >= 400, but a 400 response skips this HTTP-error branch and falls through to the success path, so the client receives a 200 with an empty/placeholder completion instead of the upstream 400 error."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B01": true,
+    "B03": true,
+    "B06": true,
+    "B08": true,
+    "B10": true,
+    "B13": true,
+    "B16": true,
+    "B17": true,
+    "B18": true,
+    "B21": true,
+    "B22": true,
+    "B28": true,
+    "B29": true,
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 64827,
+    "output": 853,
+    "reasoning": 29776,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 97248
+  },
+  "cost_usd": 0.025092,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/classify.py\", \"line\": 23, \"explanation\": \"ABORT_OUTCOMES contains \\\"stalled\\\" but stall aborts are recorded with outcome \\\"stall_aborted\\\" (VerdictRoute in app/remediation/verdicts.py), so stall-abort records never match this set.\"}\n{\"file\": \"source/app/analysis/classify.py\", \"line\": 153, \"explanation\": \"payload_objects returns from inside the except when json.loads fails, so raw SSE text (never valid JSON as a whole) yields nothing; the data:-line parsing below is only reachable for the literal string \\\"null\\\", so streamed bodies retained as SSE are silently dropped.\"}\n{\"file\": \"source/app/remediation/base.py\", \"line\": 95, \"explanation\": \"Off-by-one: should_retry returns True when attempt == max_attempts, so in Proxy.forward every attempt can end with decision \\\"retry\\\"; the retry loop then exits by exhaustion without assigning final_status/final_headers/final_body, raising UnboundLocalError at proxy.py:781 when all attempts fail with a retryable error.\"}\n{\"file\": \"source/app/remediation/context.py\", \"line\": 64, \"explanation\": \"matches() lowercases the markers but not the searched text, so matching is case-sensitive despite the documented case-insensitive contract; an overflow body like \\\"Context window exceeded...\\\" is not recognized and the non-retryable overflow is misclassified and retried instead of failing fast.\"}\n{\"file\": \"source/app/remediation/loop.py\", \"line\": 90, \"explanation\": \"The window is sliced from the front of the buffer (buffer[:window_bytes]) instead of the most recent bytes; once the buffer exceeds window_bytes the checked content never changes, so a loop that develops later in the stream is never detected, contradicting the documented sliding/most-recent-window behavior.\"}\n{\"file\": \"source/app/remediation/overflow.py\", \"line\": 101, \"explanation\": \"_bounded_prefix returns the entire first line with no character bound; for single-line content (typical JSON tool results) 'truncation' keeps the whole oversized body (and _rewrite grows it further with the warning), so the context is never reclaimed even when truncate is enabled.\"}\n{\"file\": \"source/app/remediation/think.py\", \"line\": 78, \"explanation\": \"clean() runs guard_empty before relocate, so content that only becomes empty after think tags are relocated (e.g. content \\\"<think>\u2026</think>\\\" with empty reasoning) is returned with empty visible content and no placeholder, violating the guard's non-empty-response guarantee (the proxy correctly applies relocate first, then guard_empty).\"}\n{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"prefix is f\\\"{live.name}-\\\" (\\\"records.jsonl-\\\") but the Recorder rotates records.jsonl to records-<timestamp>.jsonl (stem \\\"records-<timestamp>\\\", recorder.py:45), so candidate.stem.startswith(prefix) never matches and rotated files are silently excluded from all analysis reads.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"json.loads(current_body) is unguarded; a chat-completions request whose body is not valid JSON (which _ensure_stream/_client_wants_stream explicitly tolerate earlier) raises JSONDecodeError out of forward, turning a client error into an unhandled 500.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"status > 400 should be >= 400: the pipeline returns error_body for any status >= 400, but a 400 response skips this HTTP-error branch and falls through to the success path, so the client receives a 200 with an empty/placeholder completion instead of the upstream 400 error.\"}\nDONE"
+}

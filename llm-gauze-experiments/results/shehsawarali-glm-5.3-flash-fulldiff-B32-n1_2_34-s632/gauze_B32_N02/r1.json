@@ -1,0 +1,89 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B32_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B32"
+  ],
+  "staged_lines": 1905,
+  "staged_tokens_est": 19105,
+  "context_staged": {
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 6058089911729240532,
+  "presented_order": [
+    "source/app/proxy.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:25:35+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 137.5,
+  "prompt_chars": 87730,
+  "prompt_sha256": "7ce18ec171b84d4f88470f0c0400615faff14fbbc1c7d2e71eddf7ab58fa4ede",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "The HTTP-error check uses `status > 400` instead of `>= 400` (the pipeline itself classifies `status >= 400` as an error and the buffered path treats 400 as http_error), so an upstream 400 response falls through to the success path: it becomes an empty 'successful' turn and the client receives HTTP 200 with empty/placeholder content instead of the upstream's 400 error body."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`json.loads(current_body)` raises an unhandled JSONDecodeError when a client sends a malformed or non-JSON body to a chat-completions path while any streaming feature is enabled. Every other body parser (`_ensure_stream`, `_client_wants_stream`, `_apply_prompt_trim`, `_apply_overflow_guard`) guards this case and passes the body through so the upstream can answer, but this unguarded call crashes the request with an unhandled exception (500) instead of forwarding it."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 882,
+      "explanation": "Terminal failure results from `_stream_once` (transport failure, HTTP error, context-window abort \u2014 `response` set with no verdict) are shaped as empty turns with finish_reason 'stop' and are fed to the remediation ladder before the terminal-response check at line 911. Content rungs whose trigger matches an empty stop-shaped turn \u2014 notably empty_stop \u2014 fire on them, re-submitting the request after the retry policy already declared the failure terminal, and `_record_empty_stop_pass` then records these failed exchanges with outcome 'success'. Non-verdict results with a response set should be returned before ladder consultation."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 21093,
+    "output": 380,
+    "reasoning": 26951,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 50216
+  },
+  "cost_usd": 0.016883,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"The HTTP-error check uses `status > 400` instead of `>= 400` (the pipeline itself classifies `status >= 400` as an error and the buffered path treats 400 as http_error), so an upstream 400 response falls through to the success path: it becomes an empty 'successful' turn and the client receives HTTP 200 with empty/placeholder content instead of the upstream's 400 error body.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`json.loads(current_body)` raises an unhandled JSONDecodeError when a client sends a malformed or non-JSON body to a chat-completions path while any streaming feature is enabled. Every other body parser (`_ensure_stream`, `_client_wants_stream`, `_apply_prompt_trim`, `_apply_overflow_guard`) guards this case and passes the body through so the upstream can answer, but this unguarded call crashes the request with an unhandled exception (500) instead of forwarding it.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 882, \"explanation\": \"Terminal failure results from `_stream_once` (transport failure, HTTP error, context-window abort \u2014 `response` set with no verdict) are shaped as empty turns with finish_reason 'stop' and are fed to the remediation ladder before the terminal-response check at line 911. Content rungs whose trigger matches an empty stop-shaped turn \u2014 notably empty_stop \u2014 fire on them, re-submitting the request after the retry policy already declared the failure terminal, and `_record_empty_stop_pass` then records these failed exchanges with outcome 'success'. Non-verdict results with a response set should be returned before ladder consultation.\"}\nDONE"
+}

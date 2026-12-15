@@ -1,0 +1,77 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B18_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B18"
+  ],
+  "staged_lines": 1009,
+  "staged_tokens_est": 9285,
+  "context_staged": {
+    "B18": []
+  },
+  "context_first": 1,
+  "first_files": "control",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 12981929241600506491,
+  "presented_order": [
+    "source/app/remediation/stall.py",
+    "source/app/analysis/digests.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:17:20+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 135.0,
+  "prompt_chars": 43444,
+  "prompt_sha256": "12abf650098ac50301ce658df2b8b10168785209b8c3f67488739d05f8be2c8e",
+  "findings": [
+    {
+      "file": "source/app/remediation/stall.py",
+      "line": 167,
+      "explanation": "deadline() always includes self._speed_floor_deadline() in the min() without checking speed_floor_enabled, so configuring speed_floor_enabled=False does not disable the floor: the stream is still aborted at the speed-floor deadline (which can be much earlier than the gap deadline) even though the feature is off; the flag is only consulted in verdict() to choose the reason text."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B18": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 11210,
+    "output": 103,
+    "reasoning": 26081,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 39186
+  },
+  "cost_usd": 0.014827,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/remediation/stall.py\", \"line\": 167, \"explanation\": \"deadline() always includes self._speed_floor_deadline() in the min() without checking speed_floor_enabled, so configuring speed_floor_enabled=False does not disable the floor: the stream is still aborted at the speed-floor deadline (which can be much earlier than the gap deadline) even though the feature is off; the flag is only consulted in verdict() to choose the reason text.\"}\nDONE"
+}

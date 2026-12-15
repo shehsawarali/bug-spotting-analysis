@@ -1,0 +1,79 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B28_N02",
+  "n": 2,
+  "K": 1,
+  "distractor_count": 1,
+  "clean": false,
+  "bug_ids": [
+    "B28"
+  ],
+  "staged_lines": 222,
+  "staged_tokens_est": 2050,
+  "context_staged": {
+    "B28": [
+      "source/app/recorder.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 15053135978392365488,
+  "presented_order": [
+    "source/app/recorder.py",
+    "source/app/analysis/reader.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T23:59:49+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 39.0,
+  "prompt_chars": 10567,
+  "prompt_sha256": "278206dc704a4354a4a8c6a5f5506942fe9e81cbbfab5319e89870c4810c9d9f",
+  "findings": [
+    {
+      "file": "source/app/analysis/reader.py",
+      "line": 62,
+      "explanation": "The discovery prefix is built from live.name ('records.jsonl-'), but the recorder names rotated files 'records-<stamp>.jsonl' (stem + '-' + timestamp), whose stems start with 'records-' not 'records.jsonl-'. The startswith check at line 68 therefore filters out every rotated file, so iter_records/read_records silently omit all history except the live file."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B28": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 2822,
+    "output": 106,
+    "reasoning": 7781,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 12501
+  },
+  "cost_usd": 0.004421,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/analysis/reader.py\", \"line\": 62, \"explanation\": \"The discovery prefix is built from live.name ('records.jsonl-'), but the recorder names rotated files 'records-<stamp>.jsonl' (stem + '-' + timestamp), whose stems start with 'records-' not 'records.jsonl-'. The startswith check at line 68 therefore filters out every rotated file, so iter_records/read_records silently omit all history except the live file.\"}\nDONE"
+}

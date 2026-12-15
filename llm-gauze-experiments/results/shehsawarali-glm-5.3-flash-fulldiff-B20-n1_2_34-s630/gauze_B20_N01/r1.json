@@ -1,0 +1,81 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B20_N01",
+  "n": 1,
+  "K": 1,
+  "distractor_count": 0,
+  "clean": false,
+  "bug_ids": [
+    "B20"
+  ],
+  "staged_lines": 1542,
+  "staged_tokens_est": 15255,
+  "context_staged": {
+    "B20": []
+  },
+  "context_first": 0,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 4949957349522147168,
+  "presented_order": [
+    "source/app/proxy.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-14T22:24:55+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 184.4,
+  "prompt_chars": 70560,
+  "prompt_sha256": "2f0484a1095e0db47e9312d220f6c85c034dbce426d57b08f53fbbb82f65baac",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 858,
+      "explanation": "request_payload = json.loads(current_body) is unguarded. When any streaming feature is enabled, a chat-completions request with an empty or malformed JSON body reaches _forward_streaming (all other parse sites \u2014 _ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard \u2014 wrap json.loads in try/except, but this one does not), raising an unhandled JSONDecodeError that turns into a 500 instead of forwarding the body upstream like the buffered path does."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 880,
+      "explanation": "The remediation ladder is consulted even when _stream_once ended in a terminal non-verdict error (HTTP error, upstream failure, or context-window overflow). For those results the fabricated Turn has finish_reason 'stop' with empty content/reasoning/tool_calls and verdict None \u2014 indistinguishable from a silent empty stop \u2014 so with empty-stop detection enabled the first applicable step fires and the error response is discarded: the request is re-submitted with an appended re-prompt instruction (including re-sending a context-overflow request the code explicitly refuses to retry), and the failed exchange is recorded with outcome 'success', instead of returning the upstream error to the client."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B20": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 17169,
+    "output": 284,
+    "reasoning": 36882,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 56127
+  },
+  "cost_usd": 0.021212,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 858, \"explanation\": \"request_payload = json.loads(current_body) is unguarded. When any streaming feature is enabled, a chat-completions request with an empty or malformed JSON body reaches _forward_streaming (all other parse sites \u2014 _ensure_stream, _client_wants_stream, _apply_prompt_trim, _apply_overflow_guard \u2014 wrap json.loads in try/except, but this one does not), raising an unhandled JSONDecodeError that turns into a 500 instead of forwarding the body upstream like the buffered path does.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 880, \"explanation\": \"The remediation ladder is consulted even when _stream_once ended in a terminal non-verdict error (HTTP error, upstream failure, or context-window overflow). For those results the fabricated Turn has finish_reason 'stop' with empty content/reasoning/tool_calls and verdict None \u2014 indistinguishable from a silent empty stop \u2014 so with empty-stop detection enabled the first applicable step fires and the error response is discarded: the request is re-submitted with an appended re-prompt instruction (including re-sending a context-overflow request the code explicitly refuses to retry), and the failed exchange is recorded with outcome 'success', instead of returning the upstream error to the client.\"}\nDONE"
+}

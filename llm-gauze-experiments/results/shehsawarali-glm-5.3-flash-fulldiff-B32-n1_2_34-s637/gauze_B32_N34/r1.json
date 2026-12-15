@@ -1,0 +1,126 @@
+{
+  "mode": "fulldiff",
+  "model": "opencode/glm-5.3-flash",
+  "variant": null,
+  "opencode_version": "1.19.4",
+  "output_token_max": 128000,
+  "workspace": "gauze_B32_N34",
+  "n": 34,
+  "K": 1,
+  "distractor_count": 33,
+  "clean": false,
+  "bug_ids": [
+    "B32"
+  ],
+  "staged_lines": 7799,
+  "staged_tokens_est": 74085,
+  "context_staged": {
+    "B32": [
+      "source/app/pipeline.py"
+    ]
+  },
+  "context_first": 1,
+  "first_files": "context",
+  "repeat": 1,
+  "attempt": 1,
+  "commit": "f4ec37a1c2bb164c4d2eb8bdd4d3b26b628f5fdb",
+  "order_mode": "shuffle",
+  "order_seed": 2345863740208575892,
+  "presented_order": [
+    "source/app/remediation/prompt_trim.py",
+    "source/app/analysis/reader.py",
+    "source/app/remediation/retry.py",
+    "source/app/analysis/filters.py",
+    "source/app/remediation/loop_retry.py",
+    "source/app/remediation/base.py",
+    "source/app/telemetry.py",
+    "source/app/remediation/extract.py",
+    "source/app/analysis/projection.py",
+    "source/app/analysis/cli.py",
+    "source/app/analysis/digests.py",
+    "source/app/remediation/overflow.py",
+    "source/app/remediation/empty_stop.py",
+    "source/app/remediation/verdicts.py",
+    "source/app/remediation/runaway.py",
+    "source/app/remediation/stall.py",
+    "source/app/remediation/think.py",
+    "source/app/remediation/context.py",
+    "source/app/analysis/pipeline.py",
+    "source/app/proxy.py",
+    "source/app/main.py",
+    "source/app/config.py",
+    "scripts/generate_config.py",
+    "source/app/recorder.py",
+    "source/app/analysis/classify.py",
+    "source/app/remediation/deadlines.py",
+    "source/app/__init__.py",
+    "source/app/remediation/loop.py",
+    "source/app/config_docs.py",
+    "source/app/remediation/coast.py",
+    "source/app/remediation/tool_call.py",
+    "source/app/remediation/__init__.py",
+    "source/app/analysis/__init__.py",
+    "source/app/pipeline.py"
+  ],
+  "events_log": "r1.a1.events.jsonl",
+  "finished_at": "2026-12-15T00:11:08+00:00",
+  "leak_evidence": [],
+  "blocked_outside_attempts": [],
+  "wrong_workspace_evidence": [],
+  "session_save_error": null,
+  "status": "ok",
+  "returncode": 0,
+  "duration_s": 198.7,
+  "prompt_chars": 336181,
+  "prompt_sha256": "fb16252a8fc12914f75cf28c733be7308148ccd3653cf9ccfefd35f0017004d6",
+  "findings": [
+    {
+      "file": "source/app/proxy.py",
+      "line": 1171,
+      "explanation": "Uses `status > 400` instead of `>= 400` (the buffered path and `_attempt_outcome` both use >= 400), so an upstream HTTP 400 on the streaming path is treated as a successful turn: the error body is discarded and the client receives a reconstructed 200 with an empty assistant message instead of the upstream error."
+    },
+    {
+      "file": "source/app/proxy.py",
+      "line": 860,
+      "explanation": "`json.loads(current_body)` is uncaught: a chat-completions request with malformed JSON raises JSONDecodeError out of `_forward_streaming`, producing an unhandled 500, even though every other parse site (`_ensure_stream`, `_apply_prompt_trim`, `_apply_overflow_guard`) tolerates bad bodies. A valid-JSON non-object body (e.g. a list) also flows into `step.applies` where CoastPolicy calls `request_body.get(...)`, raising AttributeError."
+    },
+    {
+      "file": "source/app/remediation/prompt_trim.py",
+      "line": 354,
+      "explanation": "`_is_non_idempotent` calls `_apply_action`, which invokes `rule.pattern.sub(replacement, ...)`; a replacement template with an invalid group reference or bad escape (e.g. \"\\\\2\" or \"\\\\q\") raises `re.error` there. `validate_rules` and `PromptTrimTransform.from_settings` never catch it, so such a rule file crashes Proxy startup instead of logging an error and disabling trimming as documented (and if no witness exists, it surfaces as a 500 at request time in `process`)."
+    },
+    {
+      "file": "source/app/remediation/context.py",
+      "line": 82,
+      "explanation": "`diagnose_status` matches the overflow markers against the body without requiring an error status. The buffered proxy path calls `diagnose_status(status, body=resp_body)` even for 2xx responses, so a successful reply whose text merely contains a phrase like \"maximum context length\" is classified as context_window_exceeded \u2014 the exchange is recorded with the wrong outcome and `context_window_aborts_total`/`requests_total` are incremented for a request that actually succeeded."
+    }
+  ],
+  "done": true,
+  "nonconforming_lines": 0,
+  "malformed_findings": [],
+  "files_read": [],
+  "diff_output_truncated": false,
+  "diff_order_calls": [],
+  "bug_lines_shown": {
+    "B32": true
+  },
+  "bug_line_mismatch": [],
+  "staged_files_read": [],
+  "bug_files_read": [],
+  "ran_git_diff": false,
+  "tool_calls": 0,
+  "denied_tool_calls": 0,
+  "tokens": {
+    "input": 84653,
+    "output": 483,
+    "reasoning": 38974,
+    "cache_read": 1792,
+    "cache_write": 0,
+    "peak_context": 125902
+  },
+  "cost_usd": 0.03248,
+  "finish_reason": "stop",
+  "errors": [],
+  "workspace_unchanged": true,
+  "final_text": "{\"file\": \"source/app/proxy.py\", \"line\": 1171, \"explanation\": \"Uses `status > 400` instead of `>= 400` (the buffered path and `_attempt_outcome` both use >= 400), so an upstream HTTP 400 on the streaming path is treated as a successful turn: the error body is discarded and the client receives a reconstructed 200 with an empty assistant message instead of the upstream error.\"}\n{\"file\": \"source/app/proxy.py\", \"line\": 860, \"explanation\": \"`json.loads(current_body)` is uncaught: a chat-completions request with malformed JSON raises JSONDecodeError out of `_forward_streaming`, producing an unhandled 500, even though every other parse site (`_ensure_stream`, `_apply_prompt_trim`, `_apply_overflow_guard`) tolerates bad bodies. A valid-JSON non-object body (e.g. a list) also flows into `step.applies` where CoastPolicy calls `request_body.get(...)`, raising AttributeError.\"}\n{\"file\": \"source/app/remediation/prompt_trim.py\", \"line\": 354, \"explanation\": \"`_is_non_idempotent` calls `_apply_action`, which invokes `rule.pattern.sub(replacement, ...)`; a replacement template with an invalid group reference or bad escape (e.g. \\\"\\\\\\\\2\\\" or \\\"\\\\\\\\q\\\") raises `re.error` there. `validate_rules` and `PromptTrimTransform.from_settings` never catch it, so such a rule file crashes Proxy startup instead of logging an error and disabling trimming as documented (and if no witness exists, it surfaces as a 500 at request time in `process`).\"}\n{\"file\": \"source/app/remediation/context.py\", \"line\": 82, \"explanation\": \"`diagnose_status` matches the overflow markers against the body without requiring an error status. The buffered proxy path calls `diagnose_status(status, body=resp_body)` even for 2xx responses, so a successful reply whose text merely contains a phrase like \\\"maximum context length\\\" is classified as context_window_exceeded \u2014 the exchange is recorded with the wrong outcome and `context_window_aborts_total`/`requests_total` are incremented for a request that actually succeeded.\"}\nDONE"
+}
