@@ -6,7 +6,17 @@ We inject 14 known bugs into a real Python project, [llm-gauze](https://github.c
 
 This is part of the project *LLM Bug Detection in a Growing Review Diff*. Why the experiment is designed this way, and the papers behind it, is in [`rationale.md`](rationale.md).
 
-**Contents:** [Quick start](#quick-start) · [Credentials](#credentials) · [How an experiment works](#how-an-experiment-works) · [The three arms](#the-three-arms) · [Experiment settings](#experiment-settings) · [Running a batch](#running-a-batch) · [Results and scoring](#results-and-scoring) · [Folders](#folders) · [Keeping the answers hidden](#keeping-the-answers-hidden) · [Status](#status) · [Caveats](#caveats) · [Troubleshooting](#troubleshooting)
+**Contents:** [Verifying the results](#verifying-the-results) · [Quick start](#quick-start) · [Credentials](#credentials) · [How an experiment works](#how-an-experiment-works) · [The three arms](#the-three-arms) · [Experiment settings](#experiment-settings) · [Running a batch](#running-a-batch) · [Results and scoring](#results-and-scoring) · [Folders](#folders) · [Keeping the answers hidden](#keeping-the-answers-hidden) · [Status](#status) · [Caveats](#caveats) · [Troubleshooting](#troubleshooting)
+
+## Verifying the results
+
+A full rerun of the reviews needs a paid OpenCode Zen API key and many hours, and the reviewers are hosted models sampled at temperature 1.0 whose versions can't be pinned, so a rerun will not give exactly the same numbers. The closest practical check uses the committed raw reviews instead, with no API key and no model calls. From this folder, with Python 3.9+, pandas and scipy:
+
+```bash
+./verify.sh
+```
+
+It re-scores every committed review of both models, checks that the score tables match the committed `scores-qwen3.8-flash/` and `scores-glm-5.3-flash/` byte for byte, then runs `analyze.py` on the re-made tables, which prints the headline numbers of the poster and findings. `python3 analyze.py` alone prints them from the committed tables. To rerun the reviews themselves, follow [Quick start](#quick-start) and [The three arms](#the-three-arms).
 
 ## Quick start
 
@@ -347,6 +357,9 @@ If the folders come from more than one arm, `score` keeps them apart: mean recal
 | `results/<RUN_NAME>/` | One folder per experiment, including raw logs (see [Results and scoring](#results-and-scoring)). | yes |
 | `hand_rulings.json` | Rulings a person made on findings listed for a check by hand. `./exp.sh score` applies them (see [Hand rulings](#hand-rulings)). | yes |
 | `scores-qwen3.8-flash/` | The score tables and printed summary of the Qwen3.8 Flash run, all three arms, with the hand rulings applied. Made with `./exp.sh score results/shehsawarali-qwen3.8-flash-* --out scores-qwen3.8-flash`. | yes |
+| `scores-glm-5.3-flash/` | The same for GLM 5.3 Flash. Made with `./exp.sh score results/shehsawarali-glm-5.3-flash-* --out scores-glm-5.3-flash`. | yes |
+| `analyze.py` | Prints the headline numbers of the poster and findings from the two score folders. | yes |
+| `verify.sh` | Re-scores the committed reviews, checks the tables match, and runs `analyze.py` (see [Verifying the results](#verifying-the-results)). | yes |
 
 **The workspaces are not in this repository.** They're built in a folder next to it, `<parent of your repo>/llm-gauze-workspaces/run-<id>/pr-<id>/`; `./exp.sh where` shows which is which. For example, if your repository is `~/code/bug-spotting-analysis/`, they go in `~/code/llm-gauze-workspaces/`. That keeps them outside every git repository, which is part of keeping the answers hidden (see the next section), and makes them easy to find. Change the location with `WORKSPACES_ROOT`; `exp.sh` refuses any location inside a git repository.
 
@@ -411,7 +424,7 @@ Every attempt was blocked, nothing from the answer key reached the model, and no
 
 ## Status
 
-The first model, Qwen3.8 Flash, is done on this bug suite: all three arms, three seeds, 387 reviews. Its results are `results/*-qwen3.8-flash-*` and its score tables `scores-qwen3.8-flash/`. (The results under `results/qwen3.8-flash/` are older, from the first suite; see [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).) Next: the same [three arms](#the-three-arms) on the second model, GLM 5.3 Flash; `opencode-review/RUNBOOK.md`, section 6, has the order of steps. Start with `./exp.sh test` on one experiment of each arm.
+Both models are done on this bug suite: all three arms, three seeds. Qwen3.8 Flash's results are `results/*-qwen3.8-flash-*` and its score tables `scores-qwen3.8-flash/`; GLM 5.3 Flash's are `results/*-glm-5.3-flash-*` and `scores-glm-5.3-flash/`. (The results under `results/qwen3.8-flash/` are older, from the first suite; see [`llm-gauze-bug-suite/README.md`](llm-gauze-bug-suite/README.md).)
 
 ## Caveats
 

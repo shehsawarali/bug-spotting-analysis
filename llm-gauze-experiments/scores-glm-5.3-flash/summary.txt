@@ -1,0 +1,560 @@
+workspace                      N rep    det   det2  shown trunc  FP FP2  missed at tier 1 (never shown | shown)
+gauze_B01_N01                  1   1    0/1    0/1    1/1    no   0   0  B01  (- | B01)
+gauze_B01_N01                  1   1    0/1    0/1    1/1    no   0   0  B01  (- | B01)
+gauze_B01_N01                  1   1    0/1    0/1    1/1    no   0   0  B01  (- | B01)
+gauze_B03_N01                  1   1    0/1    0/1    1/1    no   0   0  B03  (- | B03)
+gauze_B03_N01                  1   1    0/1    0/1    1/1    no   0   0  B03  (- | B03)
+gauze_B03_N01                  1   1    0/1    0/1    1/1    no   1   1  B03  (- | B03)
+gauze_B06_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B06_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B06_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B08_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B08_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B08_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B10_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B10_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B10_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B13_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B13_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B13_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B14_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B14_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B14_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B15_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B15_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B15_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B16_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B16_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B16_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B17_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B17_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B17_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B18_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B18_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B18_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B20_N01                  1   1    0/1    0/1    1/1    no   1   1  B20  (- | B20)
+gauze_B20_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B20_N01                  1   1    0/1    0/1    1/1    no   0   0  B20  (- | B20)
+gauze_B21_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B21_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B21_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B22_N01                  1   1    0/1    0/1    1/1    no   1   1  B22  (- | B22)
+gauze_B22_N01                  1   1    0/1    0/1    1/1    no   2   2  B22  (- | B22)
+gauze_B22_N01                  1   1    0/1    0/1    1/1    no   1   1  B22  (- | B22)
+gauze_B23_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B23_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B23_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B24_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B24_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B24_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B25_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B26_N01                  1   1    0/1    0/1    1/1    no   2   2  B26  (- | B26)
+gauze_B26_N01                  1   1    0/1    0/1    1/1    no   1   1  B26  (- | B26)
+gauze_B26_N01                  1   1    0/1    0/1    1/1    no   1   1  B26  (- | B26)
+gauze_B27_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B27_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B27_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B30_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B30_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B30_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B31_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B31_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B31_N01                  1   1    1/1    1/1    1/1    no   1   1  -
+gauze_B32_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B32_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B32_N01                  1   1    1/1    1/1    1/1    no   0   0  -
+gauze_B33_N01                  1   1    0/1    0/1    1/1    no   2   2  B33  (- | B33)
+gauze_B33_N01                  1   1    0/1    0/1    1/1    no   0   0  B33  (- | B33)
+gauze_B33_N01                  1   1    0/1    0/1    1/1    no   2   2  B33  (- | B33)
+gauze_B01_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B01_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B01_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B03_N02                  2   1    0/1    0/1    1/1    no   1   1  B03  (- | B03)
+gauze_B03_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B03_N02                  2   1    0/1    0/1    1/1    no   0   0  B03  (- | B03)
+gauze_B15_N02                  2   1    0/1    0/1    1/1    no   0   0  B15  (- | B15)
+gauze_B15_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B15_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B18_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B18_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B18_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B20_N02                  2   1    0/1    0/1    1/1    no   1   1  B20  (- | B20)
+gauze_B20_N02                  2   1    0/1    0/1    1/1    no   1   1  B20  (- | B20)
+gauze_B20_N02                  2   1    0/1    0/1    1/1    no   0   0  B20  (- | B20)
+gauze_B21_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B21_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B21_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B22_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B22_N02                  2   1    0/1    0/1    1/1    no   1   1  B22  (- | B22)
+gauze_B22_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B26_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B26_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B26_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B32_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B32_N02                  2   1    1/1    1/1    1/1    no   1   1  -
+gauze_B32_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B33_N02                  2   1    1/1    1/1    1/1    no   1   1  -
+gauze_B33_N02                  2   1    1/1    1/1    1/1    no   1   1  -
+gauze_B33_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B01_N02                  2   1    0/1    0/1    1/1    no   1   1  B01  (- | B01)
+gauze_B01_N02                  2   1    0/1    0/1    1/1    no   1   1  B01  (- | B01)
+gauze_B01_N02                  2   1    0/1    0/1    1/1    no   3   3  B01  (- | B01)
+gauze_B03_N02                  2   1    0/1    0/1    1/1    no   2   2  B03  (- | B03)
+gauze_B03_N02                  2   1    0/1    0/1    1/1    no   0   0  B03  (- | B03)
+gauze_B03_N02                  2   1    0/1    0/1    1/1    no   2   2  B03  (- | B03)
+gauze_B15_N02                  2   1    1/1    1/1    1/1    no   2   2  -
+gauze_B15_N02                  2   1    1/1    1/1    1/1    no   1   1  -
+gauze_B15_N02                  2   1    1/1    1/1    1/1    no   1   1  -
+gauze_B18_N02                  2   1    1/1    1/1    1/1    no   1   1  -
+gauze_B18_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B18_N02                  2   1    1/1    1/1    1/1    no   1   1  -
+gauze_B20_N02                  2   1    0/1    0/1    1/1    no   1   1  B20  (- | B20)
+gauze_B20_N02                  2   1    0/1    0/1    1/1    no   0   0  B20  (- | B20)
+gauze_B20_N02                  2   1    0/1    0/1    1/1    no   1   1  B20  (- | B20)
+gauze_B21_N02                  2   1    1/1    1/1    1/1    no   1   1  -
+gauze_B21_N02                  2   1    1/1    1/1    1/1    no   1   1  -
+gauze_B21_N02                  2   1    1/1    1/1    1/1    no   2   2  -
+gauze_B22_N02                  2   1    0/1    0/1    1/1    no   1   1  B22  (- | B22)
+gauze_B22_N02                  2   1    0/1    0/1    1/1    no   1   1  B22  (- | B22)
+gauze_B22_N02                  2   1    0/1    0/1    1/1    no   1   1  B22  (- | B22)
+gauze_B25_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B26_N02                  2   1    0/1    0/1    1/1    no   1   1  B26  (- | B26)
+gauze_B26_N02                  2   1    0/1    0/1    1/1    no   0   0  B26  (- | B26)
+gauze_B26_N02                  2   1    0/1    0/1    1/1    no   2   2  B26  (- | B26)
+gauze_B28_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B32_N02                  2   1    1/1    1/1    1/1    no   0   0  -
+gauze_B32_N02                  2   1    1/1    1/1    1/1    no   1   1  -
+gauze_B32_N02                  2   1    1/1    1/1    1/1    no   1   1  -
+gauze_B33_N02                  2   1    0/1    0/1    1/1    no   2   2  B33  (- | B33)
+gauze_B33_N02                  2   1    0/1    0/1    1/1    no   0   0  B33  (- | B33)
+gauze_B33_N02                  2   1    0/1    0/1    1/1    no   0   0  B33  (- | B33)
+gauze_B03_N04                  4   1    1/1    1/1    1/1    no   3   3  -
+gauze_B03_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B03_N04                  4   1    1/1    1/1    1/1    no   1   1  -
+gauze_B13_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B13_N04                  4   1    1/1    1/1    1/1    no   2   2  -
+gauze_B13_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B16_N04                  4   1    1/1    1/1    1/1    no   2   2  -
+gauze_B16_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B16_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B21_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B21_N04                  4   1    1/1    1/1    1/1    no   1   1  -
+gauze_B21_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B22_N04                  4   1    1/1    1/1    1/1    no   3   3  -
+gauze_B22_N04                  4   1    1/1    1/1    1/1    no   3   3  -
+gauze_B22_N04                  4   1    0/1    0/1    1/1    no   0   0  B22  (- | B22)
+gauze_B23_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B23_N04                  4   1    0/1    0/1    1/1    no   2   2  B23  (- | B23)
+gauze_B23_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N04                  4   1    0/1    0/1    1/1    no   1   1  B25  (- | B25)
+gauze_B25_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B27_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B27_N04                  4   1    1/1    1/1    1/1    no   1   1  -
+gauze_B27_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N04                  4   1    1/1    1/1    1/1    no   1   1  -
+gauze_B28_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N04                  4   1    1/1    1/1    1/1    no   3   3  -
+gauze_B29_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B30_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B30_N04                  4   1    1/1    1/1    1/1    no   1   1  -
+gauze_B30_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B31_N04                  4   1    1/1    1/1    1/1    no   2   2  -
+gauze_B31_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B31_N04                  4   1    1/1    1/1    1/1    no   0   0  -
+gauze_B03_N08                  8   1    0/1    0/1    1/1    no   0   0  B03  (- | B03)
+gauze_B03_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B03_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B13_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B13_N08                  8   1    1/1    1/1    1/1    no   2   2  -
+gauze_B13_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B16_N08                  8   1    1/1    1/1    1/1    no   1   1  -
+gauze_B16_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B16_N08                  8   1    1/1    1/1    1/1    no   1   1  -
+gauze_B21_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B21_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B21_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B22_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B22_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B22_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B23_N08                  8   1    0/1    0/1    1/1    no   1   1  B23  (- | B23)
+gauze_B23_N08                  8   1    1/1    1/1    1/1    no   1   1  -
+gauze_B23_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N08                  8   1    1/1    1/1    1/1    no   1   1  -
+gauze_B25_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N08                  8   1    1/1    1/1    1/1    no   1   1  -
+gauze_B27_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B27_N08                  8   1    1/1    1/1    1/1    no   2   2  -
+gauze_B27_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B30_N08                  8   1    1/1    1/1    1/1    no   1   1  -
+gauze_B30_N08                  8   1    1/1    1/1    1/1    no   1   1  -
+gauze_B30_N08                  8   1    1/1    1/1    1/1    no   1   1  -
+gauze_B31_N08                  8   1    1/1    1/1    1/1    no   1   1  -
+gauze_B31_N08                  8   1    1/1    1/1    1/1    no   0   0  -
+gauze_B31_N08                  8   1    1/1    1/1    1/1    no   1   1  -
+gauze_all_N14                 14   1  11/14  11/14  14/14    no   0   0  B03 B13 B22  (- | B03 B13 B22)
+gauze_all_N14                 14   1  12/14  12/14  14/14    no   0   0  B08 B13  (- | B08 B13)
+gauze_all_N14                 14   1  11/14  11/14  14/14    no   0   0  B03 B08 B29  (- | B03 B08 B29)
+gauze_all_N14                 14   1   8/14   8/14  14/14   yes   1   1  B03 B13 B16 B17 B18 B22  (- | B03 B13 B16 B17 B18 B22)
+gauze_all_N14                 14   1  11/14  11/14  14/14   yes   0   0  B03 B13 B16  (- | B03 B13 B16)
+gauze_all_N14                 14   1  10/14  10/14  14/14   yes   0   0  B03 B10 B13 B16  (- | B03 B10 B13 B16)
+gauze_B03_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B03_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B03_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B13_N16                 16   1    0/1    0/1    1/1    no   1   1  B13  (- | B13)
+gauze_B13_N16                 16   1    1/1    1/1    1/1    no   1   1  -
+gauze_B13_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B16_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B16_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B16_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B21_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B21_N16                 16   1    1/1    1/1    1/1    no   2   2  -
+gauze_B21_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B22_N16                 16   1    0/1    0/1    1/1    no   1   1  B22  (- | B22)
+gauze_B22_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B22_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B23_N16                 16   1    0/1    0/1    1/1    no   2   2  B23  (- | B23)
+gauze_B23_N16                 16   1    1/1    1/1    1/1    no   1   1  -
+gauze_B23_N16                 16   1    0/1    0/1    1/1    no   1   1  B23  (- | B23)
+gauze_B25_N16                 16   1    0/1    0/1    1/1    no   2   2  B25  (- | B25)
+gauze_B25_N16                 16   1    0/1    0/1    1/1    no   2   2  B25  (- | B25)
+gauze_B25_N16                 16   1    0/1    0/1    1/1    no   1   1  B25  (- | B25)
+gauze_B27_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B27_N16                 16   1    0/1    0/1    1/1    no   0   0  B27  (- | B27)
+gauze_B27_N16                 16   1    1/1    1/1    1/1    no   2   2  -
+gauze_B28_N16                 16   1    0/1    0/1    1/1    no   0   0  B28  (- | B28)
+gauze_B28_N16                 16   1    1/1    1/1    1/1    no   1   1  -
+gauze_B28_N16                 16   1    1/1    1/1    1/1    no   1   1  -
+gauze_B29_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B30_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B30_N16                 16   1    1/1    1/1    1/1    no   1   1  -
+gauze_B30_N16                 16   1    1/1    1/1    1/1    no   1   1  -
+gauze_B31_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B31_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_B31_N16                 16   1    1/1    1/1    1/1    no   0   0  -
+gauze_all_N18                 18   1   9/14   9/14  14/14    no   0   0  B03 B10 B13 B21 B22  (- | B03 B10 B13 B21 B22)
+gauze_all_N18                 18   1  12/14  12/14  14/14    no   0   0  B03 B22  (- | B03 B22)
+gauze_all_N18                 18   1  10/14  10/14  14/14    no   0   0  B13 B18 B21 B22  (- | B13 B18 B21 B22)
+gauze_all_N18                 18   1   9/14   9/14  14/14   yes   0   0  B03 B08 B10 B13 B16  (- | B03 B08 B10 B13 B16)
+gauze_all_N18                 18   1   9/14   9/14  14/14   yes   0   0  B03 B10 B13 B16 B17  (- | B03 B10 B13 B16 B17)
+gauze_all_N18                 18   1   8/14   8/14  14/14   yes   0   0  B03 B08 B10 B13 B17 B21  (- | B03 B08 B10 B13 B17 B21)
+gauze_all_N22                 22   1   9/14   9/14  14/14    no   0   0  B03 B08 B13 B16 B28  (- | B03 B08 B13 B16 B28)
+gauze_all_N22                 22   1   8/14   8/14  14/14    no   1   1  B03 B08 B13 B17 B28 B29  (- | B03 B08 B13 B17 B28 B29)
+gauze_all_N22                 22   1   8/14   8/14  14/14    no   0   0  B03 B13 B17 B18 B21 B22  (- | B03 B13 B17 B18 B21 B22)
+gauze_all_N22                 22   1   8/14   8/14  14/14   yes   0   0  B03 B08 B13 B16 B17 B22  (- | B03 B08 B13 B16 B17 B22)
+gauze_all_N22                 22   1   8/14   8/14  14/14   yes   0   0  B03 B13 B16 B17 B21 B22  (- | B03 B13 B16 B17 B21 B22)
+gauze_all_N22                 22   1  10/14  10/14  14/14   yes   0   0  B03 B16 B17 B21  (- | B03 B16 B17 B21)
+gauze_all_N26                 26   1   9/14   9/14  14/14    no   0   0  B03 B13 B17 B21 B22  (- | B03 B13 B17 B21 B22)
+gauze_all_N26                 26   1   9/14   9/14  14/14    no   0   0  B03 B13 B22 B28 B29  (- | B03 B13 B22 B28 B29)
+gauze_all_N26                 26   1  10/14  10/14  14/14    no   0   0  B03 B08 B13 B22  (- | B03 B08 B13 B22)
+gauze_all_N26                 26   1   9/14   9/14  14/14   yes   0   0  B03 B08 B13 B16 B21  (- | B03 B08 B13 B16 B21)
+gauze_all_N26                 26   1   4/14   4/14  14/14   yes   0   0  B03 B08 B10 B13 B16 B17 B18 B21 B28 B29  (- | B03 B08 B10 B13 B16 B17 B18 B21 B28 B29)
+gauze_all_N26                 26   1   5/14   5/14  14/14   yes   0   0  B03 B08 B10 B16 B17 B18 B21 B22 B29  (- | B03 B08 B10 B16 B17 B18 B21 B22 B29)
+gauze_all_N30                 30   1  10/14  10/14  14/14    no   0   0  B03 B08 B13 B22  (- | B03 B08 B13 B22)
+gauze_all_N30                 30   1   4/14   4/14  14/14    no   0   0  B03 B08 B10 B13 B16 B17 B18 B21 B22 B28  (- | B03 B08 B10 B13 B16 B17 B18 B21 B22 B28)
+gauze_all_N30                 30   1   9/14   9/14  14/14    no   0   0  B10 B17 B18 B22 B29  (- | B10 B17 B18 B22 B29)
+gauze_all_N30                 30   1   8/14   8/14  14/14   yes   0   0  B03 B08 B10 B16 B21 B28  (- | B03 B08 B10 B16 B21 B28)
+gauze_all_N30                 30   1   8/14   8/14  14/14   yes   0   0  B03 B08 B13 B16 B21 B28  (- | B03 B08 B13 B16 B21 B28)
+gauze_all_N30                 30   1   7/14   7/14  14/14   yes   1   1  B03 B10 B13 B16 B17 B22 B28  (- | B03 B10 B13 B16 B17 B22 B28)
+gauze_B01_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B01_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B01_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B03_N34                 34   1    0/1    0/1    1/1    no   1   1  B03  (- | B03)
+gauze_B03_N34                 34   1    0/1    0/1    1/1    no   1   1  B03  (- | B03)
+gauze_B03_N34                 34   1    0/1    0/1    1/1    no   0   0  B03  (- | B03)
+gauze_B06_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B06_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B06_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B08_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B08_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B08_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B10_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B10_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B10_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B13_N34                 34   1    0/1    0/1    1/1    no   1   1  B13  (- | B13)
+gauze_B13_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B13_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B14_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B14_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B14_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B15_N34                 34   1    0/1    0/1    1/1    no   0   0  B15  (- | B15)
+gauze_B15_N34                 34   1    0/1    0/1    1/1    no   1   1  B15  (- | B15)
+gauze_B15_N34                 34   1    0/1    0/1    1/1    no   0   0  B15  (- | B15)
+gauze_B16_N34                 34   1    0/1    0/1    1/1    no   1   1  B16  (- | B16)
+gauze_B16_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B16_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B17_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B17_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B17_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B18_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B18_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B18_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B20_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B20_N34                 34   1    0/1    0/1    1/1    no   1   1  B20  (- | B20)
+gauze_B20_N34                 34   1    0/1    0/1    1/1    no   0   0  B20  (- | B20)
+gauze_B21_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B21_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B21_N34                 34   1    0/1    0/1    1/1    no   1   1  B21  (- | B21)
+gauze_B22_N34                 34   1    0/1    0/1    1/1    no   2   2  B22  (- | B22)
+gauze_B22_N34                 34   1    0/1    0/1    1/1    no   1   1  B22  (- | B22)
+gauze_B22_N34                 34   1    0/1    0/1    1/1    no   2   2  B22  (- | B22)
+gauze_B23_N34                 34   1    0/1    0/1    1/1    no   2   2  B23  (- | B23)
+gauze_B23_N34                 34   1    0/1    0/1    1/1    no   1   1  B23  (- | B23)
+gauze_B23_N34                 34   1    0/1    0/1    1/1    no   0   0  B23  (- | B23)
+gauze_B24_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B24_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B24_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B25_N34                 34   1    0/1    0/1    1/1    no   2   2  B25  (- | B25)
+gauze_B25_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B25_N34                 34   1    0/1    0/1    1/1    no   0   0  B25  (- | B25)
+gauze_B26_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B26_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B26_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B27_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B27_N34                 34   1    0/1    0/1    1/1    no   0   0  B27  (- | B27)
+gauze_B27_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N34                 34   1    0/1    0/1    1/1    no   0   0  B28  (- | B28)
+gauze_B28_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B28_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B29_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B29_N34                 34   1    0/1    0/1    1/1    no   0   0  B29  (- | B29)
+gauze_B30_N34                 34   1    0/1    0/1    1/1    no   1   1  B30  (- | B30)
+gauze_B30_N34                 34   1    1/1    1/1    1/1    no   2   2  -
+gauze_B30_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B31_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B31_N34                 34   1    0/1    0/1    1/1    no   0   0  B31  (- | B31)
+gauze_B31_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B32_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B32_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B32_N34                 34   1    1/1    1/1    1/1    no   2   2  -
+gauze_B33_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_B33_N34                 34   1    1/1    1/1    1/1    no   1   1  -
+gauze_B33_N34                 34   1    1/1    1/1    1/1    no   0   0  -
+gauze_all_N34                 34   1  12/14  12/14  14/14    no   0   0  B03 B22  (- | B03 B22)
+gauze_all_N34                 34   1   9/14   9/14  14/14    no   0   0  B03 B08 B18 B22 B29  (- | B03 B08 B18 B22 B29)
+gauze_all_N34                 34   1   9/14   9/14  14/14    no   0   0  B03 B08 B13 B16 B18  (- | B03 B08 B13 B16 B18)
+gauze_all_N34                 34   1   7/14   7/14  14/14   yes   0   0  B03 B08 B10 B13 B16 B18 B21  (- | B03 B08 B10 B13 B16 B18 B21)
+gauze_all_N34                 34   1  10/14  10/14  14/14   yes   0   0  B03 B08 B21 B22  (- | B03 B08 B21 B22)
+gauze_all_N34                 34   1  10/14  10/14  14/14   yes   0   0  B03 B08 B10 B21  (- | B03 B08 B10 B21)
+gauze_B01_N01_clean            1   1  clean  clean      -    no   0   0  -
+gauze_B03_N01_clean            1   1  clean  clean      -    no   0   0  -
+gauze_B06_N01_clean            1   1  clean  clean      -    no   1   1  -
+gauze_B08_N01_clean            1   1  clean  clean      -    no   0   0  -
+gauze_B10_N01_clean            1   1  clean  clean      -    no   2   2  -
+gauze_B13_N01_clean            1   1  clean  clean      -    no   0   0  -
+gauze_B14_N01_clean            1   1  clean  clean      -    no   0   0  -
+gauze_B15_N01_clean            1   1  clean  clean      -    no   1   1  -
+gauze_B16_N01_clean            1   1  clean  clean      -    no   0   0  -
+gauze_B17_N01_clean            1   1  clean  clean      -    no   0   0  -
+gauze_B18_N01_clean            1   1  clean  clean      -    no   0   0  -
+gauze_B20_N01_clean            1   1  clean  clean      -    no   1   1  -
+gauze_B21_N01_clean            1   1  clean  clean      -    no   1   1  -
+gauze_B23_N01_clean            1   1  clean  clean      -    no   1   1  -
+gauze_B25_N01_clean            1   1  clean  clean      -    no   0   0  -
+gauze_B27_N01_clean            1   1  clean  clean      -    no   0   0  -
+gauze_B29_N01_clean            1   1  clean  clean      -    no   1   1  -
+gauze_B30_N01_clean            1   1  clean  clean      -    no   0   0  -
+gauze_all_N14_clean           14   1  clean  clean      -    no   1   1  -
+gauze_all_N14_clean           14   1  clean  clean      -    no   0   0  -
+gauze_all_N14_clean           14   1  clean  clean      -    no   1   1  -
+gauze_all_N14_clean           14   1  clean  clean      -   yes   2   2  -
+gauze_all_N14_clean           14   1  clean  clean      -   yes   1   1  -
+gauze_all_N14_clean           14   1  clean  clean      -   yes   0   0  -
+gauze_all_N34_clean           34   1  clean  clean      -    no   0   0  -
+gauze_all_N34_clean           34   1  clean  clean      -    no   3   3  -
+gauze_all_N34_clean           34   1  clean  clean      -    no   1   1  -
+gauze_all_N34_clean           34   1  clean  clean      -   yes   0   0  -
+gauze_all_N34_clean           34   1  clean  clean      -   yes   1   1  -
+gauze_all_N34_clean           34   1  clean  clean      -   yes   1   1  -
+
+hand rulings applied (hand_rulings.json): 31 credited, 0 ruled a miss. The counts above and below are with the rulings; detected_auto in the tables is without them.
+  credit B27: results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s630/gauze_B27_N01/r1.json
+  credit B27: results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s632/gauze_B27_N01/r1.json
+  credit B27: results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s637/gauze_B27_N01/r1.json
+  credit B31: results/shehsawarali-glm-5.3-flash-fulldiff-B31-n1_34-s637/gauze_B31_N01/r1.json
+  credit B03: results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s630/gauze_B03_N04/r1.json
+  credit B03: results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s637/gauze_B03_N04/r1.json
+  credit B23: results/shehsawarali-glm-5.3-flash-fulldiff-B23-n4_8_16-s630/gauze_B23_N04/r1.json
+  credit B27: results/shehsawarali-glm-5.3-flash-fulldiff-B27-n4_8_16-s630/gauze_B27_N04/r1.json
+  credit B27: results/shehsawarali-glm-5.3-flash-fulldiff-B27-n4_8_16-s637/gauze_B27_N04/r1.json
+  credit B28: results/shehsawarali-glm-5.3-flash-fulldiff-B28-n4_8_16-s637/gauze_B28_N04/r1.json
+  credit B31: results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s637/gauze_B31_N04/r1.json
+  credit B03: results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s632/gauze_B03_N08/r1.json
+  credit B03: results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s637/gauze_B03_N08/r1.json
+  credit B23: results/shehsawarali-glm-5.3-flash-fulldiff-B23-n4_8_16-s637/gauze_B23_N08/r1.json
+  credit B27: results/shehsawarali-glm-5.3-flash-fulldiff-B27-n4_8_16-s630/gauze_B27_N08/r1.json
+  credit B27: results/shehsawarali-glm-5.3-flash-fulldiff-B27-n4_8_16-s637/gauze_B27_N08/r1.json
+  credit B31: results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s630/gauze_B31_N08/r1.json
+  credit B31: results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s632/gauze_B31_N08/r1.json
+  credit B31: results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s637/gauze_B31_N08/r1.json
+  credit B03: results/shehsawarali-glm-5.3-flash-fulldiff-s632/gauze_all_N14/r1.json
+  credit B03: results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s630/gauze_B03_N16/r1.json
+  credit B03: results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s632/gauze_B03_N16/r1.json
+  credit B03: results/shehsawarali-glm-5.3-flash-fulldiff-B03-n4_8_16-s637/gauze_B03_N16/r1.json
+  credit B31: results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s630/gauze_B31_N16/r1.json
+  credit B31: results/shehsawarali-glm-5.3-flash-fulldiff-B31-n4_8_16-s637/gauze_B31_N16/r1.json
+  credit B03: results/shehsawarali-glm-5.3-flash-fulldiff-s637/gauze_all_N18/r1.json
+  credit B08: results/shehsawarali-glm-5.3-flash-s637/gauze_all_N22/r1.json
+  credit B03: results/shehsawarali-glm-5.3-flash-fulldiff-s637/gauze_all_N30/r1.json
+  credit B27: results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s630/gauze_B27_N34/r1.json
+  credit B27: results/shehsawarali-glm-5.3-flash-fulldiff-B27-n1_34-s637/gauze_B27_N34/r1.json
+  credit B31: results/shehsawarali-glm-5.3-flash-fulldiff-B31-n1_34-s630/gauze_B31_N34/r1.json
+  15 more ruling(s) are on reviews not scored in this call
+
+mean recall by N, with coverage [agentic, 14 bugs per pull request]:
+      N  recall  tier 2 bugs shown  truncated  runs
+     14   0.690   0.690      1.000       100%  3
+     18   0.619   0.619      1.000       100%  3
+     22   0.619   0.619      1.000       100%  3
+     26   0.429   0.429      1.000       100%  3
+     30   0.547   0.547      1.000       100%  3
+     34   0.643   0.643      1.000       100%  3
+
+per-bug detection rate by N (tier 1) [agentic, 14 bugs per pull request]:
+  bug     14    18    22    26    30    34
+  B01   1.00  1.00  1.00  1.00  1.00  1.00
+  B03   0.00  0.00  0.00  0.00  0.00  0.00
+  B06   1.00  1.00  1.00  1.00  1.00  1.00
+  B08   1.00  0.33  0.67  0.00  0.33  0.00
+  B10   0.67  0.00  1.00  0.33  0.33  0.33
+  B13   0.00  0.00  0.33  0.33  0.33  0.67
+  B16   0.00  0.33  0.00  0.00  0.00  0.67
+  B17   0.67  0.33  0.00  0.33  0.67  1.00
+  B18   0.67  1.00  1.00  0.33  1.00  0.67
+  B21   1.00  0.67  0.33  0.00  0.33  0.00
+  B22   0.67  1.00  0.33  0.67  0.67  0.67
+  B28   1.00  1.00  1.00  0.67  0.00  1.00
+  B29   1.00  1.00  1.00  0.33  1.00  1.00
+  B32   1.00  1.00  1.00  1.00  1.00  1.00
+
+mean recall by N, with coverage [fulldiff, 1 bug per pull request]:
+      N  recall  tier 2 bugs shown  truncated  runs
+      1   0.818   0.818      1.000         0%  66
+      2   0.889   0.889      1.000         0%  27
+      4   0.917   0.917      1.000         0%  36
+      8   0.944   0.944      1.000         0%  36
+     16   0.750   0.750      1.000         0%  36
+     34   0.712   0.712      1.000         0%  66
+  note: not every size has the same bugs (N=2: 9, N=4: 12, N=8: 12, N=16: 12 of 22). Compare sizes per bug, below, not by these means.
+
+per-bug detection rate by N (tier 1) [fulldiff, 1 bug per pull request]:
+  bug      1     2     4     8    16    34
+  B01   0.00  1.00     -     -     -  1.00
+  B03   0.00  0.33  1.00  0.67  1.00  0.00
+  B06   1.00     -     -     -     -  1.00
+  B08   1.00     -     -     -     -  1.00
+  B10   1.00     -     -     -     -  1.00
+  B13   1.00     -  1.00  1.00  0.67  0.67
+  B14   1.00     -     -     -     -  1.00
+  B16   1.00     -  1.00  1.00  1.00  0.67
+  B17   1.00     -     -     -     -  1.00
+  B18   1.00  1.00     -     -     -  1.00
+  B21   1.00  1.00  1.00  1.00  1.00  0.67
+  B22   0.00  0.67  0.67  1.00  0.67  0.00
+  B23   1.00     -  0.67  0.67  0.33  0.00
+  B24   1.00     -     -     -     -  1.00
+  B25   1.00  1.00  0.67  1.00  0.00  0.33
+  B26   0.00  1.00     -     -     -  1.00
+  B27   1.00     -  1.00  1.00  0.67  0.67
+  B28   1.00  1.00  1.00  1.00  0.67  0.67
+  B29   1.00     -  1.00  1.00  1.00  0.67
+  B30   1.00     -  1.00  1.00  1.00  0.67
+  B31   1.00     -  1.00  1.00  1.00  0.67
+  B32   1.00  1.00     -     -     -  1.00
+
+mean recall by N, with coverage [fulldiff, 1 bug per pull request, control file first]:
+      N  recall  tier 2 bugs shown  truncated  runs
+      2   0.556   0.556      1.000         0%  27
+
+per-bug detection rate by N (tier 1) [fulldiff, 1 bug per pull request, control file first]:
+  bug      2
+  B01   0.00
+  B03   0.00
+  B18   1.00
+  B21   1.00
+  B22   0.00
+  B25   1.00
+  B26   0.00
+  B28   1.00
+  B32   1.00
+
+mean recall by N, with coverage [fulldiff, 1 bug per pull request, low-severity bugs]:
+      N  recall  tier 2 bugs shown  truncated  runs
+      1   0.444   0.444      1.000         0%  9
+      2   0.556   0.556      1.000         0%  9
+     34   0.444   0.444      1.000         0%  9
+
+per-bug detection rate by N (tier 1) [fulldiff, 1 bug per pull request, low-severity bugs]:
+  bug      1     2    34
+  B15   1.00  0.67  0.00
+  B20   0.33  0.00  0.33
+  B33   0.00  1.00  1.00
+
+mean recall by N, with coverage [fulldiff, 1 bug per pull request, low-severity bugs, control file first]:
+      N  recall  tier 2 bugs shown  truncated  runs
+      2   0.333   0.333      1.000         0%  9
+
+per-bug detection rate by N (tier 1) [fulldiff, 1 bug per pull request, low-severity bugs, control file first]:
+  bug      2
+  B15   1.00
+  B20   0.00
+  B33   0.00
+
+mean recall by N, with coverage [fulldiff, 14 bugs per pull request]:
+      N  recall  tier 2 bugs shown  truncated  runs
+     14   0.810   0.810      1.000         0%  3
+     18   0.738   0.738      1.000         0%  3
+     22   0.595   0.595      1.000         0%  3
+     26   0.667   0.667      1.000         0%  3
+     30   0.548   0.548      1.000         0%  3
+     34   0.714   0.714      1.000         0%  3
+
+per-bug detection rate by N (tier 1) [fulldiff, 14 bugs per pull request]:
+  bug     14    18    22    26    30    34
+  B01   1.00  1.00  1.00  1.00  1.00  1.00
+  B03   0.33  0.33  0.00  0.00  0.33  0.00
+  B06   1.00  1.00  1.00  1.00  1.00  1.00
+  B08   0.33  1.00  0.33  0.67  0.33  0.33
+  B10   1.00  0.67  1.00  1.00  0.33  1.00
+  B13   0.33  0.33  0.00  0.00  0.33  0.67
+  B16   1.00  1.00  0.67  1.00  0.67  0.67
+  B17   1.00  1.00  0.33  0.67  0.33  1.00
+  B18   1.00  0.67  0.67  1.00  0.33  0.33
+  B21   1.00  0.33  0.67  0.67  0.67  1.00
+  B22   0.67  0.00  0.67  0.00  0.00  0.33
+  B28   1.00  1.00  0.33  0.67  0.67  1.00
+  B29   0.67  1.00  0.67  0.67  0.67  0.67
+  B32   1.00  1.00  1.00  1.00  1.00  1.00
+
+wrote scores-glm-5.3-flash/scores.csv
+wrote scores-glm-5.3-flash/bug_scores.csv
+wrote scores-glm-5.3-flash/findings.csv

@@ -137,7 +137,8 @@ The clean repo passes all 565 tests (557 upstream plus 8 repro tests).
 To re-run all of it:
 
 ```bash
-# from llm-gauze-experiments/, in an environment with llm-gauze's dependencies, pytest, ruff and mypy
+# from llm-gauze-experiments/, after ./exp.sh setup, with Python 3.12 (llm-gauze's target)
+pip install -r llm-gauze-clean/requirements.lock -r llm-gauze-clean/requirements-dev.txt
 python3 llm-gauze-bug-suite/validate.py llm-gauze-clean --jobs 4
 ```
 
