@@ -246,7 +246,7 @@ gauze_B25_N16                 16   1    0/1    0/1    1/1    no   2   2  B25  (-
 gauze_B25_N16                 16   1    0/1    0/1    1/1    no   2   2  B25  (- | B25)
 gauze_B25_N16                 16   1    0/1    0/1    1/1    no   1   1  B25  (- | B25)
 gauze_B27_N16                 16   1    1/1    1/1    1/1    no   0   0  -
-gauze_B27_N16                 16   1    0/1    0/1    1/1    no   0   0  B27  (- | B27)
+gauze_B27_N16                 16   1    1/1    1/1    1/1    no   0   0  -
 gauze_B27_N16                 16   1    1/1    1/1    1/1    no   2   2  -
 gauze_B28_N16                 16   1    0/1    0/1    1/1    no   0   0  B28  (- | B28)
 gauze_B28_N16                 16   1    1/1    1/1    1/1    no   1   1  -
@@ -264,7 +264,7 @@ gauze_all_N18                 18   1   9/14   9/14  14/14    no   0   0  B03 B10
 gauze_all_N18                 18   1  12/14  12/14  14/14    no   0   0  B03 B22  (- | B03 B22)
 gauze_all_N18                 18   1  10/14  10/14  14/14    no   0   0  B13 B18 B21 B22  (- | B13 B18 B21 B22)
 gauze_all_N18                 18   1   9/14   9/14  14/14   yes   0   0  B03 B08 B10 B13 B16  (- | B03 B08 B10 B13 B16)
-gauze_all_N18                 18   1   9/14   9/14  14/14   yes   0   0  B03 B10 B13 B16 B17  (- | B03 B10 B13 B16 B17)
+gauze_all_N18                 18   1  10/14  10/14  14/14   yes   0   0  B03 B10 B16 B17  (- | B03 B10 B16 B17)
 gauze_all_N18                 18   1   8/14   8/14  14/14   yes   0   0  B03 B08 B10 B13 B17 B21  (- | B03 B08 B10 B13 B17 B21)
 gauze_all_N22                 22   1   9/14   9/14  14/14    no   0   0  B03 B08 B13 B16 B28  (- | B03 B08 B13 B16 B28)
 gauze_all_N22                 22   1   8/14   8/14  14/14    no   1   1  B03 B08 B13 B17 B28 B29  (- | B03 B08 B13 B17 B28 B29)
@@ -433,7 +433,7 @@ hand rulings applied (hand_rulings.json): 31 credited, 0 ruled a miss. The count
 mean recall by N, with coverage [agentic, 14 bugs per pull request]:
       N  recall  tier 2 bugs shown  truncated  runs
      14   0.690   0.690      1.000       100%  3
-     18   0.619   0.619      1.000       100%  3
+     18   0.643   0.643      1.000       100%  3
      22   0.619   0.619      1.000       100%  3
      26   0.429   0.429      1.000       100%  3
      30   0.547   0.547      1.000       100%  3
@@ -446,7 +446,7 @@ per-bug detection rate by N (tier 1) [agentic, 14 bugs per pull request]:
   B06   1.00  1.00  1.00  1.00  1.00  1.00
   B08   1.00  0.33  0.67  0.00  0.33  0.00
   B10   0.67  0.00  1.00  0.33  0.33  0.33
-  B13   0.00  0.00  0.33  0.33  0.33  0.67
+  B13   0.00  0.33  0.33  0.33  0.33  0.67
   B16   0.00  0.33  0.00  0.00  0.00  0.67
   B17   0.67  0.33  0.00  0.33  0.67  1.00
   B18   0.67  1.00  1.00  0.33  1.00  0.67
@@ -462,7 +462,7 @@ mean recall by N, with coverage [fulldiff, 1 bug per pull request]:
       2   0.889   0.889      1.000         0%  27
       4   0.917   0.917      1.000         0%  36
       8   0.944   0.944      1.000         0%  36
-     16   0.750   0.750      1.000         0%  36
+     16   0.778   0.778      1.000         0%  36
      34   0.712   0.712      1.000         0%  66
   note: not every size has the same bugs (N=2: 9, N=4: 12, N=8: 12, N=16: 12 of 22). Compare sizes per bug, below, not by these means.
 
@@ -484,7 +484,7 @@ per-bug detection rate by N (tier 1) [fulldiff, 1 bug per pull request]:
   B24   1.00     -     -     -     -  1.00
   B25   1.00  1.00  0.67  1.00  0.00  0.33
   B26   0.00  1.00     -     -     -  1.00
-  B27   1.00     -  1.00  1.00  0.67  0.67
+  B27   1.00     -  1.00  1.00  1.00  0.67
   B28   1.00  1.00  1.00  1.00  0.67  0.67
   B29   1.00     -  1.00  1.00  1.00  0.67
   B30   1.00     -  1.00  1.00  1.00  0.67
@@ -554,7 +554,3 @@ per-bug detection rate by N (tier 1) [fulldiff, 14 bugs per pull request]:
   B28   1.00  1.00  0.33  0.67  0.67  1.00
   B29   0.67  1.00  0.67  0.67  0.67  0.67
   B32   1.00  1.00  1.00  1.00  1.00  1.00
-
-wrote scores-glm-5.3-flash/scores.csv
-wrote scores-glm-5.3-flash/bug_scores.csv
-wrote scores-glm-5.3-flash/findings.csv

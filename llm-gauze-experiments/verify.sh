@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Closest practical check of the study's results, with no API key and no model calls:
 # re-scores the committed raw reviews of both models, checks the tables match the committed
-# ones, then prints the headline numbers from the re-made tables.
-# Needs Python 3.9+, pandas and scipy. Run from llm-gauze-experiments/.
+# ones, then prints every number the paper reports, from the re-made tables and the raw reviews.
+# Needs Python 3.9+, pandas, scipy and statsmodels. Run from llm-gauze-experiments/.
 set -euo pipefail
 cd "$(dirname "$0")"
 out="$(mktemp -d)"

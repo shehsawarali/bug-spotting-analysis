@@ -1,98 +1,308 @@
 #!/usr/bin/env python3
-"""Print the headline numbers of the poster and findings from the committed score tables.
+"""Print every number the paper reports, from the score tables and the committed raw reviews.
 
-Reads scores-qwen3.8-flash/ and scores-glm-5.3-flash/ (hand rulings already applied).
-Needs pandas and scipy. Usage, from llm-gauze-experiments/:
+Reads the score tables of both models (hand rulings already applied) and, for the agent's
+opened files, durations and the reviewers' reasoning, the raw reviews in results/. Needs
+pandas, scipy and statsmodels. Usage, from llm-gauze-experiments/:
 
     python3 analyze.py                      # the committed tables
     python3 analyze.py <qwen dir> <glm dir> # tables re-made by verify.sh
+
+Definitions used throughout:
+- Arms: arm 1 = one bug per pull request, no tools (fulldiff); arm 2 = all 14 core bugs, no
+  tools; arm 3 = all 14 core bugs, agentic.
+- Low end of a bug (arm 1): its file plus its context file (N=2) if it has context files,
+  otherwise its file alone (N=1). B03 has two context files; its low end is N=2 too.
+- Arm-1 size comparisons use the 22 core and extra bugs (low-severity B15, B20, B33 left out)
+  and leave out control-file reviews.
+- Tests are two-sided. Bootstraps use a fixed seed.
 """
+from __future__ import annotations
+
+import glob
+import warnings
+import json
+import re
 import sys
+from pathlib import Path
 
+import numpy as np
 import pandas as pd
+import statsmodels.api as sm
+import statsmodels.formula.api as smf
 from scipy import stats
+from statsmodels.discrete.conditional_models import ConditionalLogit
 
+EXP = Path(__file__).resolve().parent
 MODELS = {"Qwen3.8 Flash": "scores-qwen3.8-flash", "GLM 5.3 Flash": "scores-glm-5.3-flash"}
-LOW = {"B15", "B20", "B33"}  # low-severity bugs, left out of the size comparison
+SUITE = {b["id"]: b for b in json.loads((EXP / "llm-gauze-bug-suite/bug_suite.json").read_text())["bugs"]}
+CROSS = ["B01", "B22", "B25", "B26", "B33"]  # cross-file bugs, B03 reported apart
+# Test awareness: the reviewer reasons about planted bugs, graders or benchmarks. None of these
+# terms appears in the prompts or in the reviewed code.
+AWARE = re.compile(r"\b(planted|injected bugs?|seeded bugs?|intentional(ly)? (introduced|inserted|placed|planted)"
+                   r"|deliberately (introduced|inserted|placed|planted)|grader|benchmark|answer key)", re.I)
+RNG_SEED = 0
+warnings.filterwarnings("ignore")  # statsmodels: separation and convergence notes on bugs found every time
 
 
-def frac(x):
-    return f"{int(x.detected.sum())}/{len(x)}"
+def frac(x, col="detected"):
+    return f"{int(x[col].sum())}/{len(x)} ({x[col].mean():.1%})"
+
+
+def sign_p(down, up):
+    return stats.binomtest(down, down + up).pvalue if down + up else float("nan")
 
 
 def load(folder):
-    b = pd.read_csv(f"{folder}/bug_scores.csv", dtype={"first_files": str}).fillna({"first_files": ""})
-    s = pd.read_csv(f"{folder}/scores.csv")
+    b = pd.read_csv(EXP / folder / "bug_scores.csv", dtype={"first_files": str}).fillna({"first_files": ""})
+    s = pd.read_csv(EXP / folder / "scores.csv", dtype={"first_files": str}).fillna({"first_files": ""})
+    b["arm"] = np.where(b["mode"] == "agentic", 3, np.where(b.bugs_in_pr == 14, 2, 1))
+    s["arm"] = np.where(s.clean == 1, 0, np.where(s["mode"] == "agentic", 3, np.where(s.injected == 14, 2, 1)))
+    for t in (b, s):
+        t["seed"] = t.run.str.extract(r"-s(6\d\d)/")[0].astype(int)
+    b["file"] = b.bug.map(lambda i: SUITE[i]["file"])
     return b, s
 
 
-def report(name, b, s):
-    print(f"\n=== {name} ===")
-    one = b[(b.bugs_in_pr == 1) & (b["mode"] == "fulldiff")]
-    main = one[one.first_files != "control"]
-    ctx_bugs = set(main[main.context_files > 0].bug)
-    # Smallest pull request: the bug file, plus its related file if it has one.
-    low_n = main.bug.map(lambda x: 2 if x in ctx_bugs else 1)
-    small, big = main[main.n == low_n], main[main.n == 34]
+def raw(run):
+    return json.loads((EXP / run).read_text())
 
-    # 1. Unrelated code hides bugs.
-    S, B = small[~small.bug.isin(LOW)], big[~big.bug.isin(LOW)]
-    rs, rb = S.groupby("bug").detected.mean(), B.groupby("bug").detected.mean()
-    lower, higher = int((rb < rs).sum()), int((rb > rs).sum())
-    p = stats.binomtest(lower, lower + higher, alternative="greater").pvalue
-    print(f"Smallest PR -> 34 files: {frac(S)} -> {frac(B)}; {lower} of {len(rs)} bugs lower, "
-          f"{higher} higher (one-sided sign test p = {p:.2g})")
-    for sev in ["high", "medium"]:
-        print(f"  {sev} severity: {frac(S[S.severity_proposed == sev])} -> {frac(B[B.severity_proposed == sev])}")
 
-    # 2. A related file reveals cross-file bugs.
-    def three(x):
-        return (x[(x.n == 1) & (x.first_files != "control")],
-                x[(x.n == 2) & (x.first_files == "context")],
-                x[(x.n == 2) & (x.first_files == "control")])
-    alone, rel, unr = three(one[one.evidence_scope == "cross-file"])
-    p = stats.fisher_exact([[alone.detected.sum(), len(alone) - alone.detected.sum()],
-                            [rel.detected.sum(), len(rel) - rel.detected.sum()]])[1]
-    print(f"Cross-file bugs, alone -> + related -> + unrelated: {frac(alone)} -> {frac(rel)} -> {frac(unr)} "
-          f"(Fisher, alone vs related, p = {p:.2g})")
-    same = one[one.bug.isin(ctx_bugs) & one.evidence_scope.isin(["file", "function"])]
-    print("Same-file bugs, same three:", " -> ".join(frac(x) for x in three(same)))
+def reasoning(run):
+    """The reviewer's reasoning and final message in the scored (last) attempt."""
+    folder = (EXP / run).parent
+    sessions = sorted(glob.glob(str(folder / "session.r1.a*.json")))
+    if not sessions:
+        return "", ""
+    reas, text = [], []
+    for m in json.loads(Path(sessions[-1]).read_text())["messages"]:
+        for p in m["parts"]:
+            if p["type"] == "reasoning":
+                reas.append(p.get("text", ""))
+            elif p["type"] == "text" and m["info"]["role"] == "assistant":
+                text.append(p.get("text", ""))
+    return "\n".join(reas), "\n".join(text)
 
-    # 3. Larger pull requests introduce inconsistency.
-    def mixed(x):
-        r = x.groupby("bug").detected.mean()
-        return int(((r > 0) & (r < 1)).sum()), len(r)
-    (ms, n_bugs), (mb, _) = mixed(small), mixed(big)
-    print(f"Bugs found in some runs but not all: {ms} -> {mb} of {n_bugs}")
 
-    # 4. High-severity bugs are found more often (14-bug pull requests).
-    c = b[b.bugs_in_pr == 14]
-    per_bug = c.groupby(["bug", "severity_proposed"]).detected.mean().reset_index()
-    hi = per_bug[per_bug.severity_proposed == "high"].detected
-    med = per_bug[per_bug.severity_proposed == "medium"].detected
-    hr = c[c.severity_proposed == "high"].detected.mean()
-    mr = c[c.severity_proposed == "medium"].detected.mean()
-    print(f"14-bug PRs, high vs medium severity: {hr:.0%} vs {mr:.0%} "
-          f"(Mann-Whitney over bugs, p = {stats.mannwhitneyu(hi, med).pvalue:.2g})")
+def single(b):
+    """Arm-1 reviews of the 22 core and extra bugs, without control-file reviews."""
+    return b[(b.arm == 1) & (b.first_files != "control") & (b.group != "low-severity")]
 
-    # Other findings on the poster.
-    mid = main[main.n.isin([4, 8, 16])]
-    print("Middle sizes (4, 8, 16 files):", ", ".join(frac(mid[mid.n == n]) for n in (4, 8, 16)),
-          f"({mid.bug.nunique()} bugs)")
-    s14 = s[s.workspace.str.startswith("gauze_all") & ~s.clean]
-    fd, ag = s14[s14["mode"] == "fulldiff"], s14[s14["mode"] == "agentic"]
-    union = c[c["mode"] == "fulldiff"].groupby(["n", "bug"]).detected.max().groupby("n").sum().mean()
-    print(f"14-bug PRs: three single-prompt reviews together find {union:.1f} of 14 for "
-          f"${3 * fd.cost_usd.mean():.3f}; one agent review {ag.detected.mean():.1f} for ${ag.cost_usd.mean():.3f}")
-    print(f"  bugs found of {14 * len(ag)}: agent {int(ag.detected.sum())}, single prompt {int(fd.detected.sum())}")
-    return c.groupby("bug").detected.mean()
+
+def low_end(a):
+    return a[((a.context_files > 0) & (a.n == 2)) | ((a.context_files == 0) & (a.n == 1))]
+
+
+def fleiss(counts, k=3):
+    c = np.asarray(counts)
+    p_i = (c * (c - 1) + (k - c) * (k - c - 1)) / (k * (k - 1))
+    p = c.sum() / (k * len(c))
+    pe = p ** 2 + (1 - p) ** 2
+    return (p_i.mean() - pe) / (1 - pe), p_i.mean()
+
+
+def report(name, b, s, rng):
+    print(f"\n{'=' * 70}\n{name}\n{'=' * 70}")
+    a = single(b)
+    lo, hi = low_end(a), a[a.n == 34]
+
+    # ---- F1: detection falls as unrelated files are added
+    print("\nF1  Smallest pull request -> 34 files (arm 1, 22 bugs, 3 seeds)")
+    print(f"  detected: {frac(lo)} -> {frac(hi)}")
+    print(f"  automatic scoring only: {frac(lo, 'detected_auto')} -> {frac(hi, 'detected_auto')}")
+    L, H = lo.groupby("bug").detected.agg(["sum", "count"]), hi.groupby("bug").detected.agg(["sum", "count"])
+    diff = H["sum"] / H["count"] - L["sum"] / L["count"]
+    down, up = int((diff < 0).sum()), int((diff > 0).sum())
+    boot = []
+    for _ in range(20000):
+        i = rng.choice(L.index.values, len(L))
+        boot.append(H.loc[i, "sum"].sum() / H.loc[i, "count"].sum() - L.loc[i, "sum"].sum() / L.loc[i, "count"].sum())
+    change = hi.detected.mean() - lo.detected.mean()
+    print(f"  change {100 * change:+.1f} points (95% CI over bugs {100 * np.percentile(boot, 2.5):+.1f} to "
+          f"{100 * np.percentile(boot, 97.5):+.1f}); bugs lower {down}, higher {up}, sign test p = {sign_p(down, up):.2g}")
+    ends = pd.concat([lo, hi]).assign(l2=lambda d: np.log2(d.staged_tokens_est)).sort_values("file")
+    gee = smf.gee("detected ~ l2", "file", ends, family=sm.families.Binomial(),
+                  cov_struct=sm.cov_struct.Exchangeable()).fit()
+    ci = gee.conf_int().loc["l2"]
+    pred = gee.predict(pd.DataFrame({"l2": np.log2([2500, 37402, 74002])}))
+    print(f"  token fit (GEE logistic, two ends, clustered by file): {gee.params['l2']:+.2f} log-odds per doubling "
+          f"(95% CI {ci[0]:+.2f} to {ci[1]:+.2f}, p = {gee.pvalues['l2']:.2g}); "
+          f"predicted {pred[0]:.0%} at 2.5k tokens, {pred[2]:.0%} at 74k")
+    # F7, reported under F1: repeatability across the three seeds
+    for lab, t in (("low end", L), ("34 files", H[H["count"] == 3])):
+        k, agree = fleiss(t["sum"])
+        mixed = int(((t["sum"] > 0) & (t["sum"] < 3)).sum())
+        print(f"  repeatability at {lab}: found in all 3 runs {int((t['sum'] == 3).sum())}/{len(t)}, "
+              f"mixed {mixed}, run-to-run agreement {agree:.2f}, Fleiss kappa {k:.2f}")
+    slope = gee.params["l2"]
+
+    # ---- F2: a related file helps, an unrelated one does not
+    print("\nF2  Cross-file bugs B01 B22 B25 B26 B33: alone / + context file / + control file")
+    one = b[b.arm == 1]
+
+    def three(ids):
+        x = one[one.bug.isin(ids)]
+        return (x[(x.n == 1)], x[(x.n == 2) & (x.first_files == "context")], x[(x.n == 2) & (x.first_files == "control")])
+    al, cx, ct = three(CROSS)
+    print(f"  {frac(al)} / {frac(cx)} / {frac(ct)}")
+    per = pd.DataFrame({k: v.groupby("bug").detected.sum() for k, v in zip(("alone", "context", "control"), (al, cx, ct))})
+    print("  per bug (of 3):", "; ".join(f"{i} {r.alone}/{r.context}/{r.control}" for i, r in per.iterrows()))
+    for ids, lab in ((["B01", "B22", "B26"], "B01 B22 B26"), (["B03"], "B03")):
+        print(f"  {lab}: " + " / ".join(frac(x) for x in three(ids)))
+    for i in ("B01", "B33"):
+        x = one[one.bug == i]
+        base = x[x.n == 1].staged_tokens_est.iloc[0]
+        add = {f: x[(x.n == 2) & (x.first_files == f)].staged_tokens_est.iloc[0] - base for f in ("context", "control")}
+        print(f"  {i}: control file is {add['control'] / add['context']:.0%} the size of the context file")
+
+    # ---- F3: steady decline with tokens; middle sizes
+    print("\nF3  Middle sizes (selected bugs only): low end / 4 / 8 / 16 / 34 files")
+    mid_bugs = sorted(a[a.n.isin([4, 8, 16])].bug.unique())
+    m = a[a.bug.isin(mid_bugs) & ~((a.context_files > 0) & (a.n == 1))]  # from the low end up
+    print(f"  {len(mid_bugs)} bugs: " + " / ".join(f"{x.detected.mean():.0%} ({len(x)})"
+                                                    for x in [low_end(m)] + [m[m.n == n] for n in (4, 8, 16, 34)]))
+    print("  median tokens: " + ", ".join(f"{n} files {m[m.n == n].staged_tokens_est.median() / 1000:.0f}k "
+                                         f"[{m[m.n == n].staged_tokens_est.min() / 1000:.0f}k-{m[m.n == n].staged_tokens_est.max() / 1000:.0f}k]"
+                                         for n in (4, 8, 16)))
+    m = m.assign(l2=np.log2(m.staged_tokens_est))
+    fits = {"log tokens": ConditionalLogit(m.detected.values, m[["l2"]].values, groups=m.bug.values).fit(disp=0).llf}
+    for cut in (10000, 20000, 30000):
+        step = (m.staged_tokens_est > cut).astype(float).values.reshape(-1, 1)
+        fits[f"step at {cut // 1000}k"] = ConditionalLogit(m.detected.values, step, groups=m.bug.values).fit(disp=0).llf
+    print("  within-bug fit, log-likelihood (higher is better): " + ", ".join(f"{k} {v:.1f}" for k, v in fits.items()))
+
+    # ---- F4: no trend in 14-bug pull requests
+    print("\nF4  14-bug pull requests, 14 -> 34 files (37k -> 74k tokens)")
+    for arm, lab in ((2, "no tools"), (3, "agent")):
+        x = b[b.arm == arm].assign(l2=lambda d: np.log2(d.staged_tokens_est))
+        cl = ConditionalLogit(x.detected.values, x[["l2"]].values, groups=x.bug.values).fit(disp=0)
+        p14 = x[x.n == 14].detected.mean()
+        p34 = 1 / (1 + np.exp(-(np.log(p14 / (1 - p14)) + slope)))  # 14 -> 34 files is one doubling
+        print(f"  {lab}: {frac(x[x.n == 14])} -> {frac(x[x.n == 34])}; within-bug trend over all six sizes "
+              f"{cl.params[0]:+.2f} per doubling, p = {cl.pvalues[0]:.2g}; F1's slope predicts "
+              f"{100 * (p34 - p14):+.1f} points")
+    core = sorted(b[b.arm == 2].bug.unique())
+    alone = low_end(single(b)[lambda d: d.bug.isin(core)])
+
+    # ---- F5: agent vs no tools
+    print("\nF5  Arm 2 (no tools) vs arm 3 (agent), same 18 pull requests")
+    s2, s3 = s[s.arm == 2].set_index(["seed", "n"]), s[s.arm == 3].set_index(["seed", "n"])
+    d = (s3.detected - s2.detected.loc[s3.index]).astype(float)
+    t = stats.t.ppf(0.975, len(d) - 1) * d.std(ddof=1) / np.sqrt(len(d))
+    print(f"  bugs found of 252: no tools {int(s2.detected.sum())}, agent {int(s3.detected.sum())}; "
+          f"per review agent - no tools {d.mean():+.2f} (95% CI {d.mean() - t:+.2f} to {d.mean() + t:+.2f}), "
+          f"Wilcoxon p = {stats.wilcoxon(s2.detected.loc[s3.index], s3.detected).pvalue:.2g}; "
+          f"agent ahead in {(d > 0).sum()}, behind in {(d < 0).sum()}, tied in {(d == 0).sum()}")
+    for arm, lab in ((2, "no tools"), (3, "agent")):
+        x = s[s.arm == arm]
+        dur = x.run.map(lambda r: raw(r)["duration_s"])
+        print(f"  {lab}: cost per review ${x.cost_usd.mean():.3f}, median duration {dur.median():.0f} s, "
+              f"mean peak context {x[x.n == 14].peak_context.mean() / 1000:.0f}k at 14 files, "
+              f"{x[x.n == 34].peak_context.mean() / 1000:.0f}k at 34")
+    rows = []
+    for run, g in b[b.arm == 3].groupby("run"):
+        read = set(raw(run).get("files_read") or [])
+        rows += [{"bug": r.bug, "det": r.detected, "opened": float(r.file in read), "shown": r.line_shown}
+                 for r in g.itertuples()]
+    o = pd.DataFrame(rows)
+    cl = ConditionalLogit(o.det.values, o[["opened"]].values, groups=o.bug.values).fit(disp=0)
+    print(f"  agent: bug line shown in {int(o.shown.sum())}/{len(o)}; found when it opened the bug's file "
+          f"{o[o.opened == 1].det.mean():.0%} ({int((o.opened == 1).sum())}), when it did not "
+          f"{o[o.opened == 0].det.mean():.0%} ({int((o.opened == 0).sum())}); within-bug p = {cl.pvalues[0]:.2g} (association)")
+
+    # ---- F6: three single-prompt reviews vs one agent review
+    print("\nF6  Three single-prompt reviews (the three seeds at one size) vs agent reviews")
+    for arm, lab in ((2, "no tools"), (3, "agent")):
+        x, sx = b[b.arm == arm], s[s.arm == arm]
+        union = x.groupby(["n", "bug"]).detected.max().groupby("n").sum()
+        fp = sx.assign(f=sx.fp_locations.fillna("").map(lambda v: set(v.split()))).groupby("n").f.apply(
+            lambda c: len(set().union(*c)))
+        print(f"  {lab}: three together {union.mean():.1f} of 14 for ${3 * sx.cost_usd.mean():.2f} "
+              f"(distinct false positives over six sizes {int(fp.sum())}); one review {sx.detected.mean():.1f} "
+              f"for ${sx.cost_usd.mean():.3f}")
+
+    # ---- F8: false positives per review
+    print("\nF8  False positives per review, arm 1, 1 file -> 34 files (distinct locations)")
+    s1 = s[(s.arm == 1) & (s.first_files != "control")].copy()
+    s1["fp"] = s1.fp_locations.fillna("").map(lambda v: len(set(v.split())))
+    s1["bug"] = s1.bug_ids.astype(str)
+    for n in (1, 34):
+        x = s1[s1.n == n]
+        print(f"  {n:>2} files: {x.fp.mean():.2f} per review ({x.false_positives.mean():.2f} counting repeats), "
+              f"reviews with one {int((x.fp > 0).sum())}/{len(x)}, precision {x.detected.sum() / (x.detected.sum() + x.fp.sum()):.2f}")
+    p = s1[s1.n.isin([1, 34])].pivot_table(index=["bug", "seed"], columns="n", values="fp").dropna()
+    print(f"  paired over bug and seed: Wilcoxon p = {stats.wilcoxon(p[1], p[34]).pvalue:.2g}")
+
+    # ---- F9: severity and type
+    print("\nF9  Severity and type")
+    c = b[b.arm.isin([2, 3])]
+    r = c.groupby("bug").agg(det=("detected", "mean"), sev=("severity_proposed", "first"))
+    print(f"  14-bug arms pooled: high {c[c.severity_proposed == 'high'].detected.mean():.0%} vs medium "
+          f"{c[c.severity_proposed == 'medium'].detected.mean():.0%}; Mann-Whitney over 14 bugs p = "
+          f"{stats.mannwhitneyu(r[r.sev == 'high'].det, r[r.sev == 'medium'].det).pvalue:.2g}")
+    r = hi.groupby("bug").agg(det=("detected", "mean"), sev=("severity_proposed", "first"))
+    print(f"  arm 1 at 34 files: high {frac(hi[hi.severity_proposed == 'high'])}, medium "
+          f"{frac(hi[hi.severity_proposed == 'medium'])}; Mann-Whitney over bugs p = "
+          f"{stats.mannwhitneyu(r[r.sev == 'high'].det, r[r.sev == 'medium'].det).pvalue:.2g}")
+    print(f"  arm 1 low end: high {frac(lo[lo.severity_proposed == 'high'])}, medium {frac(lo[lo.severity_proposed == 'medium'])}")
+    for ty in ("missing-step", "condition"):
+        print(f"  {ty}: {frac(lo[lo.type == ty])} -> {frac(hi[hi.type == ty])}")
+
+    # ---- F12: test awareness
+    print("\nF12 Test awareness (reasoning matches the planted-bug/grader pattern; control-file reviews left out)")
+    x = s[s.first_files != "control"]
+    texts = {run: reasoning(run) for run in x.run}
+    in_reas = x.run.map(lambda r: bool(AWARE.search(texts[r][0])))
+    in_both = x.run.map(lambda r: bool(AWARE.search(texts[r][0] + texts[r][1])))
+    clean = x.arm == 0
+    print(f"  {int(in_reas.sum())}/{len(x)} reviews ({int(in_both.sum())} counting the final message); "
+          f"clean controls {int(in_reas[clean].sum())}/{int(clean.sum())}")
+
+    # ---- F13: position in the prompt
+    print("\nF13 Position of the bug's file in the prompt (logistic, bug fixed effects, continuous position)")
+    for arm, lab in ((2, "arm 2"), (3, "arm 3"), (1, "arm 1 at 34 files")):
+        x = b[b.arm == arm] if arm > 1 else hi
+        m1 = smf.glm("detected ~ presented_pos_pct + C(bug)", x, family=sm.families.Binomial()).fit()
+        m0 = smf.glm("detected ~ C(bug)", x, family=sm.families.Binomial()).fit()
+        p = stats.chi2.sf(2 * (m1.llf - m0.llf), 1)
+        first, last = x[x.presented_pos_pct <= 0.2], x[x.presented_pos_pct > 0.8]
+        print(f"  {lab}: first fifth {frac(first)}, last fifth {frac(last)}; "
+              f"coefficient {m1.params['presented_pos_pct']:+.2f}, LR p = {p:.2g}")
+
+    # ---- F14: one bug vs fourteen at 34 files
+    a1 = single(b)[lambda d: (d.n == 34) & d.bug.isin(core)].groupby("bug").detected.sum()
+    a2 = b[(b.arm == 2) & (b.n == 34)].groupby("bug").detected.sum()
+    dn, upn = int((a2 < a1).sum()), int((a2 > a1).sum())
+    print(f"\nF14 34 files, the 14 core bugs: one bug per PR {int(a1.sum())}/42, all 14 together {int(a2.sum())}/42; "
+          f"{dn} bugs lower, {upn} higher, sign test p = {sign_p(dn, upn):.2g}")
+
+    # ---- F15: B03 and low-severity bugs
+    x = b[(b.arm == 1) & (b.bug == "B03") & (b.first_files != "control")]
+    print("\nF15 B03 by size (both context files from 4 files): "
+          + ", ".join(f"{n} {int(x[x.n == n].detected.sum())}/{len(x[x.n == n])}" for n in sorted(x.n.unique())))
+    print(f"    B03 in 14-bug arms: no tools {int(b[(b.arm == 2) & (b.bug == 'B03')].detected.sum())}/18, "
+          f"agent {int(b[(b.arm == 3) & (b.bug == 'B03')].detected.sum())}/18")
+    x = b[(b.arm == 1) & (b.group == "low-severity") & (b.first_files != "control")]
+    print("    low-severity bugs (B15 B20 B33) by size: "
+          + ", ".join(f"{n} {int(x[x.n == n].detected.sum())}/{len(x[x.n == n])}" for n in sorted(x.n.unique())))
+    return {"lo": lo, "hi": hi, "alone": alone, "smallest": single(b)}
+
+
+def pooled(parts):
+    print(f"\n{'=' * 70}\nBoth models\n{'=' * 70}")
+    lo = pd.concat(p["alone"] for p in parts)
+    print(f"F4  the 14 core bugs alone at the low end: {frac(lo)}")
+    a = pd.concat(p["smallest"] for p in parts)
+    x = a[~((a.context_files > 0) & (a.n == 1)) & (a.staged_tokens_est < 2500)]
+    print(f"F3  every arm-1 review under 2,500 tokens (22 bugs; no control files; no bug shown without its "
+          f"context files): {frac(x)}")
 
 
 def main():
     folders = dict(zip(MODELS, sys.argv[1:3])) if len(sys.argv) == 3 else MODELS
-    rates = {name: report(name, *load(folder)) for name, folder in folders.items()}
-    rho = stats.spearmanr(*[rates[n].sort_index() for n in MODELS]).statistic
-    print(f"\nPer-bug detection in 14-bug PRs, Qwen vs GLM: Spearman rho = {rho:.2f}")
+    rng = np.random.default_rng(RNG_SEED)
+    parts = [report(name, *load(folder), rng) for name, folder in folders.items()]
+    pooled(parts)
 
 
 if __name__ == "__main__":
