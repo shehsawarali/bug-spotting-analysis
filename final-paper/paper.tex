@@ -12,6 +12,7 @@
 \usepackage{booktabs}
 \usepackage{xcolor}
 \usepackage[numbers,sort]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
 \usepackage[hidelinks]{hyperref}
 \usepackage{url}
 \usepackage{enumitem}
@@ -118,7 +119,6 @@ None of them holds a semantic bug fixed in a real multi-file pull request while 
 
 \section{Approach}
 We use the same suite of validated bugs across three experimental arms (Figure~\ref{fig:design}).
-The project repository contains the harness, prompts, configurations, raw reviews, a script that rescores every review, and an analysis script that prints the numbers reported here from the rescored tables.
 
 \begin{figure*}[t]
 \centering
@@ -130,7 +130,7 @@ The project repository contains the harness, prompts, configurations, raw review
 \subsection{Project under study}
 The codebase is an open-source Python gateway that sits between a client and an LLM server, pinned at one commit.
 It has 34 non-test source files and about 7,700 lines, or about 74k estimated code tokens.
-We chose it because its 557 tests let each bug be confirmed by a test that fails only with the edit, because the whole project fits in one prompt, and because its docstrings, comments, and sibling code state what each function is for.
+We chose the project because its 557 tests supported bug validation, the entire project fit in one prompt, and its docstrings, comments, and sibling code documented expected behavior.
 Prior work suggests that memorization can inflate the apparent performance of LLM-based program repair~\citep{kong2025demystifying}.
 To reduce the risk of training-data contamination, we also chose a repository whose first commit, on 24 September 2026~\citep{georgovassilis2026llmgauze}, postdates the initial releases of both models in late August 2026~\citep{alibaba2026qwen38flash,zai2026glm53flash}.
 It is also largely AI-written and densely documented, which may make bugs easier to spot than in typical code.
@@ -146,7 +146,7 @@ One author and one AI agent rated severity independently against a written rubri
 \begin{table}[t]
 \centering
 \footnotesize
-\caption{Bug type and evidence scope for the 22 primary bugs. The last column and row count how many of them are core bugs, the 14 staged together in arms~2 and~3. The five cross-file bugs are B01, B03, B22, B25 and B26. RQ2 replaces B03 (two context files) with B33 (one context file, low severity).}
+\caption{Bug type and evidence scope for the 22 primary bugs. The last column and row count how many of them are core bugs, the 14 staged together in arms~2 and~3. The five cross-file bugs are B01, B03, B22, B25 and B26. RQ2 replaces B03, whose expected label appears only in an unreferenced constant, with the low-severity B33.}
 \label{tab:suite}
 \setlength{\tabcolsep}{5pt}
 \begin{tabular}{@{}lrrrrr@{}}
@@ -183,11 +183,12 @@ Whole files are staged, so the diff never points at the changed lines.
 We removed tests, standalone documentation, and agent instruction files so the reviewer could not look up the intended behavior, but kept the comments and docstrings in the code.
 A PR of a given size holds the bug files first, then in arm~1 the bug's context file, then the remaining files in a seeded order.
 Each larger PR therefore contains the smaller one, so a difference between sizes comes from the added files, the reshuffled display order, and sampling noise.
-A seed fixes which unrelated files are added at each size, and three seeds were selected before collecting results to minimize overlap among the first files added.
+A seed determines which remaining files are added at each size, and three seeds were selected before collecting results to minimize overlap among the first files added.
 The display order is reshuffled on every review and recorded, because position can affect human code review and LLM performance~\citep{fregnan2022first,liu2024lost}.
 Bug-free versions of the PRs serve as controls. They were scored by the same rules, so any finding on them that is not a known pre-existing defect counts as a false positive.
 
 Twelve bugs have a context file, another file that states or relies on the contract the bug breaks.
+Nine are primary bugs. Five of these require evidence from the other file, and for the other four the context file only supports evidence already in the buggy file.
 Each is paired with a control file, an unrelated file of similar size that the bug suite names for that bug, so that adding a related file can be compared with adding any file.
 We matched control files by hand rather than by a fixed rule, and Section~\ref{sec:rq2} reports their size mismatches.
 
@@ -240,7 +241,8 @@ In the full-PR prompt mode, every staged file is in the prompt with numbered lin
 In the agentic mode, the model starts from \texttt{git diff -{}-cached} and may read and search any file in the workspace, but it cannot edit files, reach the network, or leave the workspace.
 OpenCode caps one tool output at 51,200 bytes, so on large PRs the agent sees only part of the diff unless it opens files, searches, or reads OpenCode's saved copy of the full output.
 
-We used two reasoning models from different vendors in the same price class, Qwen3.8 Flash and GLM 5.3 Flash, both with 1M-token context windows, with identical configurations, prompts, PRs, and file orders.
+We used two reasoning models from different vendors in the same price class, Qwen3.8 Flash and GLM 5.3 Flash, both with 1M-token context windows and the same settings and prompts.
+Conditions evaluated by both models also used the same PRs and file orders.
 We set the temperature to 1.0 and top-p to 0.95.
 Setting temperature to zero does not make LLM output repeatable~\citep{ouyang2024nondeterminism}, so we kept one setting and measured the variation over three seeds.
 Each review could use up to 128,000 output tokens and 3,600 seconds per attempt, with up to three attempts.
@@ -348,7 +350,7 @@ One Qwen review of B30 at 34 files did not finish. Detection uses the 65 complet
 \subsection{RQ1. Effect of diff size on review quality}
 \paragraph{RQ1a. Bug detection.}
 Expanding the review lowered detection in both models (Table~\ref{tab:rq1}, Fig.~\ref{fig:size}a).
-Beyond the baseline PR the added files are unrelated to the bug, except for B03, whose second context file enters at four files.
+Beyond the baseline PR, no additional files were designated as related to the bug, except for the second context files of B03 and B22, which enter at four files.
 Over the 22 bugs, detection fell from 94\% (Qwen) and 95\% (GLM) at baseline, a median of 2.3k tokens, to 72\% and 71\% at 74k tokens.
 Detection fell for 10 of 22 bugs with Qwen and 12 of 22 with GLM and was unchanged for the rest, and the decline holds with automatic scoring only.
 
@@ -427,8 +429,9 @@ In an exploratory comparison pooling both modes on 14-bug PRs, detection was hig
 \subsection{RQ2. Effect of context relevance on bug detection}
 \label{sec:rq2}
 A related file improved detection for four of five bugs, while an unrelated file left detection unchanged for all five (Figure~\ref{fig:related}).
-We use the five bugs whose expected behavior is documented in a single context file, B01, B22, B25, and B26 from Table~\ref{tab:suite} and the low-severity B33.
-This set differs from the five cross-file bugs of Table~\ref{tab:suite}, which include B03 instead of B33, because B03's evidence spans two context files.
+We use the five bugs whose expected behavior is documented in one other file, B01, B22, B25, and B26 from Table~\ref{tab:suite} and the low-severity B33.
+B22 and B33 list a second context file, but their expected behavior is stated in the first, the one added here.
+It replaces B03, whose expected label appears only in a constant that no reviewed code reads, so a reviewer can see the mismatch and reasonably not report it.
 Across both models, detection rose from 7/30 with the buggy file alone to 29/30 with the related file and remained at 7/30 with the unrelated file.
 Every B22 detection with its related file was credited at the accepted location in that file. Without B22, detection rose from 7/24 to 24/24 with the related file and remained at 7/24 with the unrelated file.
 The related file could not improve B25, since both models already detected it in every review of its file alone.
@@ -439,7 +442,7 @@ B03 was detected in 1 of 3 reviews with one context file in both models, in 2 of
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{fig_related_file}
-\caption{Detections in three reviews per condition for the five bugs with a single relevant context file.}
+\caption{Detections in three reviews per condition for the five bugs whose expected behavior is documented in one other file.}
 \label{fig:related}
 \end{figure}
 
@@ -461,7 +464,7 @@ The agent cost three to four times as much per review as the full-PR prompt and 
 & Prompt & Agent & Prompt & Agent\\
 \midrule
 Bugs detected per review, of 14 & 7.50 & 8.11 & 9.50 & 8.33\\
-Cost per review & \$0.027 & \$0.089 & \$0.025 & \$0.092\\
+Cost per review & \$0.0265 & \$0.0887 & \$0.0246 & \$0.0923\\
 Median duration, s & 207 & 418 & 157 & 228\\
 Mean peak context, 37k PR & 76k & 167k & 74k & 139k\\
 Mean peak context, 74k PR & 122k & 156k & 127k & 163k\\
@@ -515,7 +518,7 @@ Arms~2 and~3 have fewer reviews (18 per mode and model) than arm~1, and we canno
 Three seeds per condition yield wide confidence intervals.
 We selected intermediate cases using observed endpoint results, so our main comparison is the endpoint comparison covering all 22 bugs.
 Diff size is confounded with which files are added, since all three seeds end at the same 34 files.
-Manual adjudication of near misses reflects one rater, who could see the condition, and the results also hold with automatic scoring only.
+One rater who could see the review condition adjudicated near misses. With automatic scoring alone, detection still declined from baseline to 34 files for both models.
 Because both models are hosted services that providers can update after release, the repository's first-commit date lowers but does not remove the risk that the models saw the codebase in training.
 We searched the models' reasoning for mentions of planted bugs, graders, or benchmarks and found them in 183 of 350 Qwen reviews (52\%) and 213 of 360 GLM reviews (59\%), including 20 and 24 of the 30 bug-free reviews, with the 36 control-file reviews per model left out of the search.
 A keyword match alone cannot establish that a model recognized the evaluation, and we cannot tell whether such mentions varied with diff size or changed what the reviewers reported.
@@ -537,7 +540,7 @@ Results may differ for frontier models, larger repositories, other languages, or
 Functional defects are also only one part of what code review finds~\citep{mantyla2009types,bacchelli2013expectations}.
 
 \subsection{Implications}
-For teams using LLM reviewers, our results argue for keeping PRs small when a single critical change must be checked, and for including the files that define the changed contract in the review context.
+For teams using LLM reviewers, our results suggest keeping PRs small when reviewing newly added files containing a critical change and including files that define the changed contract in the review context.
 As an exploratory result, three cheap full-PR prompt reviews may be worth considering over one agent review at similar cost. With three reviews pooled in each mode, the prompt reviews produced more false positives than the agent for Qwen.
 For researchers, diff size is better measured in tokens than in files, which vary widely in length.
 
