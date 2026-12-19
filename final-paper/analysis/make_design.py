@@ -27,7 +27,7 @@ ACC = ["#257de0", "#f47230", "#00b894", "#6a4ce2"]
 KEY = "#c4561d"
 
 # ---------------------------------------------------------------- Figure 1
-H = 29.0
+H = 31.7
 BOT = 1.9
 fig = plt.figure(figsize=(7.0, (H - BOT) / 10))
 ax = fig.add_axes([0, 0, 1, 1])
@@ -35,36 +35,104 @@ ax.set_xlim(0, 70)
 ax.set_ylim(BOT, H)
 ax.axis("off")
 LINE = 1.22
+HEAD, BODY, NOTE = 6.9, 6.3, 6.1   # font sizes of card headings, card bullets and notes under the cards
+LEFT, BUL, RIGHT = 0.75, 0.9, 0.3  # card padding, bullet indent, minimum space after the longest line
+CONT = 1.02                        # line step inside a wrapped bullet ("\n" in its text)
+checks = []                        # (text artist, right limit) pairs, checked after drawing
+renderer = fig.canvas.get_renderer()
+inv = ax.transData.inverted()
 
 
 def text(x, y, s, size=6.5, weight="normal", color=INK, ha="left", va="top"):
-    ax.text(x, y, s, fontsize=size, fontweight=weight, color=color, ha=ha, va=va, linespacing=1.3)
+    return ax.text(x, y, s, fontsize=size, fontweight=weight, color=color, ha=ha, va=va, linespacing=1.3)
 
 
-def card(x, top, w, head, lines, fill=BOX, headcolor=INK, edge="none", ls="-", tag=None):
-    h = 0.9 + 1.35 + LINE * len(lines) + 0.6
+def width(s, size, weight="normal"):
+    t = text(0, 10, s, size=size, weight=weight)
+    bb = inv.transform(t.get_window_extent(renderer))
+    t.remove()
+    return bb[1][0] - bb[0][0]
+
+
+def card_width(items):
+    """Narrowest card that fits every (heading, bullet lines) item in a column."""
+    need = 0.0
+    for head, lines in items:
+        need = max(need, LEFT + width(head, HEAD, "semibold") + RIGHT,
+                   *[LEFT + BUL + width(part, BODY) + RIGHT for ln in lines for part in ln.split("\n")])
+    return round(need + 0.05, 2)
+
+
+def block(lines, step=LINE):
+    """Height taken by a list of bullets, counting wrapped continuation lines."""
+    return sum(step + CONT * ln.count("\n") for ln in lines)
+
+
+def bullets(x, y, lines, color=INK2, size=BODY, step=LINE, right=None):
+    for ln in lines:
+        text(x, y, "\u2022", size=size, color=color)
+        for k, part in enumerate(ln.split("\n")):
+            t = text(x + BUL, y - CONT * k, part, size=size, color=color)
+            if right is not None:
+                checks.append((t, right))
+        y -= step + CONT * ln.count("\n")
+
+
+def card(x, top, w, head, lines, fill=BOX, headcolor=INK, edge="none", ls="-", h=None):
+    """A rounded card; with h larger than its content needs, the content is centred vertically."""
+    need = 0.9 + 1.35 + block(lines) + 0.6 if lines else 2.6
+    h = need if h is None else h
+    assert h >= need - 1e-9, (head, h, need)
     ax.add_patch(FancyBboxPatch((x, top - h), w, h, boxstyle="round,pad=0,rounding_size=0.6", facecolor=fill,
                                 edgecolor=edge, linewidth=0.9, linestyle=ls))
-    hx = x + 0.8
-    if tag:
-        ax.add_patch(FancyBboxPatch((x + 0.7, top - 2.05), 1.25, 1.25, boxstyle="round,pad=0,rounding_size=0.25",
-                                    facecolor=INK, edgecolor="none"))
-        text(x + 1.325, top - 1.42, tag, size=6.0, weight="bold", color="white", ha="center", va="center")
-        hx = x + 2.4
-    text(hx, top - 0.85, head, size=6.9, weight="semibold", color=headcolor)
-    for i, ln in enumerate(lines):
-        text(x + 0.8, top - 2.25 - LINE * i, ln, color=INK2 if headcolor == INK or fill != "#e9f6f1" else headcolor)
+    off = (h - need) / 2
+    if lines:
+        t = text(x + LEFT, top - off - 0.85, head, size=HEAD, weight="semibold", color=headcolor)
+    else:
+        t = text(x + LEFT, top - h / 2, head, size=HEAD, weight="semibold", color=headcolor, va="center")
+    checks.append((t, x + w - RIGHT + 0.01))
+    bullets(x + LEFT, top - off - 2.25, lines, right=x + w - RIGHT + 0.01)
     return top - h
 
 
 def arrow(x0, y0, x1, y1, color="#8c95a3", style="-|>", ls="-"):
     ax.add_patch(FancyArrowPatch((x0, y0), (x1, y1), arrowstyle=style, mutation_scale=7, color=color,
-                                 linewidth=0.8, linestyle=ls, shrinkA=0, shrinkB=0))
+                                 linewidth=0.8, linestyle=ls, shrinkA=0, shrinkB=0, zorder=3))
 
 
-cols = [(1.0, 15.0, "1", "Bug suite"), (18.5, 15.5, "2", "Pull requests"), (37.6, 14.4, "3", "Review"),
-        (55.0, 14.0, "4", "Score")]
-for (x, w, n, title), c in zip(cols, ACC):
+PROMPT = dict(fill="#eaf2fd", headcolor="#1b64be")                                 # full-PR prompt, blue
+AGENT = dict(fill="#ffffff", headcolor="#0b6b55", edge="#00b894", ls=(0, (3, 2)))  # agentic review, green
+SCORE = dict(fill="#efecfc", headcolor="#5639c9")
+
+C1 = [("34-file Python repository", []), ("25 test-validated bugs", [])]
+C2 = [("Arm 1 \u00b7 Full-PR prompt", ["One bug per PR", "PR size varies from 1 to 34 files",
+                                    "Related vs. unrelated second file"]),
+      ("Arm 2 \u00b7 Full-PR prompt", ["14 bugs per PR", "PR size varies from 14 to 34 files"]),
+      ("Arm 3 \u00b7 Agentic review", ["14 bugs per PR", "Same PRs and file orders\nas Arm 2"])]
+C3 = [("Full-PR prompt", ["Entire PR in a single prompt", "All files shown with numbered lines", "No tools"]),
+      ("Tool-using agent", ["Reads and searches repository files", "Read-only access"])]
+C4 = [("Automatic detection", ["Correct file and line within\nscoring tolerance",
+                               "Missing statements within \u00b13 lines"]),
+      ("Manual adjudication", ["Unmatched findings within 10 lines\nof a missed bug",
+                               "Correct root cause required for credit"]),
+      ("False positive", ["Matches no injected bug", "Matches no known issue"])]
+NOTES2 = ["Whole files staged as additions", "File order shuffled per review", "Bug-free PRs as controls"]
+NOTES3 = ["Qwen3.8 Flash and GLM 5.3 Flash", "Three runs per condition"]
+
+# column widths from their longest labels, leftover width split between the two arrow gaps
+W1, W2, W3, W4 = (card_width(c) for c in (C1, C2, C3, C4))
+W3 = max(W3, 0.1 + BUL + max(width(n, NOTE) for n in NOTES3) + 0.1)
+RQW, RQGAP, MARGIN = 3.15, 0.55, 0.3
+ARROWGAP = (70 - 2 * MARGIN - (W1 + W2 + RQW + RQGAP + W3 + W4)) / 2
+assert ARROWGAP >= 1.4, ARROWGAP
+X1 = MARGIN
+X2 = X1 + W1 + ARROWGAP
+X3 = X2 + W2 + RQW + RQGAP
+X4 = X3 + W3 + ARROWGAP
+print("figure 1 column widths", W1, W2, W3, W4, "arrow gap", round(ARROWGAP, 2))
+
+for (x, w, n, title), c in zip([(X1, W1, "1", "Codebase"), (X2, W2, "2", "Experimental Arms"),
+                                (X3, W3, "3", "Review Modes"), (X4, W4, "4", "Scoring")], ACC):
     ax.add_patch(plt.Circle((x + 0.85, H - 1.4), 0.8, color=c))
     text(x + 0.85, H - 1.4, n, size=6.3, weight="bold", color="white", ha="center", va="center")
     text(x + 2.2, H - 1.35, title, size=8.0, weight="semibold", va="center")
@@ -72,50 +140,54 @@ for (x, w, n, title), c in zip(cols, ACC):
 TOP, GAP = H - 3.6, 0.8
 
 # column 1
-y = card(1.0, TOP, 15.0, "llm-gauze", ["34 Python files, about 74k tokens", "pinned commit, tests hidden"])
-y = card(1.0, y - GAP, 15.0, "25 LLM-drafted bugs", ["14 core, 8 extra, 3 low severity", "4 types, 3 evidence scopes"])
-y1 = card(1.0, y - GAP, 15.0, "Bug acceptance criteria", ["passes Ruff and mypy checks", "causes a test failure",
-                                                             "has visible evidence in the code"],
-          fill="#e9f6f1", headcolor="#0b6b55")
+y = card(X1, TOP, W1, *C1[0])
+y1 = card(X1, y - GAP, W1, *C1[1])
 
-# column 2
-a1 = card(18.5, TOP, 15.5, "Arm 1, one bug", ["1 to 34 files, 0.6k to 74k tokens", "context or control file at 2 files"])
-a2 = card(18.5, a1 - GAP, 15.5, "Arm 2, the 14 core bugs", ["14 to 34 files, 37k to 74k tokens"])
-a3 = card(18.5, a2 - GAP, 15.5, "Arm 3, the same pull requests", ["reviewed by the agent"])
-text(18.6, a3 - 0.7, "Whole files staged as new files\nfile order shuffled for every review\nbug-free controls in every arm",
-     size=6.1, color=INK2)
-arrow(16.4, (TOP + y1) / 2, 18.2, (TOP + y1) / 2)
-ax.plot([34.4, 35.0, 35.0, 34.4], [TOP - 0.4, TOP - 0.4, a1 + 0.4, a1 + 0.4], color=INK2, linewidth=0.6)
-text(35.3, (TOP + a1) / 2, "RQ1\nRQ2", size=5.9, weight="semibold", color=INK2, va="center")
-ax.plot([34.4, 35.0, 35.0, 34.4], [a1 - GAP - 0.4, a1 - GAP - 0.4, a3 + 0.4, a3 + 0.4], color=INK2, linewidth=0.6)
-text(35.3, (a1 - GAP + a3) / 2, "RQ3\n(RQ1)", size=5.9, weight="semibold", color=INK2, va="center")
+# column 2, arm headings coloured by review mode
+a1 = card(X2, TOP, W2, *C2[0], headcolor=PROMPT["headcolor"])
+a2 = card(X2, a1 - GAP, W2, *C2[1], headcolor=PROMPT["headcolor"])
+a3 = card(X2, a2 - GAP, W2, *C2[2], headcolor=AGENT["headcolor"])
+bullets(X2 + 0.1, a3 - 0.7, NOTES2, size=NOTE, step=1.1, right=X2 + W2 + RQW)
+arrow(X1 + W1 + 0.35, (TOP + y1) / 2, X2 - 0.35, (TOP + y1) / 2)
+bx = X2 + W2
+ax.plot([bx + 0.4, bx + 1.0, bx + 1.0, bx + 0.4], [TOP - 0.4, TOP - 0.4, a1 + 0.4, a1 + 0.4], color=INK2, linewidth=0.6)
+checks.append((text(bx + 1.3, (TOP + a1) / 2, "RQ1\nRQ2", size=5.9, weight="semibold", color=INK2, va="center"),
+               bx + RQW))
+ax.plot([bx + 0.4, bx + 1.0, bx + 1.0, bx + 0.4], [a1 - GAP - 0.4, a1 - GAP - 0.4, a3 + 0.4, a3 + 0.4], color=INK2,
+        linewidth=0.6)
+text(bx + 1.3, (a1 - GAP + a3) / 2, "RQ3", size=5.9, weight="semibold", color=INK2, va="center")
 
-# column 3
-r1 = card(37.6, TOP, 14.4, "Full-PR prompt", ["every staged file in one call", "line numbers and no tools",
-                                              "arms 1 and 2"], fill="#eaf2fd", headcolor="#1b64be")
-r2 = card(37.6, r1 - GAP - 1.6, 14.4, "Agent in OpenCode", ["reads the diff, opens any file", "read-only workspace",
-                                                             "arm 3"], fill="#ffffff", headcolor="#0b6b55",
-          edge="#00b894", ls=(0, (3, 2)))
-text(37.7, r2 - 0.7, "Qwen3.8 Flash and GLM 5.3 Flash\nthree seeds, temperature 1.0", size=6.1, color=INK2)
+# column 3, each mode box spans the arms that use it
+r1 = card(X3, TOP, W3, *C3[0], h=TOP - a2, **PROMPT)
+r2 = card(X3, a2 - GAP, W3, *C3[1], h=a2 - GAP - a3, **AGENT)
+assert abs(r1 - a2) < 1e-9 and abs(r2 - a3) < 1e-9
+bullets(X3 + 0.1, r2 - 0.7, NOTES3, size=NOTE, step=1.1, right=X3 + W3)
 
 # column 4
-s1 = card(55.0, TOP, 14.0, "Detection criteria", ["correct file and line", "for missing statements, within",
-                                                    "three lines of the gap"],
-          fill="#efecfc", headcolor="#5639c9")
-s2 = card(55.0, s1 - GAP, 14.0, "Manual adjudication", ["near misses read by a person", "credited or rejected"],
-          fill="#efecfc", headcolor="#5639c9")
-s3 = card(55.0, s2 - GAP, 14.0, "False positive", ["matches no injected bug", "and no known issue"])
-arrow(52.3, (TOP + s3) / 2, 54.7, (TOP + s3) / 2)
+s1 = card(X4, TOP, W4, *C4[0], **SCORE)
+s2 = card(X4, s1 - GAP, W4, *C4[1], **SCORE)
+s3 = card(X4, s2 - GAP, W4, *C4[2])
+arrow(X3 + W3 + 0.35, (TOP + s3) / 2, X4 - 0.35, (TOP + s3) / 2)
 
 # answer key
 yk = 2.7
-ax.plot([8.5, 8.5], [y1 - 0.2, yk], color=KEY, linewidth=0.8, linestyle=(0, (3, 2)))
-ax.plot([8.5, 67.6], [yk, yk], color=KEY, linewidth=0.8, linestyle=(0, (3, 2)))
-arrow(67.6, yk, 67.6, s3 - 0.2, color=KEY, ls=(0, (3, 2)))
-text(55.1, s3 - 0.55, "parser also reads\nmalformed lines", size=6.1, color=INK2)
-ax.text(44.0, yk, "  answer key, never shown to the reviewer  ", fontsize=6.3, fontweight="semibold", color=KEY,
-        ha="center", va="center", backgroundcolor="white")
-print("lowest text", round(a3 - 0.7 - 3 * 1.1, 2), round(r2 - 0.7 - 2 * 1.1, 2), "key", yk)
+kx0, kx1 = X1 + W1 / 2, X4 + W4 - 0.6
+ax.plot([kx0, kx0], [y1 - 0.2, yk], color=KEY, linewidth=0.8, linestyle=(0, (3, 2)))
+ax.plot([kx0, kx1], [yk, yk], color=KEY, linewidth=0.8, linestyle=(0, (3, 2)))
+arrow(kx1, yk, kx1, s3 - 0.2, color=KEY, ls=(0, (3, 2)))
+ax.text((kx0 + kx1) / 2, yk, "  Hidden answer key with ground-truth bug locations  ", fontsize=6.3,
+        fontweight="semibold", color=KEY, ha="center", va="center", backgroundcolor="white")
+
+# every label must end inside its box, and the lowest notes must clear the answer-key line
+fig.canvas.draw()
+lows = []
+for t, right in checks:
+    bb = inv.transform(t.get_window_extent())
+    assert bb[1][0] <= right, (t.get_text(), round(bb[1][0], 2), right)
+    lows.append(bb[0][1])
+assert min(lows) > yk + 1.0, min(lows)
+assert X4 + W4 <= 70 - MARGIN + 1e-9
+print("figure 1 labels fit; lowest text", round(min(lows), 2), "answer key at", yk)
 fig.savefig(OUT / "fig_design.pdf")
 fig.savefig(OUT / "fig_design.png", dpi=200)
 plt.close(fig)

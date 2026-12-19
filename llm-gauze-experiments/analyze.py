@@ -25,6 +25,8 @@ Labels follow the numbering of the study's findings list:
   F13 Position of the bug's file in the prompt
   F14 One bug or fourteen, at 34 files
   F15 B03 and the low-severity bugs
+After these, P1-P7 print the further counts, sizes, robustness checks and subgroup numbers the paper
+reports for each model.
 Not printed: F10 (bug difficulty shared across models) and F11 (misses never discussed in the
 reasoning), both left out of the paper. F11's labelled categories came from reading the
 sessions by hand and cannot be recomputed here.
@@ -330,11 +332,148 @@ def pooled(parts):
           f"context files): {frac(x)}")
 
 
+def kt(v):
+    return f"{v / 1000:.1f}k"
+
+
+def paper_numbers(name, folder):
+    """Descriptive counts, robustness checks and subgroup numbers the paper reports beyond F1-F15."""
+    b, s = load(folder)
+    print(f"\n{'=' * 70}\nP   Further numbers reported in the paper: {name}\n{'=' * 70}")
+    a = single(b)
+    lo, hi = low_end(a), a[a.n == 34]
+
+    # ---- P0: scored reviews and cost
+    clean1 = (s.arm == 0) & (s.n == 1)
+    clean_full, clean_agent = (s.arm == 0) & (s.n > 1) & (s["mode"] == "fulldiff"), (s.arm == 0) & (s["mode"] == "agentic")
+    print("\nP0  Scored reviews and cost")
+    print(f"  {len(s)} scored reviews, ${s.cost_usd.sum():.2f}; arm 1 {int(((s.arm == 1) | clean1).sum())} "
+          f"(with {int(clean1.sum())} bug-free and {int((s.first_files == 'control').sum())} control-file reviews), "
+          f"arm 2 {int(((s.arm == 2) | clean_full).sum())}, arm 3 {int(((s.arm == 3) | clean_agent).sum())} "
+          f"(each with {int(clean_full.sum())} bug-free)")
+
+    # ---- P1: sizes in estimated tokens (staged characters / 4)
+    print("\nP1  Sizes in estimated tokens")
+    one = s[(s.arm == 1) & (s.first_files != "control") & (s.n == 1)]
+    print(f"  baseline PRs (22 bugs): median {kt(lo.staged_tokens_est.median())}; buggy file alone, all 25 bugs: "
+          f"median {kt(one.staged_tokens_est.median())}, smallest {kt(one.staged_tokens_est.min())}")
+    mid = sorted(a[a.n.isin([4, 8, 16])].bug.unique())
+    m = a[a.bug.isin(mid) & ~((a.context_files > 0) & (a.n == 1))]
+    print(f"  bugs reviewed at 4, 8 and 16 files: baseline median {kt(low_end(m).staged_tokens_est.median())}, "
+          f"34 files {kt(m[m.n == 34].staged_tokens_est.median())}")
+    print("  arm 1 medians by files (22 bugs, no control files; 2 files means with the context file): "
+          + ", ".join(f"{n} {kt(a[a.n == n].staged_tokens_est.median())}" for n in sorted(a.n.unique())))
+    full = s[(s.arm == 1) & (s.first_files != "control") & (s.n == 34)].run.map(
+        lambda r: sum((raw(r).get("tokens") or {}).get(k) or 0 for k in ("input", "cache_read", "cache_write")))
+    print(f"  the full 34-file prompt with instructions and line numbers, by the model's own count: median {kt(full.median())} "
+          f"prompt tokens over {len(full)} reviews")
+    x = b[b.arm == 2]
+    print("  14-bug pull requests, medians by files: "
+          + ", ".join(f"{n} {kt(x[x.n == n].staged_tokens_est.median())}" for n in sorted(x.n.unique())))
+
+    # ---- P2: robustness of the F1 comparison
+    print("\nP2  F1 robustness")
+    al = a[a.n == 1]
+    print(f"  from the buggy file alone: {frac(al)} -> {frac(hi)}, change {100 * (hi.detected.mean() - al.detected.mean()):+.1f} points")
+    five = ["B01", "B03", "B22", "B25", "B26"]
+    l5, h5 = lo[~lo.bug.isin(five)], hi[~hi.bug.isin(five)]
+    print(f"  without the five cross-file bugs ({' '.join(five)}): {frac(l5)} -> {frac(h5)}, "
+          f"change {100 * (h5.detected.mean() - l5.detected.mean()):+.1f} points")
+
+    # ---- P3: consistency over the three seeds, bug by bug
+    print("\nP3  Consistency over the three seeds (22 bugs; a bug with fewer than 3 reviews at an end is left out)")
+    L, H = lo.groupby("bug").detected.agg(["sum", "count"]), hi.groupby("bug").detected.agg(["sum", "count"])
+
+    def cls(r):
+        return "all" if r["sum"] == r["count"] else ("none" if r["sum"] == 0 else "some")
+    for lab, t in (("baseline", L), ("34 files", H)):
+        t = t[t["count"] == 3]
+        c = t.apply(cls, axis=1).value_counts()
+        print(f"  {lab}: " + ", ".join(f"{k} {c.get(k, 0)}/{len(t)} ({c.get(k, 0) / len(t):.1%})" for k in ("all", "some", "none")))
+    both = L.join(H, lsuffix="_lo", rsuffix="_hi")
+    both = both[(both.count_lo == 3) & (both.count_hi == 3)]
+    tr = pd.Series([f"{cls({'sum': r.sum_lo, 'count': 3})}->{cls({'sum': r.sum_hi, 'count': 3})}"
+                    for r in both.itertuples()], index=both.index)
+    print(f"  bug by bug, {len(both)} bugs: " + ", ".join(f"{k} {v}" for k, v in sorted(tr.value_counts().items())))
+    print(f"  all -> none: {' '.join(tr[tr == 'all->none'].index)}")
+
+    # ---- P4: false positives, grouped by bug; bug-free reviews
+    print("\nP4  False positives per review (distinct locations)")
+    s1 = s[(s.arm == 1) & (s.first_files != "control")].copy()
+    s1["fp"] = s1.fp_locations.fillna("").map(lambda v: len(set(v.split())))
+    s1["bug"] = s1.bug_ids.astype(str)
+    pr = s1[s1.n.isin([1, 34])].pivot_table(index=["bug", "seed"], columns="n", values="fp").dropna()
+    pb = pr.groupby(level="bug").mean()
+    m1, m34 = s1[s1.n == 1].fp.mean(), s1[s1.n == 34].fp.mean()
+    print(f"  mean count {m1:.2f} -> {m34:.2f}, change {m34 - m1:+.2f}")
+    print(f"  1 -> 34 files, {len(pr)} bug-seed pairs over {len(pb)} bugs; Wilcoxon over the bugs' means across seeds "
+          f"p = {stats.wilcoxon(pb[1], pb[34]).pvalue:.2g}")
+    c = s[s.arm == 0].copy()
+    c["fp"] = c.fp_locations.fillna("").map(lambda v: len(set(v.split())))
+    g = c.groupby(["n", "mode"]).fp.agg(["count", "sum"])
+    print(f"  bug-free reviews: {int(c.fp.sum())} false positives in {len(c)} reviews; "
+          + "; ".join(f"{n} files {md}: {int(r['sum'])} in {int(r['count'])} ({r['sum'] / r['count']:.2f} per review)"
+                      for (n, md), r in g.iterrows()))
+
+    # ---- P5: related and unrelated files
+    print("\nP5  Related and unrelated files (arm 1, 2 files)")
+    one = b[b.arm == 1]
+    for i in CROSS + ["B03"]:
+        x = one[one.bug == i]
+        base = x[x.n == 1].staged_tokens_est.iloc[0]
+        add = {f: x[(x.n == 2) & (x.first_files == f)].staged_tokens_est.iloc[0] - base for f in ("context", "control")}
+        print(f"  {i}: control file {add['control'] / add['context']:.0%} the size of the context file")
+    rest = [i for i in CROSS if i != "B22"]
+    x = one[one.bug.isin(rest)]
+    print(f"  without B22 ({' '.join(rest)}): alone {frac(x[x.n == 1])} / + context "
+          f"{frac(x[(x.n == 2) & (x.first_files == 'context')])} / + control {frac(x[(x.n == 2) & (x.first_files == 'control')])}")
+    f = pd.read_csv(EXP / folder / "findings.csv")
+    acc = {(loc["file"], int(loc["line"])) for loc in SUITE["B22"].get("accepted_locations", [])}
+    det = one[(one.bug == "B22") & (one.n == 2) & (one.first_files == "context") & (one.detected == 1)]
+    hits = f[f.tier1_bug.eq("B22") & f.run.isin(det.run)]
+    in_bug = hits[hits.file == SUITE["B22"]["file"]].run.nunique()
+    print(f"  B22 with its context file: detected in {len(det)} reviews, {len(det) - in_bug} of them credited only at "
+          f"the accepted location in the context file ({', '.join(f'{fl}:{ln}' for fl, ln in sorted(acc))})")
+
+    # ---- P6: severity and type, baseline PR -> 34 files
+    print("\nP6  Severity and type, baseline PR -> 34 files (change in points)")
+    low = b[(b.arm == 1) & (b.first_files != "control") & (b.group == "low-severity")]
+    groups = [("high", lo[lo.severity_proposed == "high"], hi[hi.severity_proposed == "high"]),
+              ("medium", lo[lo.severity_proposed == "medium"], hi[hi.severity_proposed == "medium"]),
+              ("low", low_end(low), low[low.n == 34])]
+    groups += [(ty, lo[lo.type == ty], hi[hi.type == ty]) for ty in ("missing-step", "condition", "value", "order")]
+    for lab, x0, x1 in groups:
+        print(f"  {lab}: {frac(x0)} -> {frac(x1)}, {100 * (x1.detected.mean() - x0.detected.mean()):+.1f}")
+
+    # ---- P7: cost of the review modes
+    print("\nP7  Cost")
+    c2, c3 = s[s.arm == 2].cost_usd.mean(), s[s.arm == 3].cost_usd.mean()
+    print(f"  per review: no tools ${c2:.4f}, agent ${c3:.4f}, agent / no tools {c3 / c2:.1f}x; "
+          f"three no-tools reviews ${3 * c2:.3f}")
+    print(f"  bugs detected per review, of 14: no tools {s[s.arm == 2].detected.mean():.2f}, "
+          f"agent {s[s.arm == 3].detected.mean():.2f}")
+
+
+def paper_numbers_both(folders):
+    """Totals over both models that the paper reports."""
+    data = [load(f) for f in folders.values()]
+    print(f"\n{'=' * 70}\nP   Further numbers reported in the paper: both models\n{'=' * 70}")
+    print(f"\nP0  {sum(len(s) for _, s in data)} scored reviews, total model cost ${sum(s.cost_usd.sum() for _, s in data):.2f}")
+    print("\nP5  Related and unrelated files, both models (arm 1, 2 files)")
+    for ids, lab in ((CROSS, "five bugs"), ([i for i in CROSS if i != "B22"], "without B22")):
+        x = pd.concat(b[(b.arm == 1) & b.bug.isin(ids)] for b, _ in data)
+        print(f"  {lab}: alone {frac(x[x.n == 1])} / + context {frac(x[(x.n == 2) & (x.first_files == 'context')])} "
+              f"/ + control {frac(x[(x.n == 2) & (x.first_files == 'control')])}")
+
+
 def main():
     folders = dict(zip(MODELS, sys.argv[1:3])) if len(sys.argv) == 3 else MODELS
     rng = np.random.default_rng(RNG_SEED)
     parts = [report(name, *load(folder), rng) for name, folder in folders.items()]
     pooled(parts)
+    for name, folder in folders.items():
+        paper_numbers(name, folder)
+    paper_numbers_both(folders)
 
 
 if __name__ == "__main__":

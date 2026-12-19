@@ -4,6 +4,7 @@
 
 \documentclass[10pt,twocolumn,letterpaper]{article}
 \usepackage[margin=0.75in,columnsep=0.3in]{geometry}
+\raggedbottom
 \usepackage[T1]{fontenc}
 \usepackage{mathptmx}
 \renewcommand{\ttdefault}{lmtt}
@@ -29,10 +30,8 @@ University of Massachusetts, Amherst}
 Do large language model (LLM) reviewers detect fewer of the same bugs as more code surrounds them?
 We injected 25 test-validated bugs into a 34-file Python project and collected 782 scored reviews from Qwen3.8 Flash and GLM 5.3 Flash.
 We presented whole files as new additions so the diff would not reveal the edited lines.
-For 22 medium- and high-severity bugs reviewed one at a time, each review started from the buggy file, and we included the related file when one was designated.
-These baseline pull requests contained a median of 2.3k estimated tokens.
-At 34 files (about 74k estimated code tokens), detection fell from 94\% to 72\% for Qwen and from 95\% to 71\% for GLM. Neither model detected any bug more often than at baseline.
-In 52\% of screened Qwen reviews and 59\% of screened GLM reviews, the models mentioned planted bugs, graders, or benchmarks in their reasoning. We could not assess whether these mentions varied with diff size.
+For 22 medium- and high-severity bugs reviewed individually, baseline pull requests contained the buggy file and its designated related file, if any (median 2.3k estimated tokens).
+At 34 files (about 74k estimated code tokens), detection fell from 94\% to 72\% for Qwen and from 95\% to 71\% for GLM. Detection declined for 10 of 22 bugs for Qwen and 12 of 22 for GLM and remained unchanged for the rest.
 In a separate comparison of five bugs whose expected behavior was documented in a single other file, detection rose from 7 of 30 to 29 of 30 reviews when we added that file and remained at 7 of 30 with an unrelated file.
 On pull requests containing 14 bugs, a tool-using agent cost three to four times as much per review as a single prompt containing the full pull request, and neither model showed a clear detection advantage for the agent.
 \end{abstract}
@@ -43,10 +42,10 @@ A common concern is that these reviewers detect fewer bugs as a PR grows.
 Human review is also more effective for smaller changes, and file order affects which defects reviewers find~\citep{baum2019associating,fregnan2022first}.
 If LLM review performance declines as PR size increases, teams that rely on automated review need to know how much detection rates change and what might explain any decline before they decide what size of PR an automated reviewer can assess reliably.
 
-The difficulty is that ``bigger PR'' changes several things at once.
+Increasing PR size typically changes several factors simultaneously.
 A larger PR usually contains different bugs, more bugs, and bugs that need more context to diagnose.
 Existing long-context benchmarks for code observe steep drops with input length~\citep{rando2025longcodebench,raju2026limits}, but because the tasks differ at each length, they cannot separate the effect of added code from the difficulty of the bugs.
-Studies that do hold the bug fixed use small single programs or synthetic syntax errors and hand the model all the code in one prompt~\citep{lee2024bics,haroon2026assessing}, which differs from reviewing a pull request in a multi-file project.
+Studies that do hold the bug fixed use small single programs or synthetic syntax errors and provide the entire code in a single prompt~\citep{lee2024bics,haroon2026assessing}, which differs from reviewing a pull request in a multi-file project.
 Our central question is therefore the following.
 
 \begin{quote}\begin{minipage}{\linewidth}\itshape
@@ -70,7 +69,7 @@ B23 illustrates the decline in detection as the diff grows. It involves a missin
 Both models detected it in every review of the buggy file alone and in none with all 34 files.
 
 
-We ran these experiments on llm-gauze, a real 34-file Python project, with two low-cost reasoning models and 782 scored reviews.
+We ran these experiments on llm-gauze, a real 34-file open-source Python repository, with two low-cost reasoning models and 782 scored reviews.
 The main findings are as follows.
 
 \begin{itemize}
@@ -79,8 +78,7 @@ The main findings are as follows.
 \item On 14-bug PRs, agent reviews cost three to four times as much per review as full-PR prompts, and neither model showed a clear detection advantage for the agent.
 \end{itemize}
 
-We contribute a validated bug suite and a reusable harness for varying diff size while holding the bug fixed. Both models reported fewer of the same bugs in the largest diffs.
-We also identify the conditions under which we observed this decline.
+We contribute a validated bug suite and a reusable harness for varying diff size while holding the bug fixed.
 
 \section{Background and Related Work}
 \paragraph{Effects of input length on task performance.}
@@ -89,7 +87,7 @@ For code, LongCodeBench~\citep{rando2025longcodebench} builds bug-fixing prompts
 Performance falls as the window grows, and Claude~3.5 Sonnet resolves 29\% of issues at 32k tokens but only 3\% at 256k.
 \citet{raju2026limits} expand SWE-bench Verified prompts by adding the files required for each fix and other retrieved code.
 At 64k tokens, single-shot patching is much weaker than agentic runs.
-GPT-5-nano resolves none of the issues presented in 64k-token prompts single-shot, while as an agent it resolves 31\% of SWE-bench Verified issues.
+They report that GPT-5-nano resolved none of 100 issues with a single 64k-token prompt per issue and 31 of 100 issues in the agent evaluation.
 The agents' recorded actions suggest one explanation for the performance gap.
 Agents seldom accumulate more than 20--30k tokens, so they succeed by splitting the task into short-context steps rather than by reasoning over long context.
 Neither study reports the same issue at every length, and both study repair rather than review.
@@ -119,63 +117,65 @@ Together, these studies show that long inputs hurt LLMs and that context matters
 None of them holds a semantic bug fixed in a real multi-file pull request while varying how much code surrounds it, whether that code is related to the bug, and whether the reviewer chooses its own context.
 
 \section{Approach}
-\label{sec:design}
-We use the same suite of validated bugs across three experimental arms (Figure~\ref{fig:design}). Arm~1 addresses RQ1 and RQ2, and arms~2 and~3 address RQ3, with their size trends as a secondary check for RQ1.
-The project repository contains the harness, prompts, configurations, raw reviews, and a script for rescoring reviews. Its output covers the main comparisons but omits some subgroup counts, robustness checks, and descriptive statistics.
+We use the same suite of validated bugs across three experimental arms (Figure~\ref{fig:design}).
+The project repository contains the harness, prompts, configurations, raw reviews, a script that rescores every review, and an analysis script that prints the numbers reported here from the rescored tables.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_design}
-\caption{Study design. Validated bugs are injected into a real project and staged as pull requests of growing size in three arms. Two models review them with the whole pull request in one prompt or as an agent, and every finding is scored against an answer key the reviewer never sees. RQ1 in parentheses marks the secondary use of the 14-bug arms for size trends.}
+\caption{Study design. Bugs are injected into a Python repository, and pull requests of growing size are reviewed by two models and scored against an answer key the reviewer never sees. Arm~1 tests diff size (RQ1) and context relevance (RQ2). Arms~2 and~3 compare review modes (RQ3) and provide a secondary check on the effect of diff size (RQ1).}
 \label{fig:design}
 \end{figure*}
 
 \subsection{Project under study}
-The subject is llm-gauze, an open-source Python gateway that sits between a client and an LLM server, pinned at one commit.
+The codebase is an open-source Python gateway that sits between a client and an LLM server, pinned at one commit.
 It has 34 non-test source files and about 7,700 lines, or about 74k estimated code tokens.
 We chose it because its 557 tests let each bug be confirmed by a test that fails only with the edit, because the whole project fits in one prompt, and because its docstrings, comments, and sibling code state what each function is for.
+Prior work suggests that memorization can inflate the apparent performance of LLM-based program repair~\citep{kong2025demystifying}.
+To reduce the risk of training-data contamination, we also chose a repository whose first commit, on 24 September 2026~\citep{georgovassilis2026llmgauze}, postdates the initial releases of both models in late August 2026~\citep{alibaba2026qwen38flash,zai2026glm53flash}.
 It is also largely AI-written and densely documented, which may make bugs easier to spot than in typical code.
 
 \subsection{Bug suite and validation}
 An LLM drafted each of the 25 bugs as one small edit of one to five lines, following a plan for which kinds of bug to cover, and we accepted a bug only after it passed the checks below.
 Small bugs are realistic, since single-statement bugs occur about once per 1,600 to 2,500 lines in popular Java projects~\citep{karampatsis2020often}.
-We avoided pure mutation-style edits, which match most but not all real faults~\citep{just2014mutants}. We describe each bug by type, edit kind, evidence scope, and severity. Table~\ref{tab:suite} summarizes type and evidence scope.
-Type follows the defect types of Orthogonal Defect Classification~\citep{chillarege1992odc} and records a wrong condition, a wrong value, a wrong order, or a missing step.
-Edit kind records whether the defect involves incorrect or missing code.
+We avoided relying exclusively on mutation operators. \citet{just2014mutants} found that 73\% of the real faults they studied were coupled to mutants generated by commonly used operators. We describe each bug by type, evidence scope, and severity. Table~\ref{tab:suite} summarizes type and evidence scope.
+Drawing on Orthogonal Defect Classification~\citep{chillarege1992odc}, we classified each bug's type as a wrong condition, a wrong value, a wrong order, or a missing step.
 Evidence scope records how far a reviewer must look to see that the code is wrong, within the same function, elsewhere in the file, or in another file.
-We use the severity labels proposed by one author. Under the rubric, a high-severity bug breaks request handling or a whole feature on ordinary input. We treat comparisons by severity as exploratory.
+One author and one AI agent rated severity independently against a written rubric, and the labels were fixed before any review. Under the rubric, a high-severity bug breaks request handling or a whole feature on ordinary input. We treat comparisons by severity as exploratory.
 
 \begin{table}[t]
 \centering
 \footnotesize
-\caption{Bug type and evidence scope for the 22 primary bugs. Parentheses give core counts. The five cross-file bugs are B01, B03, B22, B25 and B26. RQ2 replaces B03 (two context files) with B33 (one context file, low severity).}
+\caption{Bug type and evidence scope for the 22 primary bugs. The last column and row count how many of them are core bugs, the 14 staged together in arms~2 and~3. The five cross-file bugs are B01, B03, B22, B25 and B26. RQ2 replaces B03 (two context files) with B33 (one context file, low severity).}
 \label{tab:suite}
 \setlength{\tabcolsep}{5pt}
-\begin{tabular}{@{}lrrrr@{}}
+\begin{tabular}{@{}lrrrrr@{}}
 \toprule
-& Same & Same & Another & \\
-Type & function & file & file & Total\\
+& \multicolumn{3}{c}{Evidence scope} & & \\
+\cmidrule(lr){2-4}
+& Same & Same & Another & & Of which\\
+Type & function & file & file & Total & core\\
 \midrule
-Wrong condition & 3 (1) & 1 (1) & 2 (1) & 6 (3)\\
-Wrong value & 1 (0) & 3 (3) & 3 (2) & 7 (5)\\
-Wrong order & 4 (3) & 0 (0) & 0 (0) & 4 (3)\\
-Missing step & 1 (1) & 4 (2) & 0 (0) & 5 (3)\\
+Wrong condition & 3 & 1 & 2 & 6 & 3\\
+Wrong value & 1 & 3 & 3 & 7 & 5\\
+Wrong order & 4 & 0 & 0 & 4 & 3\\
+Missing step & 1 & 4 & 0 & 5 & 3\\
 \midrule
-Total & 9 (5) & 8 (6) & 5 (3) & 22 (14)\\
+Total & 9 & 8 & 5 & 22 & 14\\
+Of which core & 5 & 6 & 3 & 14 & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Of the 22 primary bugs, 8 were high severity and 14 were medium severity. Fourteen involved incorrect code, five a missing token and three a missing statement.
+Of the 22 primary bugs, 8 were high severity and 14 were medium severity.
 
-Each bug was applied alone to a clean copy and had to pass Ruff and mypy checks without new warnings, make exactly its recorded tests fail, leave no trace of the edit such as an unused name, sit in code the program runs, and leave visible evidence that the code is wrong, such as a docstring, sibling code, or another file.
+Each bug was applied alone to a clean copy and had to pass Ruff and mypy checks without new warnings, make exactly its recorded tests fail, leave no trace of the edit such as an unused name, occur in executable code, and leave visible evidence that the code is wrong, such as a docstring, sibling code, or another file.
 Seventeen bugs are caught by the project's own tests and eight only by reproduction tests we wrote, each of which checks a rule stated in the code.
 Each of the 14 core bugs occurs in a different file, and we also checked them together.
 No two core bugs caused the same test to fail, and together they caused exactly the 33 failures observed when we tested them individually, so we observed no masking of test failures when the bugs were combined.
 
 The 8 extra bugs enlarge the single-bug sample, and the 3 low-severity bugs (B15, B20, B33), which a careful reviewer could reasonably decline to report, are reported separately.
 We limited the suite to 25 bugs because no additional candidates met our inclusion criteria of being distinct, executed, and visibly wrong.
-A pilot led to one redesign, which moved two bugs the reviewer had dismissed as minor to low severity, retired a bug with no visible evidence, and replaced judged difficulty labels with evidence scope.
 
 \subsection{Pull request construction and diff size}
 Each PR is a fresh Git repository whose single commit holds the rest of the project, with the PR's files staged as new files.
@@ -183,9 +183,9 @@ Whole files are staged, so the diff never points at the changed lines.
 We removed tests, standalone documentation, and agent instruction files so the reviewer could not look up the intended behavior, but kept the comments and docstrings in the code.
 A PR of a given size holds the bug files first, then in arm~1 the bug's context file, then the remaining files in a seeded order.
 Each larger PR therefore contains the smaller one, so a difference between sizes comes from the added files, the reshuffled display order, and sampling noise.
-A seed fixes which unrelated files are added at each size, and three seeds (630, 632, 637) were selected before collecting results to minimize overlap among the first files added.
-The display order is reshuffled on every review and recorded, because files shown later get less attention from both human reviewers and LLMs~\citep{fregnan2022first,liu2024lost}.
-Bug-free versions of the PRs serve as controls.
+A seed fixes which unrelated files are added at each size, and three seeds were selected before collecting results to minimize overlap among the first files added.
+The display order is reshuffled on every review and recorded, because position can affect human code review and LLM performance~\citep{fregnan2022first,liu2024lost}.
+Bug-free versions of the PRs serve as controls. They were scored by the same rules, so any finding on them that is not a known pre-existing defect counts as a false positive.
 
 Twelve bugs have a context file, another file that states or relies on the contract the bug breaks.
 Each is paired with a control file, an unrelated file of similar size that the bug suite names for that bug, so that adding a related file can be compared with adding any file.
@@ -199,16 +199,20 @@ Eight-file PRs ranged from 8k to 39k tokens, and 16-file PRs from 25k to 49k.
 By Qwen's own count, the full 34-file prompt, with its instructions and line numbers, is about 102k prompt tokens.
 
 \subsection{Experimental design}
+\label{sec:design}
 Table~\ref{tab:arms} lists the three arms.
-Arm~1 put one bug in each PR, so a change across sizes could not come from the presence of other injected bugs, and it answers RQ1 and RQ2.
-Arm~2 staged all 14 core bugs together, and arm~3 reviewed the same PRs in the same file orders with the agent.
-Arms~2 and~3 answer RQ3, and their size trends serve as a secondary check for RQ1.
+Arms~1 and~2 used the full-PR prompt.
+Arm~1 included one bug per PR, which isolated the effects of diff size and context relevance from those of other injected bugs (RQ1 and RQ2).
+Arm~2 staged all 14 core bugs together in PRs of 14, 18, 22, 26, 30, or 34 files.
+In arm~3, the agent reviewed the same PRs in the same file orders.
+Six sizes and three seeds gave 18 bug-containing PRs, which each model reviewed once in arm~2 and once in arm~3.
+We paired these reviews across modes for RQ3 and used their size trends as a secondary check for RQ1.
 The agent could use tools, access the entire repository, and review code over multiple turns, and our comparison cannot isolate the effect of each feature.
 
 \begin{table}[t]
 \centering
 \footnotesize
-\caption{Scored reviews by arm. Each model completed 18 bug-free and 36 control-file reviews in arm~1 and 6 bug-free reviews in each other arm. Qwen had one unfinished review of B30 and nine fewer intermediate reviews than GLM.}
+\caption{Scored reviews by arm. Each model completed 18 bug-free and 36 control-file reviews in arm~1 and 6 bug-free reviews in each other arm. Qwen has one unfinished review and nine fewer intermediate-size reviews than GLM.}
 \label{tab:arms}
 \setlength{\tabcolsep}{1.5pt}\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}cllrrr@{}}
 \toprule
@@ -241,14 +245,13 @@ We set the temperature to 1.0 and top-p to 0.95.
 Setting temperature to zero does not make LLM output repeatable~\citep{ouyang2024nondeterminism}, so we kept one setting and measured the variation over three seeds.
 Each review could use up to 128,000 output tokens and 3,600 seconds per attempt, with up to three attempts.
 We stored the answer key outside the reviewer's accessible workspace and checked every tool call after each review.
-The agent accessed the answer key in two pilot runs. We discarded both runs and restricted the access paths the agent had used.
 
 \subsection{Detection and scoring criteria}
 A finding had to identify the correct file.
 For a single incorrect line or a missing token, it also had to identify the exact line.
 For a multiline edit, any changed line counted.
 For a missing statement, we accepted any line within three lines of the gap.
-For one cross-file mismatch (B22), we also accepted the other side, where that side is code the program runs.
+For B22, a mismatch between two files, we also accepted the corresponding location in its related file, because that location is in executable code. It can therefore be credited only when the related file is in the PR.
 In manual adjudication, one team member read every unmatched finding within 10 lines of a missed bug against the bug's written root cause and credited or rejected it, crediting 11 and rejecting 4 for Qwen and crediting 31 for GLM.
 The parser also read findings written on one line but not as valid JSON and marked them as recovered.
 Of the five recovered findings (Qwen 3, GLM 2), four were the only finding for their bug in that review, adding one detection each for four different bugs, and one matched no bug.
@@ -256,7 +259,7 @@ A finding that matched no injected bug and no known issue, either a real defect 
 We did not score root-cause accuracy.
 
 \subsection{Statistical analysis}
-Qwen produced 386 scored reviews and GLM 396, at a total model cost of \$17.22.
+Qwen produced 386 scored reviews and GLM 396, at a total model cost of \$17.23.
 One Qwen review (B30 at 34 files) never finished, so that cell has two runs.
 The bug is our unit of analysis, since three runs of one bug are not three independent bugs.
 All tests are two-sided, and with three runs per condition we treat p-values as descriptive.
@@ -266,13 +269,10 @@ The comparison of pooled prompts with one agent was not planned, and we report i
 \paragraph{Starting conditions.}
 The analyses start from different conditions.
 RQ1a and RQ1b start from each bug's baseline PR, its buggy file plus its context file when it has one and otherwise the buggy file alone.
-We call it the baseline rather than the smallest PR because bugs with a context file also have a one-file PR.
 RQ1c starts from the buggy file alone for all 25 bugs, and RQ2 compares three conditions for the same bug, the buggy file alone, with its context file, and with its control file.
 
 \paragraph{Detection.}
 For RQ1a we compare each bug's baseline PR with all 34 files over the 22 core and extra bugs, using a sign test and a bootstrap interval over bugs.
-We also fit a logistic regression of detection on log tokens by generalized estimating equations (GEE), clustered by file, to both endpoints only.
-It summarizes how the odds of detection change each time the diff doubles.
 As robustness checks we repeat the comparison from the buggy file alone and without the five cross-file bugs of Table~\ref{tab:suite}.
 Trend tests across the six sizes of the 14-bug arms, a secondary check, use a within-bug conditional logistic regression of detection on log tokens.
 
@@ -285,6 +285,10 @@ A test paired by bug and seed, which treats a bug's three pairs as independent, 
 RQ2 has too few bugs for a test, so we report counts.
 For RQ3, the unit is the PR.
 We take the per-review difference in bugs detected over the 18 PRs the arms share, with a t-interval and a Wilcoxon signed-rank test.
+
+\paragraph{File position.}
+For each model we fit a logistic regression of detection on the bug file's relative position in the prompt, with a fixed effect for each bug, in the 14-bug prompt and agent reviews and in the 34-file single-bug reviews, and test position with a likelihood-ratio test.
+The bug fixed effects absorb differences between bugs, but repeated reviews of the same bug are otherwise treated as independent.
 
 \begin{table}[t]
 \centering
@@ -313,7 +317,6 @@ Automatic scoring only & 89.4\% to 70.8\% & 89.4\% to 66.7\%\\
 Detected in all three & 20/22 to 10/21 & 20/22 to 10/22\\
 Detected in one or two & 2/22 to 9/21 & 2/22 to 9/22\\
 Missed in all three & 0/22 to 2/21 & 0/22 to 3/22\\
-Fleiss $\kappa$ & 0.47 to 0.30 & 0.30 to 0.33\\
 \midrule
 \multicolumn{3}{@{}l}{\emph{RQ1c. False positives, 25 bugs, 1 to 34 files}}\\
 False positives per review & 0.33 to 0.62 & 0.35 to 0.51\\
@@ -330,27 +333,24 @@ Trend $p$, prompt and agent & 0.26, 0.048 & 0.033, 0.21\\
 
 \smallskip
 \begin{minipage}{\columnwidth}\footnotesize
-One Qwen review of B30 at 34 files did not finish. Detection uses the 65 completed reviews, and three-run consistency excludes B30 at that endpoint.
+One Qwen review of B30 at 34 files did not finish. Detection uses the 65 completed reviews, three-run consistency excludes B30 at that endpoint, and the false-positive tests use 74 Qwen pairs.
 \end{minipage}
 \end{table}
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_size_tokens}
-\caption{Detection by estimated code tokens (log scale). (a) For all 22 bugs, markers show the observed rates at baseline and 34 files, offset for visibility. Curves and shaded 95\% intervals show GEE fits clustered by file using only those endpoints. (b) Each model's curve follows its own subset selected from baseline and 34-file outcomes. Both subsets overstate the overall decline. Points show rates at median sizes across 33 Qwen or 36 GLM reviews. Bars in (a) and (b) show 95\% Wilson intervals. (c, d) Each point covers 14 bugs across three seeds. The horizontal range is narrower in these panels.}
+\caption{Detection as the pull request grows. (a) All 22 primary bugs at baseline (the buggy file plus its related file, when designated) and at 34 files, labeled with detections out of reviews. (b) The bugs also reviewed at 4, 8, and 16 files. These sizes were skipped for bugs detected in every review at both ends, so this panel overstates the average decline. Each point covers 33 Qwen or 36 GLM reviews. Bars in (a) and (b) are 95\% Wilson intervals. (c, d) Pull requests holding all 14 core bugs. Each point is the share of 42 bug instances detected, 14 bugs in three runs.}
 \label{fig:size}
 \end{figure*}
 
 \section{Results}
-\paragraph{Possible awareness of the evaluation.}
-We searched the models' reasoning for mentions of planted bugs, graders, or benchmarks. These appeared in 183 of 350 Qwen reviews (52\%) and 213 of 360 GLM reviews (59\%), including 20 and 24 of the 30 bug-free reviews per model, respectively. The search covered all scored reviews except the 36 per model that paired a buggy file with an unrelated control file.
 \subsection{RQ1. Effect of diff size on review quality}
 \paragraph{RQ1a. Bug detection.}
 Expanding the review lowered detection in both models (Table~\ref{tab:rq1}, Fig.~\ref{fig:size}a).
 Beyond the baseline PR the added files are unrelated to the bug, except for B03, whose second context file enters at four files.
 Over the 22 bugs, detection fell from 94\% (Qwen) and 95\% (GLM) at baseline, a median of 2.3k tokens, to 72\% and 71\% at 74k tokens.
 Detection fell for 10 of 22 bugs with Qwen and 12 of 22 with GLM and was unchanged for the rest, and the decline holds with automatic scoring only.
-The GEE gives $-0.36$ (95\% CI $-0.62$ to $-0.11$) and $-0.48$ ($-0.79$ to $-0.16$) log-odds per doubling of tokens, which predicts 94\% and 96\% at 2.5k tokens and 71\% in both models at 74k.
 
 The estimated decline depends on the choice of baseline.
 Starting from the buggy file alone, the decline is only 8.0 (Qwen) and 10.6 (GLM) points, because for cross-file bugs that comparison mixes the gain from seeing the related file with the cost of extra code.
@@ -361,32 +361,30 @@ Leaving out the five cross-file bugs of Table~\ref{tab:suite}, the decline from 
 
 
 Results at intermediate diff sizes do not establish whether detection declines gradually or drops at a threshold (Fig.~\ref{fig:size}b).
-For the bugs selected in step~2, Qwen detected 88\%, 88\%, 82\%, 64\%, and 45\% at median sizes of 2.6k, 11k, 19k, 40k, and 74k tokens, and GLM detected 92\%, 92\%, 94\%, 78\%, and 47\% at 2.3k, 11k, 16k, 37k, and 74k.
-We fit a within-bug conditional logistic regression to the 4-, 8-, and 16-file reviews of these bugs and compared log tokens with a step at 10k, 20k, or 30k tokens by log-likelihood.
+We fit a within-bug conditional logistic regression to the reviews of the bugs selected in step~2 and compared log tokens with a step at 10k, 20k, or 30k tokens by log-likelihood.
 Log tokens fit best in both models, but only by 2.6 (Qwen) and 1.5 (GLM), and GLM held at 92\% to 94\% through 16k tokens before falling, so these data cannot rule out a threshold.
-Figure~\ref{fig:perbug} shows each bug at every diff size at which it was evaluated. Outlines mark each bug's baseline PR.
+Figure~\ref{fig:perbug} shows each bug at every diff size at which it was evaluated.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.92\textwidth]{fig_per_bug}
-\caption{Detection frequency for individual bugs across diff sizes, one bug per PR. Each cell shows how many of three seeds detected the bug. Columns are the number of files, with the median tokens of that size below. The two-file column adds the context file and covers only the 9 bugs with one, so its median of 8.6k exceeds the 2.3k median of all baseline PRs, most of which hold the buggy file alone. Hatched cells were not run, because the two-file condition applies only to bugs with a context file and 4 to 16 files only to bugs selected in step~2. Outlined cells are each bug's baseline PR, the starting point in Table~\ref{tab:rq1}. Rows are sorted by the decline from the baseline PR to 74k tokens over both models. An asterisk marks bugs whose evidence is in another file. B30 at 34 files has two completed Qwen reviews.}
+\caption{Detection frequency for individual bugs across diff sizes, one bug per PR. The two-file column adds the context file and covers only the 9 bugs with one, so its median of 8.6k exceeds the 2.3k median of all baseline PRs, most of which hold the buggy file alone. Only bugs selected based on their endpoint results were evaluated at 4, 8, and 16 files (Section~\ref{sec:design}). Rows are grouped by bug type and, within each group, sorted by the decline from the baseline PR to 74k tokens over both models. An asterisk marks bugs whose evidence is in another file. The dagger marks B30 at 34 files, where two Qwen reviews completed and both detected the bug.}
 \label{fig:perbug}
 \end{figure*}
 
 \paragraph{RQ1b. Detection consistency.}
 Repeated reviews disagreed more often at 74k tokens, as bugs detected in some but not all three reviews rose from 9.1\% in both models to 42.9\% (Qwen) and 40.9\% (GLM) (Table~\ref{tab:rq1}).
-Of the bugs detected in all three baseline reviews, 8 of 19 for Qwen and 9 of 20 for GLM had mixed outcomes at 74k tokens, with B30 left out for Qwen because one of its reviews never finished.
+Of the bugs detected in all three baseline reviews, 8 of 19 for Qwen and 9 of 20 for GLM had mixed outcomes at 74k tokens.
 Agreement across runs can mask a decline in detection, since both models detected B23 in every baseline review and missed it in every review at 74k tokens.
-Agreement beyond chance (Fleiss $\kappa$) fell for Qwen but rose slightly for GLM, so the rise in mixed outcomes is the clearer measure.
 At both endpoints the seeds review the same files, and file order is reshuffled whenever a PR holds more than one file, including the two-file baselines, so this variation combines file order and model sampling.
 
 \paragraph{RQ1c. False positives.}
 Both models reported more false positives at 74k tokens than with the buggy file alone (median 1.7k tokens). Neither increase was significant in the per-bug analysis (Table~\ref{tab:rq1}).
 In the sensitivity analysis pairing reviews by bug and seed, the increase was significant for Qwen ($p = 0.017$) but not for GLM ($p = 0.15$).
-Excluding the unfinished B30 review left 74 Qwen pairs for both tests.
 Precision fell for both models.
 Precision is detections over detections plus distinct false-positive locations, pooled over the one-bug reviews of all 25 bugs, and unlisted real defects can depress it while a correct line with a wrong explanation can inflate it.
 Counts measure review workload, not errors per line.
+Bug-free PRs also drew false positives, 14 in 30 reviews for Qwen and 19 in 30 for GLM, and single bug-free files averaged 0.67 and 0.44 per review.
 
 \paragraph{Additional analyses.}
 With 14 bugs per PR, across the four model and review-mode combinations, we found no consistent direction of change from 37k to 74k tokens (Fig.~\ref{fig:size}c--d).
@@ -394,15 +392,15 @@ The two nominally significant trends went in opposite directions, upward for Qwe
 This experiment covered only one doubling of estimated code size, so the results provide limited evidence about trends over a wider range of diff sizes.
 At 74k tokens, Qwen detected 29 of 42 core-bug instances when each bug was alone and 22 of 42 when all 14 were together (sign test $p = 0.125$), and GLM detected 31 and 30, so whether the number of bugs per PR matters is undetermined.
 
-Table~\ref{tab:groups} compares detection by author-assigned severity and by bug type.
-Among severity groups, medium-severity bugs showed the largest decline for both models. Among bug types, missing steps showed the largest decline (40 percentage points for each model).
+Among severity groups, medium-severity bugs showed the largest decline for both models (Table~\ref{tab:groups}). Among bug types, missing steps showed the largest decline, at 40 percentage points for each model.
+For the three low-severity bugs, Qwen detected 0/9 with the buggy file alone and 3/9 at baseline, and GLM detected 4/9 and 5/9.
 At 74k tokens, detection rates did not differ significantly between high- and medium-severity bugs (Mann--Whitney $p = 0.18$ and $0.13$), a test of the endpoint rather than of the decline.
 The groups are small and overlap with defect type, and the scores cannot tell a bug the reviewer overlooked from one it chose not to report.
 
 \begin{table}[t]
 \centering
 \footnotesize
-\caption{Detection from baseline to 74k tokens by severity (25 bugs) and type (22 primary bugs). Changes are in percentage points (pp). The three low-severity baselines include the context file. Without it, Qwen detected 0/9 and GLM 4/9.}
+\caption{Detection from baseline to 74k tokens by severity (25 bugs) and type (22 primary bugs). Changes are in percentage points (pp). The three low-severity baselines include the context file.}
 \label{tab:groups}
 \setlength{\tabcolsep}{2.2pt}
 \begin{tabular}{@{}lrr@{\hspace{7pt}}rr@{}}
@@ -417,7 +415,7 @@ Medium, 14 & 38/42 $\to$ 26/41 & $-27.1$ & 39/42 $\to$ 26/42 & $-31.0$\\
 Low, 3 & 3/9 $\to$ 3/9 & 0.0 & 5/9 $\to$ 4/9 & $-11.1$\\
 \midrule
 Missing step, 5 & 15/15 $\to$ 9/15 & $-40.0$ & 15/15 $\to$ 9/15 & $-40.0$\\
-Condition, 6 & 18/18 $\to$ 18/18 & 0.0 & 18/18 $\to$ 15/18 & $-16.7$\\
+Wrong condition, 6 & 18/18 $\to$ 18/18 & 0.0 & 18/18 $\to$ 15/18 & $-16.7$\\
 Wrong value, 7 & 19/21 $\to$ 12/21 & $-33.3$ & 18/21 $\to$ 14/21 & $-19.0$\\
 Wrong order, 4 & 10/12 $\to$ 8/11 & $-10.6$ & 12/12 $\to$ 9/12 & $-25.0$\\
 \bottomrule
@@ -432,21 +430,21 @@ A related file improved detection for four of five bugs, while an unrelated file
 We use the five bugs whose expected behavior is documented in a single context file, B01, B22, B25, and B26 from Table~\ref{tab:suite} and the low-severity B33.
 This set differs from the five cross-file bugs of Table~\ref{tab:suite}, which include B03 instead of B33, because B03's evidence spans two context files.
 Across both models, detection rose from 7/30 with the buggy file alone to 29/30 with the related file and remained at 7/30 with the unrelated file.
+Every B22 detection with its related file was credited at the accepted location in that file. Without B22, detection rose from 7/24 to 24/24 with the related file and remained at 7/24 with the unrelated file.
 The related file could not improve B25, since both models already detected it in every review of its file alone.
 Given the small sample, we report descriptive counts without significance testing.
 The control files ranged from 45\% (B01) to 105\% (B22) of the related files' token counts, with B01 and B33 (75\%) the largest mismatches, and we cannot determine how these differences affected detection.
 B03 was detected in 1 of 3 reviews with one context file in both models, in 2 of 3 (Qwen) and 3 of 3 (GLM) at four files where both are present, and in none at 74k tokens.
-This comparison uses a different sample and intervention from RQ1, so we cannot compare the magnitudes of the two effects directly.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{fig_related_file}
-\caption{Detections in three reviews per condition for the five bugs with a single relevant context file. Across both models, the related file raised detections from 7/30 to 29/30. The unrelated file left the total at 7/30.}
+\caption{Detections in three reviews per condition for the five bugs with a single relevant context file.}
 \label{fig:related}
 \end{figure}
 
 \subsection{RQ3. Comparison of review modes}
-On the 18 PRs both arms share, neither model showed a clear detection advantage for the agent (Table~\ref{tab:modes}).
+Across the 18 PRs shared by both arms, neither model showed a clear detection advantage for the agent (Table~\ref{tab:modes}).
 Qwen's agent detected 0.61 more bugs per review and GLM's 1.17 fewer, and both intervals include zero.
 The agent cost three to four times as much per review as the full-PR prompt and took longer.
 
@@ -462,9 +460,7 @@ The agent cost three to four times as much per review as the full-PR prompt and 
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
 & Prompt & Agent & Prompt & Agent\\
 \midrule
-Mean bugs per review & 7.50 & 8.11 & 9.50 & 8.33\\
-Detection rate & 53.6\% & 57.9\% & 67.9\% & 59.5\%\\
-Detections out of 252 & 135 & 146 & 171 & 150\\
+Bugs detected per review, of 14 & 7.50 & 8.11 & 9.50 & 8.33\\
 Cost per review & \$0.027 & \$0.089 & \$0.025 & \$0.092\\
 Median duration, s & 207 & 418 & 157 & 228\\
 Mean peak context, 37k PR & 76k & 167k & 74k & 139k\\
@@ -485,31 +481,13 @@ Its mean peak context also stayed at 139k to 167k tokens whether the PR held 37k
 When the agent opened the buggy file, detection rates were higher for Qwen (63\% vs.\ 25\%) and GLM (69\% vs.\ 27\%), with within-bug $p=0.0015$ and $0.0003$, respectively. This association may reflect which files the agent already suspected.
 
 \paragraph{Exploratory cost comparison.}
-Pooling three prompt reviews detected more bugs on average than one agent review at slightly lower cost (Table~\ref{tab:cost}). At intermediate sizes, seeds can add different files, so the three reviews may cover different PRs.
-
-\begin{table}[!htbp]
-\centering\footnotesize
-\caption{Exploratory comparison across six diff sizes. Each entry gives the mean number of distinct bugs detected out of 14 and the mean cost in USD. Pooled reviews count a bug once if any of the three seeds detects it and sum all three costs before averaging.}
-\label{tab:cost}
-\setlength{\tabcolsep}{3pt}
-\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lrrrr@{}}
-\toprule
-& \multicolumn{2}{c}{Qwen3.8 Flash} & \multicolumn{2}{c}{GLM 5.3 Flash}\\
-\cmidrule(lr){2-3}\cmidrule(l){4-5}
-Strategy & Bugs & Cost & Bugs & Cost\\
-\midrule
-One prompt & 7.50 & \$0.027 & 9.50 & \$0.025\\
-One agent & 8.11 & \$0.089 & 8.33 & \$0.092\\
-Three prompts pooled & 11.3 & \$0.080 & 12.7 & \$0.074\\
-\bottomrule
-\end{tabular*}
-\end{table}
+At each size we counted a core bug once if any of the three seeds' full-PR prompt reviews detected it. Averaged over the six sizes, these three pooled reviews detected 11.3 (Qwen) and 12.7 (GLM) of 14 bugs for \$0.080 and \$0.074, against 8.1 and 8.3 for one agent review at \$0.089 and \$0.092. At intermediate sizes, seeds can add different files, so the three reviews may cover different PRs.
 
 Pooling may also increase the number of findings to check. We counted each false-positive location once per size and summed across sizes. Qwen produced 11 with prompts and none with the agent. GLM produced one and two, respectively. These counts pool three reviews per size for \emph{both} modes, so they do not estimate false positives at matched cost.
 
 \subsection{Exploratory analysis of file position}
 Because file order was reshuffled on every review, we could also test position.
-In 14-bug full-PR prompt reviews, Qwen detected bugs whose file came in the first fifth of the prompt more often than those in the last fifth (35 against 21 of 50, $p = 0.0039$), but GLM did not (36 against 32, $p = 0.41$).
+In 14-bug full-PR prompt reviews, Qwen detected a bug less often the later its file came in the prompt (likelihood-ratio $p = 0.0039$), detecting 35 of 50 bug instances in the first fifth of the prompt and 21 of 50 in the last fifth. GLM showed no such effect ($p = 0.41$, 36 against 32 of 50 bug instances).
 Neither model showed a clear position effect in the agent reviews or the 34-file single-bug reviews.
 In the agent arm, position is where the file sits in the diff, not the order in which the agent read files.
 With one of six position tests significant, we treat this as exploratory.
@@ -520,17 +498,16 @@ Both models detected fewer bugs as the diff grew, and the decline did not depend
 The full prompt contained the buggy lines and fit within both context windows, at about 102k prompt tokens by Qwen's count, so fitting the input in the window did not guarantee detection.
 Longer inputs may make relevant evidence harder to use, but length, file content, and file order changed together, and the experiment cannot separate them.
 We cannot say whether detection declines gradually or past a threshold, and human review effectiveness also falls for larger changes~\citep{baum2019associating}.
-If reviewers suspected a test more often at some diff sizes, they may have changed which findings they reported. We lack match rates by size and detection rates by match status, so we cannot tell whether this contributed to the decline.
 
 \paragraph{Context relevance and bug detection.}
 A related file raised detection for four of five bugs, while an unrelated file did not.
-Adding code can therefore help when it carries the evidence of the behavior a bug breaks.
+Adding code can therefore help when it carries evidence of the expected behavior.
 This comparison uses a different sample from the size comparison, so it does not say whether relevance matters more than volume.
 
 \paragraph{Review mode and cost.}
-Agent reviews cost about 3.3 (Qwen) and 3.7 (GLM) times as much as full-PR prompts, with no clear detection advantage.
+Agent reviews cost about 3.3 (Qwen) and 3.8 (GLM) times as much as full-PR prompts, with no clear detection advantage.
 The agent read files outside the PR, so its context did not track the PR's size, and its higher detection when it opened the bug's file may reflect prior suspicion rather than a cause.
-Pooling several cheaper prompt reviews detected more bugs at similar cost in our exploratory comparison, and for Qwen it also produced more false positives to triage.
+In our exploratory comparison, three pooled prompt reviews detected more bugs than one agent review at similar cost. With three reviews pooled in each mode, Qwen's prompt reviews also produced more distinct false positives to triage than its agent reviews.
 Arms~2 and~3 have fewer reviews (18 per mode and model) than arm~1, and we cannot isolate the contribution of tools, repository access, or multiple review turns.
 
 \subsection{Threats to validity}
@@ -539,15 +516,16 @@ Three seeds per condition yield wide confidence intervals.
 We selected intermediate cases using observed endpoint results, so our main comparison is the endpoint comparison covering all 22 bugs.
 Diff size is confounded with which files are added, since all three seeds end at the same 34 files.
 Manual adjudication of near misses reflects one rater, who could see the condition, and the results also hold with automatic scoring only.
-The models may have seen llm-gauze in training, although the injected bugs are new.
-A keyword match alone cannot establish that a model recognized the evaluation. Because the search omitted control-file reviews, we cannot compare possible test awareness across all three RQ2 conditions.
+Because both models are hosted services that providers can update after release, the repository's first-commit date lowers but does not remove the risk that the models saw the codebase in training.
+We searched the models' reasoning for mentions of planted bugs, graders, or benchmarks and found them in 183 of 350 Qwen reviews (52\%) and 213 of 360 GLM reviews (59\%), including 20 and 24 of the 30 bug-free reviews, with the 36 control-file reviews per model left out of the search.
+A keyword match alone cannot establish that a model recognized the evaluation, and we cannot tell whether such mentions varied with diff size or changed what the reviewers reported.
 
 
 
 
 \paragraph{Construct validity.}
 Injected bugs may differ from naturally occurring regressions.
-An LLM drafted the bugs, and eight are caught only by reproduction tests we wrote. The project records do not establish whether anyone independently checked the severity labels or when the labels became final. Different ratings could change both the severity comparisons and which bugs qualify for the primary sample.
+An LLM drafted the bugs, and eight are caught only by reproduction tests we wrote. Severity was rated by one author and one AI agent rather than by two people. Different ratings could change both the severity comparisons and which bugs qualify for the primary sample.
 Whole files are added rather than changed lines.
 The 14-bug PRs may have a higher defect density than typical PRs, although we did not measure defect density in real PRs.
 Our scoring procedure credits a correct location even when the explanation is wrong, and a correct explanation at another line counts only if manual adjudication credits it.
@@ -560,7 +538,7 @@ Functional defects are also only one part of what code review finds~\citep{manty
 
 \subsection{Implications}
 For teams using LLM reviewers, our results argue for keeping PRs small when a single critical change must be checked, and for including the files that define the changed contract in the review context.
-As an exploratory result, combining cheap full-PR prompt reviews across seeds may be worth considering over one agent review, keeping in mind that they added false positives for Qwen.
+As an exploratory result, three cheap full-PR prompt reviews may be worth considering over one agent review at similar cost. With three reviews pooled in each mode, the prompt reviews produced more false positives than the agent for Qwen.
 For researchers, diff size is better measured in tokens than in files, which vary widely in length.
 
 \section{Conclusion}
@@ -585,23 +563,21 @@ We studied one small repository instead of two, ran three reviews per condition 
 We also replaced workspace size with pull-request size as the independent variable, because an agentic reviewer chooses which files to read, and reviewing a broken workspace with omitted files would flag more bugs than we injected.
 
 The pilot then reshaped the design.
-With 14 bugs per PR, detection was flat between 14 and 34 files, and we suspected that a 14-file PR was already large enough for detection to have dropped.
+With 14 bugs per PR, detection showed no consistent trend between 14 and 34 files, and we suspected that a 14-file PR was already large enough for detection to have dropped.
 We therefore added a one-bug-per-PR arm that starts from a single file.
 Because the agentic reviewer's reading varied from review to review, we also added a full-PR prompt mode that puts every file in the prompt with no tools, so the files in the PR are exactly what the model sees.
-Some bugs proved too minor to be reported, and our difficulty labels did not predict detection, so we redesigned and expanded the bug suite.
+Some bugs proved too minor to be reported, and difficulty labels did not predict detection, so we redesigned and expanded the suite.
 
-Reviewed one at a time, bugs were detected 94--95\% of the time in the baseline PRs and 71--72\% at 74k tokens, although the experiment did not establish when the decline began.
-Consistency across seeds also fell with size.
-At 74k tokens, 9 of 21 bugs for Qwen and 9 of 22 for GLM were detected in some runs and missed in others, against 2 of 22 in the baseline PRs.
-Finally, we measured size in tokens rather than files, because PRs with the same number of files varied severalfold in token count.
+We also came to measure size in tokens rather than files, because PRs with the same number of files varied severalfold in token count.
 
 \section*{Reflection and Takeaways}
 Carrying out this project showed that the evaluation needed as much design care as the reviewer under study.
 In two of our first pilot runs, the agent accessed the answer key, and we discarded both runs after finding this in the tool-call logs, so access controls must be set and verified before any run rather than assumed.
+Over half of the reviews also mentioned planted bugs, graders, or benchmarks in their reasoning (52\% Qwen, 59\% GLM), so test awareness should be measured from the first run.
 
 Cost and token volume then constrained the design in several ways.
 All 34 files are about 74,000 estimated code tokens, and the full prompt about 102,000 prompt tokens by Qwen's count, and an agent review cost three to four times as much as a full-PR prompt review.
-These costs, combined with the number of reviews needed, led us to keep one small repository, llm-gauze, rather than a larger codebase, which limits how far our results generalize.
+These costs, combined with the number of reviews needed, led us to keep one small repository rather than a larger one, which limits how far our results generalize.
 We also found that defining bug difficulty in advance was unreliable.
 The ``easy'' and ``hard'' labels did not predict detection, so we replaced them with evidence scope, a property of the code that we could record before any run.
 
@@ -618,11 +594,11 @@ I contributed some of the writing for the poster and wrote a good portion of the
 I also researched background work on long-context code tasks, fault localization with injected bugs, and position effects in LLM and human code review, which we used to frame our research gap.
 
 \textbf{Shehsawar Ali.}
-I proposed the project, designed the experiments from start to finish, and created the balanced bug suite.
-I ran the review pilot and used the results to redesign the experiments into a three-arm design with a full-diff reviewer mode and single-bug PRs.
-I then ran all final experiments, 782 reviews across two models and three seeds, and extracted the findings from the results.
-I wrote the project proposal with my teammates and contributed to the midterm slides and presentation.
-I also used my teammates' input to redesign the final poster and presented it to others in the poster session.
+I proposed the project, designed the experiments, and developed the bug suite, evaluation harness, and scoring pipeline.
+I conducted the pilot and redesigned the study into three experimental arms based on its findings.
+I ran all final experiments, producing 782 scored reviews across both models, and extracted the findings for analysis.
+I co-wrote the proposal, contributed to the midterm presentation, and redesigned and presented the final poster.
+I substantially rewrote the final paper to incorporate additional findings and improve the prose throughout.
 
 \textbf{Charles Mo.}
 I researched bug taxonomies and fault localization and explanation metrics that could be relevant to our evaluation and bug injection methodologies.

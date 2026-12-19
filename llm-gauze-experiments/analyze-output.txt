@@ -138,3 +138,117 @@ Both models
 ======================================================================
 F4  the 14 core bugs alone at the low end: 77/84 (91.7%)
 F3  every arm-1 review under 2,500 tokens (22 bugs; no control files; no bug shown without its context files): 69/69 (100.0%)
+
+======================================================================
+P   Further numbers reported in the paper: Qwen3.8 Flash
+======================================================================
+
+P0  Scored reviews and cost
+  386 scored reviews, $8.50; arm 1 338 (with 18 bug-free and 36 control-file reviews), arm 2 24, arm 3 24 (each with 6 bug-free)
+
+P1  Sizes in estimated tokens
+  baseline PRs (22 bugs): median 2.3k; buggy file alone, all 25 bugs: median 1.7k, smallest 0.6k
+  bugs reviewed at 4, 8 and 16 files: baseline median 2.6k, 34 files 74.1k
+  arm 1 medians by files (22 bugs, no control files; 2 files means with the context file): 1 1.5k, 2 8.6k, 4 11.2k, 8 19.2k, 16 39.9k, 34 74.1k
+  the full 34-file prompt with instructions and line numbers, by the model's own count: median 102.0k prompt tokens over 74 reviews
+  14-bug pull requests, medians by files: 14 37.4k, 18 41.6k, 22 49.7k, 26 53.3k, 30 63.3k, 34 74.0k
+
+P2  F1 robustness
+  from the buggy file alone: 53/66 (80.3%) -> 47/65 (72.3%), change -8.0 points
+  without the five cross-file bugs (B01 B03 B22 B25 B26): 49/51 (96.1%) -> 37/50 (74.0%), change -22.1 points
+
+P3  Consistency over the three seeds (22 bugs; a bug with fewer than 3 reviews at an end is left out)
+  baseline: all 20/22 (90.9%), some 2/22 (9.1%), none 0/22 (0.0%)
+  34 files: all 10/21 (47.6%), some 9/21 (42.9%), none 2/21 (9.5%)
+  bug by bug, 21 bugs: all->all 10, all->none 1, all->some 8, some->none 1, some->some 1
+  all -> none: B23
+
+P4  False positives per review (distinct locations)
+  mean count 0.33 -> 0.62, change +0.29
+  1 -> 34 files, 74 bug-seed pairs over 25 bugs; Wilcoxon over the bugs' means across seeds p = 0.066
+  bug-free reviews: 14 false positives in 30 reviews; 1 files fulldiff: 12 in 18 (0.67 per review); 14 files agentic: 0 in 3 (0.00 per review); 14 files fulldiff: 0 in 3 (0.00 per review); 34 files agentic: 1 in 3 (0.33 per review); 34 files fulldiff: 1 in 3 (0.33 per review)
+
+P5  Related and unrelated files (arm 1, 2 files)
+  B01: control file 45% the size of the context file
+  B22: control file 105% the size of the context file
+  B25: control file 87% the size of the context file
+  B26: control file 93% the size of the context file
+  B33: control file 75% the size of the context file
+  B03: control file 101% the size of the context file
+  without B22 (B01 B25 B26 B33): alone 4/12 (33.3%) / + context 12/12 (100.0%) / + control 4/12 (33.3%)
+  B22 with its context file: detected in 3 reviews, 3 of them credited only at the accepted location in the context file (source/app/remediation/verdicts.py:67)
+
+P6  Severity and type, baseline PR -> 34 files (change in points)
+  high: 24/24 (100.0%) -> 21/24 (87.5%), -12.5
+  medium: 38/42 (90.5%) -> 26/41 (63.4%), -27.1
+  low: 3/9 (33.3%) -> 3/9 (33.3%), +0.0
+  missing-step: 15/15 (100.0%) -> 9/15 (60.0%), -40.0
+  condition: 18/18 (100.0%) -> 18/18 (100.0%), +0.0
+  value: 19/21 (90.5%) -> 12/21 (57.1%), -33.3
+  order: 10/12 (83.3%) -> 8/11 (72.7%), -10.6
+
+P7  Cost
+  per review: no tools $0.0265, agent $0.0887, agent / no tools 3.3x; three no-tools reviews $0.080
+  bugs detected per review, of 14: no tools 7.50, agent 8.11
+
+======================================================================
+P   Further numbers reported in the paper: GLM 5.3 Flash
+======================================================================
+
+P0  Scored reviews and cost
+  396 scored reviews, $8.72; arm 1 348 (with 18 bug-free and 36 control-file reviews), arm 2 24, arm 3 24 (each with 6 bug-free)
+
+P1  Sizes in estimated tokens
+  baseline PRs (22 bugs): median 2.3k; buggy file alone, all 25 bugs: median 1.7k, smallest 0.6k
+  bugs reviewed at 4, 8 and 16 files: baseline median 2.3k, 34 files 74.1k
+  arm 1 medians by files (22 bugs, no control files; 2 files means with the context file): 1 1.5k, 2 8.6k, 4 10.6k, 8 16.3k, 16 36.8k, 34 74.1k
+  the full 34-file prompt with instructions and line numbers, by the model's own count: median 86.4k prompt tokens over 75 reviews
+  14-bug pull requests, medians by files: 14 37.4k, 18 41.6k, 22 49.7k, 26 53.3k, 30 63.3k, 34 74.0k
+
+P2  F1 robustness
+  from the buggy file alone: 54/66 (81.8%) -> 47/66 (71.2%), change -10.6 points
+  without the five cross-file bugs (B01 B03 B22 B25 B26): 51/51 (100.0%) -> 40/51 (78.4%), change -21.6 points
+
+P3  Consistency over the three seeds (22 bugs; a bug with fewer than 3 reviews at an end is left out)
+  baseline: all 20/22 (90.9%), some 2/22 (9.1%), none 0/22 (0.0%)
+  34 files: all 10/22 (45.5%), some 9/22 (40.9%), none 3/22 (13.6%)
+  bug by bug, 22 bugs: all->all 10, all->none 1, all->some 9, some->none 2
+  all -> none: B23
+
+P4  False positives per review (distinct locations)
+  mean count 0.35 -> 0.51, change +0.16
+  1 -> 34 files, 75 bug-seed pairs over 25 bugs; Wilcoxon over the bugs' means across seeds p = 0.2
+  bug-free reviews: 19 false positives in 30 reviews; 1 files fulldiff: 8 in 18 (0.44 per review); 14 files agentic: 3 in 3 (1.00 per review); 14 files fulldiff: 2 in 3 (0.67 per review); 34 files agentic: 2 in 3 (0.67 per review); 34 files fulldiff: 4 in 3 (1.33 per review)
+
+P5  Related and unrelated files (arm 1, 2 files)
+  B01: control file 45% the size of the context file
+  B22: control file 105% the size of the context file
+  B25: control file 87% the size of the context file
+  B26: control file 93% the size of the context file
+  B33: control file 75% the size of the context file
+  B03: control file 101% the size of the context file
+  without B22 (B01 B25 B26 B33): alone 3/12 (25.0%) / + context 12/12 (100.0%) / + control 3/12 (25.0%)
+  B22 with its context file: detected in 2 reviews, 2 of them credited only at the accepted location in the context file (source/app/remediation/verdicts.py:67)
+
+P6  Severity and type, baseline PR -> 34 files (change in points)
+  high: 24/24 (100.0%) -> 21/24 (87.5%), -12.5
+  medium: 39/42 (92.9%) -> 26/42 (61.9%), -31.0
+  low: 5/9 (55.6%) -> 4/9 (44.4%), -11.1
+  missing-step: 15/15 (100.0%) -> 9/15 (60.0%), -40.0
+  condition: 18/18 (100.0%) -> 15/18 (83.3%), -16.7
+  value: 18/21 (85.7%) -> 14/21 (66.7%), -19.0
+  order: 12/12 (100.0%) -> 9/12 (75.0%), -25.0
+
+P7  Cost
+  per review: no tools $0.0246, agent $0.0923, agent / no tools 3.8x; three no-tools reviews $0.074
+  bugs detected per review, of 14: no tools 9.50, agent 8.33
+
+======================================================================
+P   Further numbers reported in the paper: both models
+======================================================================
+
+P0  782 scored reviews, total model cost $17.23
+
+P5  Related and unrelated files, both models (arm 1, 2 files)
+  five bugs: alone 7/30 (23.3%) / + context 29/30 (96.7%) / + control 7/30 (23.3%)
+  without B22: alone 7/24 (29.2%) / + context 24/24 (100.0%) / + control 7/24 (29.2%)
