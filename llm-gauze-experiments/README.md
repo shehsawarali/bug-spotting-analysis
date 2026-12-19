@@ -297,7 +297,7 @@ Two things are reported and not refused: one finding counted for two bugs, and t
 
 ### Manual scoring
 
-`findings.csv` lists every finding (`file`, `line`, `explanation`) with its review and the automatic result. Judge each one against the bugs' `root_cause` in `llm-gauze-bug-suite/bug_suite.json`: it counts if the explanation names the root cause, at any line; the right line for the wrong reason, or only a symptom, doesn't.
+`findings.csv` lists every finding (`file`, `line`, `explanation`) with its review and the automatic result. A finding written on one line in the prompt's format but not as valid JSON (unescaped double quotes in its explanation, or an explanation cut off at the end of the line) is still read, with its file and line as written, and marked `recovered` = 1. Placeholders such as `{"file": "x.py", "line": 3, ...}`, which reviewers draft in their reasoning, are not findings; they stay in `malformed_findings`. Judge each one against the bugs' `root_cause` in `llm-gauze-bug-suite/bug_suite.json`: it counts if the explanation names the root cause, at any line; the right line for the wrong reason, or only a symptom, doesn't.
 
 ### Review behaviour
 

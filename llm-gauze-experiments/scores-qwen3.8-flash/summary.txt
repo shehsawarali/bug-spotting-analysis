@@ -214,7 +214,7 @@ gauze_B29_N08                  8   1    1/1    1/1    1/1    no   1   1  -
 gauze_B29_N08                  8   1    1/1    1/1    1/1    no   0   0  -
 gauze_all_N14                 14   1   9/14   9/14  14/14    no   0   0  B01 B03 B21 B29 B32  (- | B01 B03 B21 B29 B32)
 gauze_all_N14                 14   1   8/14   8/14  14/14    no   0   0  B03 B08 B13 B21 B29 B32  (- | B03 B08 B13 B21 B29 B32)
-gauze_all_N14                 14   1   5/14   5/14  14/14    no   5   5  B01 B03 B08 B10 B13 B16 B21 B22 B28  (- | B01 B03 B08 B10 B13 B16 B21 B22 B28)
+gauze_all_N14                 14   1   6/14   6/14  14/14    no   6   6  B01 B03 B08 B10 B13 B21 B22 B28  (- | B01 B03 B08 B10 B13 B21 B22 B28)
 gauze_all_N14                 14   1   4/14   4/14  14/14   yes   0   0  B03 B08 B10 B13 B16 B17 B21 B22 B29 B32  (- | B03 B08 B10 B13 B16 B17 B21 B22 B29 B32)
 gauze_all_N14                 14   1   8/14   8/14  14/14   yes   0   0  B03 B08 B13 B16 B21 B32  (- | B03 B08 B13 B16 B21 B32)
 gauze_all_N14                 14   1  11/14  11/14  14/14   yes   0   0  B03 B16 B21  (- | B03 B16 B21)
@@ -251,7 +251,7 @@ gauze_B26_N16                 16   1    1/1    1/1    1/1    no   1   1  -
 gauze_B29_N16                 16   1    1/1    1/1    1/1    no   0   0  -
 gauze_B29_N16                 16   1    1/1    1/1    1/1    no   0   0  -
 gauze_B29_N16                 16   1    1/1    1/1    1/1    no   0   0  -
-gauze_all_N18                 18   1   9/14   9/14  14/14    no   0   0  B03 B10 B13 B21 B28  (- | B03 B10 B13 B21 B28)
+gauze_all_N18                 18   1  10/14  10/14  14/14    no   0   0  B03 B13 B21 B28  (- | B03 B13 B21 B28)
 gauze_all_N18                 18   1   7/14   7/14  14/14    no   0   0  B03 B08 B13 B17 B18 B22 B29  (- | B03 B08 B13 B17 B18 B22 B29)
 gauze_all_N18                 18   1   8/14   8/14  14/14    no   0   0  B03 B13 B18 B21 B22 B32  (- | B03 B13 B18 B21 B22 B32)
 gauze_all_N18                 18   1   7/14   7/14  14/14   yes   0   0  B03 B06 B08 B13 B16 B17 B21  (- | B03 B06 B08 B13 B16 B17 B21)
@@ -402,6 +402,7 @@ hand rulings applied (hand_rulings.json): 11 credited, 4 ruled a miss. The count
   miss   B15: results/shehsawarali-qwen3.8-flash-fulldiff-B15-n1_2_34-s637/gauze_B15_N02/r1.json
   miss   B08: results/shehsawarali-qwen3.8-flash-fulldiff-s637/gauze_all_N14/r1.json
   miss   B13: results/shehsawarali-qwen3.8-flash-fulldiff-s637/gauze_all_N14/r1.json
+  31 more ruling(s) are on reviews not scored in this call
 
 mean recall by N, with coverage [agentic, 14 bugs per pull request]:
       N  recall  tier 2 bugs shown  truncated  runs
@@ -504,8 +505,8 @@ per-bug detection rate by N (tier 1) [fulldiff, 1 bug per pull request, low-seve
 
 mean recall by N, with coverage [fulldiff, 14 bugs per pull request]:
       N  recall  tier 2 bugs shown  truncated  runs
-     14   0.524   0.524      1.000         0%  3
-     18   0.571   0.571      1.000         0%  3
+     14   0.548   0.548      1.000         0%  3
+     18   0.595   0.595      1.000         0%  3
      22   0.429   0.429      1.000         0%  3
      26   0.643   0.643      1.000         0%  3
      30   0.476   0.476      1.000         0%  3
@@ -517,9 +518,9 @@ per-bug detection rate by N (tier 1) [fulldiff, 14 bugs per pull request]:
   B03   0.00  0.00  0.67  0.00  0.00  0.00
   B06   1.00  1.00  0.67  1.00  1.00  1.00
   B08   0.33  0.67  0.67  0.67  0.33  0.33
-  B10   0.67  0.67  0.00  0.67  0.67  1.00
+  B10   0.67  1.00  0.00  0.67  0.67  1.00
   B13   0.33  0.00  0.00  0.00  0.00  0.33
-  B16   0.67  1.00  0.67  1.00  0.33  1.00
+  B16   1.00  1.00  0.67  1.00  0.33  1.00
   B17   1.00  0.67  0.67  1.00  0.33  0.67
   B18   1.00  0.33  0.33  0.67  0.33  0.33
   B21   0.00  0.33  0.00  0.33  0.00  0.00
