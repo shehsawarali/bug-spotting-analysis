@@ -22,7 +22,9 @@ so it does not select the reviews of an experiment built with CONTEXT_FIRST on:
 first_files does (context, control, or empty when the setting was off). The
 bug's group, type, evidence_scope, edit_kind and severity_proposed are copied from the
 suite.
---findings-csv writes every finding, one per row, for manual scoring.
+--findings-csv writes every finding, one per row, for manual scoring. Its recovered column is 1
+for a finding read from a one-line answer that was not valid JSON (unescaped quotes in the
+explanation, or an explanation cut off at the end of its line; see run_reviews.LINE_FINDING).
 
 A finding can describe a bug and still miss its lines: the reviewer names the line where
 the wrong value is used, a few lines below the one that sets it. Such a finding is scored
@@ -350,6 +352,7 @@ def main() -> int:
                 "known_of": known_of if hit is None else "",
                 "near_bug": near or "",
                 "hand_ruling": "",
+                "recovered": 1 if f.get("recovered") else 0,
             })
         # Rulings a person made on this review. A ruling is the last word on its bug here: a
         # miss takes a hit away, a credit gives one, whatever the script matched.
