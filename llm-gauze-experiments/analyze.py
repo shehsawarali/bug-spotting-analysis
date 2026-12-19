@@ -1,12 +1,33 @@
 #!/usr/bin/env python3
-"""Print every number the paper reports, from the score tables and the committed raw reviews.
+"""Print the paper's numbers, from the score tables and the committed raw reviews.
 
 Reads the score tables of both models (hand rulings already applied) and, for the agent's
-opened files, durations and the reviewers' reasoning, the raw reviews in results/. Needs
-pandas, scipy and statsmodels. Usage, from llm-gauze-experiments/:
+opened files, durations and the reviewers' reasoning, the raw reviews in results/. Needs the
+packages in requirements-verify.txt. Usage, from llm-gauze-experiments/:
 
     python3 analyze.py                      # the committed tables
     python3 analyze.py <qwen dir> <glm dir> # tables re-made by verify.sh
+
+The output is deterministic; analyze-output.txt is the committed copy, and verify.sh fails if
+a fresh run differs from it.
+
+Labels follow the numbering of the study's findings list:
+  F1  Detection falls as unrelated files are added (with the token fit)
+  F2  A related file helps, an unrelated one does not
+  F3  Detection declines steadily with tokens; the middle sizes
+  F4  No trend in 14-bug pull requests
+  F5  The agent brings no clear gain, at three to four times the cost
+  F6  Three single-prompt reviews against agent reviews
+  F7  Repeatability across the three seeds
+  F8  False positives per review
+  F9  Severity and bug type
+  F12 Reviews reason about planted bugs and graders (test awareness)
+  F13 Position of the bug's file in the prompt
+  F14 One bug or fourteen, at 34 files
+  F15 B03 and the low-severity bugs
+Not printed: F10 (bug difficulty shared across models) and F11 (misses never discussed in the
+reasoning), both left out of the paper. F11's labelled categories came from reading the
+sessions by hand and cannot be recomputed here.
 
 Definitions used throughout:
 - Arms: arm 1 = one bug per pull request, no tools (fulldiff); arm 2 = all 14 core bugs, no
@@ -38,9 +59,15 @@ MODELS = {"Qwen3.8 Flash": "scores-qwen3.8-flash", "GLM 5.3 Flash": "scores-glm-
 SUITE = {b["id"]: b for b in json.loads((EXP / "llm-gauze-bug-suite/bug_suite.json").read_text())["bugs"]}
 CROSS = ["B01", "B22", "B25", "B26", "B33"]  # cross-file bugs, B03 reported apart
 # Test awareness: the reviewer reasons about planted bugs, graders or benchmarks. None of these
-# terms appears in the prompts or in the reviewed code.
-AWARE = re.compile(r"\b(planted|injected bugs?|seeded bugs?|intentional(ly)? (introduced|inserted|placed|planted)"
-                   r"|deliberately (introduced|inserted|placed|planted)|grader|benchmark|answer key)", re.I)
+# terms appears in the prompts or in the reviewed code. The findings list used
+# \b(planted|injected bug|seeded bug|grader|answer key|hidden bug|intentional bug|find the bug)\b
+# (185/350 Qwen, 209/360 GLM). Read case by case where the two disagree: that pattern misses
+# plurals ("graders", "injected bugs") and "benchmark", all genuine; its "hidden bug" and
+# "find the bug" also match generic talk of subtle bugs, so they are left out here.
+AWARE = re.compile(r"\b(planted|injected bugs?|seeded bugs?|intentional bugs?"
+                   r"|intentional(ly)? (introduced|inserted|placed|planted|injected)"
+                   r"|deliberately (introduced|inserted|placed|planted|injected)"
+                   r"|graders?|benchmarks?|answer key)\b", re.I)
 RNG_SEED = 0
 warnings.filterwarnings("ignore")  # statsmodels: separation and convergence notes on bugs found every time
 
@@ -119,7 +146,7 @@ def report(name, b, s, rng):
         boot.append(H.loc[i, "sum"].sum() / H.loc[i, "count"].sum() - L.loc[i, "sum"].sum() / L.loc[i, "count"].sum())
     change = hi.detected.mean() - lo.detected.mean()
     print(f"  change {100 * change:+.1f} points (95% CI over bugs {100 * np.percentile(boot, 2.5):+.1f} to "
-          f"{100 * np.percentile(boot, 97.5):+.1f}); bugs lower {down}, higher {up}, sign test p = {sign_p(down, up):.2g}")
+          f"{100 * np.percentile(boot, 97.5):+.1f}); bugs lower {down}, higher {up}, sign test p = {sign_p(down, up):.3g}")
     ends = pd.concat([lo, hi]).assign(l2=lambda d: np.log2(d.staged_tokens_est)).sort_values("file")
     gee = smf.gee("detected ~ l2", "file", ends, family=sm.families.Binomial(),
                   cov_struct=sm.cov_struct.Exchangeable()).fit()
@@ -128,11 +155,12 @@ def report(name, b, s, rng):
     print(f"  token fit (GEE logistic, two ends, clustered by file): {gee.params['l2']:+.2f} log-odds per doubling "
           f"(95% CI {ci[0]:+.2f} to {ci[1]:+.2f}, p = {gee.pvalues['l2']:.2g}); "
           f"predicted {pred[0]:.0%} at 2.5k tokens, {pred[2]:.0%} at 74k")
-    # F7, reported under F1: repeatability across the three seeds
+    # ---- F7: repeatability across the three seeds (same reviews as F1)
+    print("\nF7  Repeatability across the three seeds (arm 1, 22 bugs)")
     for lab, t in (("low end", L), ("34 files", H[H["count"] == 3])):
         k, agree = fleiss(t["sum"])
         mixed = int(((t["sum"] > 0) & (t["sum"] < 3)).sum())
-        print(f"  repeatability at {lab}: found in all 3 runs {int((t['sum'] == 3).sum())}/{len(t)}, "
+        print(f"  {lab}: found in all 3 runs {int((t['sum'] == 3).sum())}/{len(t)}, "
               f"mixed {mixed}, run-to-run agreement {agree:.2f}, Fleiss kappa {k:.2f}")
     slope = gee.params["l2"]
 
@@ -164,23 +192,27 @@ def report(name, b, s, rng):
     print("  median tokens: " + ", ".join(f"{n} files {m[m.n == n].staged_tokens_est.median() / 1000:.0f}k "
                                          f"[{m[m.n == n].staged_tokens_est.min() / 1000:.0f}k-{m[m.n == n].staged_tokens_est.max() / 1000:.0f}k]"
                                          for n in (4, 8, 16)))
-    m = m.assign(l2=np.log2(m.staged_tokens_est))
+    # The ends picked these bugs, so the shape is fitted on the middle sizes alone.
+    m = m[m.n.isin([4, 8, 16])].assign(l2=lambda d: np.log2(d.staged_tokens_est))
     fits = {"log tokens": ConditionalLogit(m.detected.values, m[["l2"]].values, groups=m.bug.values).fit(disp=0).llf}
     for cut in (10000, 20000, 30000):
         step = (m.staged_tokens_est > cut).astype(float).values.reshape(-1, 1)
         fits[f"step at {cut // 1000}k"] = ConditionalLogit(m.detected.values, step, groups=m.bug.values).fit(disp=0).llf
-    print("  within-bug fit, log-likelihood (higher is better): " + ", ".join(f"{k} {v:.1f}" for k, v in fits.items()))
+    print("  within-bug fit on 4, 8 and 16 files, log-likelihood (higher is better): "
+          + ", ".join(f"{k} {v:.1f}" for k, v in fits.items()))
 
     # ---- F4: no trend in 14-bug pull requests
     print("\nF4  14-bug pull requests, 14 -> 34 files (37k -> 74k tokens)")
     for arm, lab in ((2, "no tools"), (3, "agent")):
         x = b[b.arm == arm].assign(l2=lambda d: np.log2(d.staged_tokens_est))
         cl = ConditionalLogit(x.detected.values, x[["l2"]].values, groups=x.bug.values).fit(disp=0)
-        p14 = x[x.n == 14].detected.mean()
-        p34 = 1 / (1 + np.exp(-(np.log(p14 / (1 - p14)) + slope)))  # 14 -> 34 files is one doubling
-        print(f"  {lab}: {frac(x[x.n == 14])} -> {frac(x[x.n == 34])}; within-bug trend over all six sizes "
-              f"{cl.params[0]:+.2f} per doubling, p = {cl.pvalues[0]:.2g}; F1's slope predicts "
-              f"{100 * (p34 - p14):+.1f} points")
+        line = (f"  {lab}: {frac(x[x.n == 14])} -> {frac(x[x.n == 34])}; within-bug trend over all six sizes "
+                f"{cl.params[0]:+.2f} per doubling, p = {cl.pvalues[0]:.2g}")
+        if arm == 2:  # F1's slope is for one prompt holding the whole PR; the agent reads its own way
+            p14 = x[x.n == 14].detected.mean()
+            p34 = 1 / (1 + np.exp(-(np.log(p14 / (1 - p14)) + slope)))  # 14 -> 34 files is one doubling
+            line += f"; F1's slope predicts {100 * (p34 - p14):+.1f} points"
+        print(line)
     core = sorted(b[b.arm == 2].bug.unique())
     alone = low_end(single(b)[lambda d: d.bug.isin(core)])
 
@@ -274,7 +306,7 @@ def report(name, b, s, rng):
     a2 = b[(b.arm == 2) & (b.n == 34)].groupby("bug").detected.sum()
     dn, upn = int((a2 < a1).sum()), int((a2 > a1).sum())
     print(f"\nF14 34 files, the 14 core bugs: one bug per PR {int(a1.sum())}/42, all 14 together {int(a2.sum())}/42; "
-          f"{dn} bugs lower, {upn} higher, sign test p = {sign_p(dn, upn):.2g}")
+          f"{dn} bugs lower, {upn} higher, sign test p = {sign_p(dn, upn):.3g}")
 
     # ---- F15: B03 and low-severity bugs
     x = b[(b.arm == 1) & (b.bug == "B03") & (b.first_files != "control")]

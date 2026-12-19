@@ -10,13 +10,14 @@ This is part of the project *LLM Bug Detection in a Growing Review Diff*. Why th
 
 ## Verifying the results
 
-A full rerun of the reviews needs a paid OpenCode Zen API key and many hours, and the reviewers are hosted models sampled at temperature 1.0 whose versions can't be pinned, so a rerun will not give exactly the same numbers. The closest practical check uses the committed raw reviews instead, with no API key and no model calls. From this folder, with Python 3.9+, pandas, scipy and statsmodels:
+A full rerun of the reviews needs a paid OpenCode Zen API key and many hours, and the reviewers are hosted models sampled at temperature 1.0 whose versions can't be pinned, so a rerun will not give exactly the same numbers. The closest practical check uses the committed raw reviews instead, with no API key and no model calls. From this folder, with Python 3.11+:
 
 ```bash
+pip install -r requirements-verify.txt
 ./verify.sh
 ```
 
-It re-scores every committed review of both models, checks that the score tables match the committed `scores-qwen3.8-flash/` and `scores-glm-5.3-flash/` byte for byte, then runs `analyze.py` on the re-made tables, which prints every number the paper reports, labelled by finding (F1 to F15), with the definitions in its docstring. It also reads the raw reviews in `results/` for the agent's opened files, durations and the reviewers' reasoning. `python3 analyze.py` alone prints them from the committed tables (about a minute). To rerun the reviews themselves, follow [Quick start](#quick-start) and [The three arms](#the-three-arms).
+It re-scores every committed review of both models and checks that the score tables and printed summaries match the committed `scores-qwen3.8-flash/` and `scores-glm-5.3-flash/` byte for byte. It then runs `analyze.py` on the re-made tables and checks its output against `analyze-output.txt`. `analyze.py` prints the paper's numbers, labelled with the findings list's numbers; the key and the definitions are in its docstring. F10 and F11 are not printed (both left out of the paper). It also reads the raw reviews in `results/` for the agent's opened files, durations and the reviewers' reasoning. `python3 analyze.py` alone prints the numbers from the committed tables (about a minute). The expected output was made with the versions in `requirements-verify.txt`; other versions can change a last digit, which `verify.sh` reports. To rerun the reviews themselves, follow [Quick start](#quick-start) and [The three arms](#the-three-arms).
 
 ## Quick start
 
@@ -358,8 +359,10 @@ If the folders come from more than one arm, `score` keeps them apart: mean recal
 | `hand_rulings.json` | Rulings a person made on findings listed for a check by hand. `./exp.sh score` applies them (see [Hand rulings](#hand-rulings)). | yes |
 | `scores-qwen3.8-flash/` | The score tables and printed summary of the Qwen3.8 Flash run, all three arms, with the hand rulings applied. Made with `./exp.sh score results/shehsawarali-qwen3.8-flash-* --out scores-qwen3.8-flash`. | yes |
 | `scores-glm-5.3-flash/` | The same for GLM 5.3 Flash. Made with `./exp.sh score results/shehsawarali-glm-5.3-flash-* --out scores-glm-5.3-flash`. | yes |
-| `analyze.py` | Prints every number the paper reports, from the two score folders and the raw reviews. | yes |
-| `verify.sh` | Re-scores the committed reviews, checks the tables match, and runs `analyze.py` (see [Verifying the results](#verifying-the-results)). | yes |
+| `analyze.py` | Prints the paper's numbers, from the two score folders and the raw reviews. | yes |
+| `analyze-output.txt` | What `analyze.py` prints from the committed tables; `verify.sh` checks a fresh run against it. | yes |
+| `requirements-verify.txt` | The Python packages `verify.sh` and `analyze.py` need, at the versions the expected output was made with. | yes |
+| `verify.sh` | Re-scores the committed reviews, checks the tables and summaries match, and checks `analyze.py`'s output against `analyze-output.txt` (see [Verifying the results](#verifying-the-results)). | yes |
 
 **The workspaces are not in this repository.** They're built in a folder next to it, `<parent of your repo>/llm-gauze-workspaces/run-<id>/pr-<id>/`; `./exp.sh where` shows which is which. For example, if your repository is `~/code/bug-spotting-analysis/`, they go in `~/code/llm-gauze-workspaces/`. That keeps them outside every git repository, which is part of keeping the answers hidden (see the next section), and makes them easy to find. Change the location with `WORKSPACES_ROOT`; `exp.sh` refuses any location inside a git repository.
 

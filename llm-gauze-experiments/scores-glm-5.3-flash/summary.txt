@@ -554,3 +554,4 @@ per-bug detection rate by N (tier 1) [fulldiff, 14 bugs per pull request]:
   B28   1.00  1.00  0.33  0.67  0.67  1.00
   B29   0.67  1.00  0.67  0.67  0.67  0.67
   B32   1.00  1.00  1.00  1.00  1.00  1.00
+
