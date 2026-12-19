@@ -138,15 +138,26 @@ FINDING_START = re.compile(r'\{\s*"(?:file|line|explanation)"')
 # strict=False accepts literal newlines and tabs inside strings, which reviewers write
 # into explanations (e.g. a quoted '<think>...\n</think>').
 LENIENT_JSON = json.JSONDecoder(strict=False)
+# A finding written in the prompt's one-line format whose explanation can't be decoded:
+# the reviewer put unescaped double quotes in it (`body.get("messages")`), or it stops at
+# the end of the line without its closing quote (text cut out of the reviewer's answer).
+# File and line are taken as written and the explanation is the rest of that line. It needs
+# a real explanation string, so placeholders such as {"file": "x.py", "line": 3, ...},
+# which reviewers draft in their reasoning, stay malformed.
+LINE_FINDING = re.compile(
+    r'\{\s*"file"\s*:\s*"(?P<file>[^"\n]+)"\s*,\s*"line"\s*:\s*(?P<line>\d+)\s*,\s*'
+    r'"explanation"\s*:\s*"(?P<explanation>[^\n]*)')
 
 
 def parse_final(text: str) -> tuple[list[dict], bool, int, list[str]]:
     """Return (findings, saw_DONE, count of non-conforming lines, malformed findings).
 
     Findings are JSON objects anywhere in the text, so one that spans several lines
-    still parses. Text that starts like a finding but can't be read as one is returned
-    in malformed (first 300 characters each), apart from ordinary prose, so a lost
-    finding is visible instead of only adding to the non-conforming count.
+    still parses. A one-line finding that isn't valid JSON but has a file, a line and an
+    explanation (LINE_FINDING) is recovered and marked "recovered": True. Text that starts
+    like a finding but can't be read as one is returned in malformed (first 300 characters
+    each), apart from ordinary prose, so a lost finding is visible instead of only adding
+    to the non-conforming count.
     """
     findings, malformed, spans = [], [], []
     pos = 0
@@ -154,6 +165,13 @@ def parse_final(text: str) -> tuple[list[dict], bool, int, list[str]]:
         try:
             obj, end = LENIENT_JSON.raw_decode(text, m.start())
         except json.JSONDecodeError:
+            if (r := LINE_FINDING.match(text, m.start())):
+                explanation = re.sub(r'"\s*\}\s*$', "", r["explanation"]).strip()
+                findings.append({"file": re.sub(r"^\./", "", r["file"]), "line": int(r["line"]),
+                                 "explanation": explanation, "recovered": True})
+                spans.append((m.start(), r.end()))
+                pos = r.end()
+                continue
             malformed.append(text[m.start():m.start() + 300])
             pos = m.end()
             continue
