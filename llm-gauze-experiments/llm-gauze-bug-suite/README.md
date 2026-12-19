@@ -138,7 +138,7 @@ To re-run all of it:
 
 ```bash
 # from llm-gauze-experiments/, after ./exp.sh setup, with Python 3.12 (llm-gauze's target)
-pip install -r llm-gauze-clean/requirements.lock -r llm-gauze-clean/requirements-dev.txt
+pip install -r llm-gauze-clean/requirements-dev.lock   # runtime packages and dev tools, with hashes
 python3 llm-gauze-bug-suite/validate.py llm-gauze-clean --jobs 4
 ```
 
