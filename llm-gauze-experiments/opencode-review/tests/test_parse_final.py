@@ -66,6 +66,17 @@ class RecoveredFindings(unittest.TestCase):
         self.assertTrue(done)
         self.assertEqual((junk, malformed), (0, []))
 
+    def test_two_findings_on_one_line(self):
+        text = ('{"file": "a.py", "line": 1, "explanation": "uses "x" here"} '
+                '{"file": "b.py", "line": 2, "explanation": "ok"}\nDONE')
+        findings, done, junk, malformed = parse_final(text)
+        self.assertEqual([(f["file"], f["line"]) for f in findings], [("a.py", 1), ("b.py", 2)])
+        self.assertEqual(findings[0]["explanation"], 'uses "x" here')
+        self.assertTrue(findings[0]["recovered"])
+        self.assertNotIn("recovered", findings[1])
+        self.assertTrue(done)
+        self.assertEqual((junk, malformed), (0, []))
+
     def test_placeholders_drafted_in_reasoning_stay_malformed(self):
         text = ('1. {"file": "a.py", "line": 3, ...}\n'
                 '2. {"file":"b.py","line":7,...} wrong key\nDONE')
