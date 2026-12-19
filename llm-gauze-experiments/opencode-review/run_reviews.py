@@ -143,10 +143,11 @@ LENIENT_JSON = json.JSONDecoder(strict=False)
 # the end of the line without its closing quote (text cut out of the reviewer's answer).
 # File and line are taken as written and the explanation is the rest of that line. It needs
 # a real explanation string, so placeholders such as {"file": "x.py", "line": 3, ...},
-# which reviewers draft in their reasoning, stay malformed.
+# which reviewers draft in their reasoning, stay malformed. The explanation also stops where
+# another finding starts on the same line ("} {"file": ...), and its closing "} is consumed.
 LINE_FINDING = re.compile(
     r'\{\s*"file"\s*:\s*"(?P<file>[^"\n]+)"\s*,\s*"line"\s*:\s*(?P<line>\d+)\s*,\s*'
-    r'"explanation"\s*:\s*"(?P<explanation>[^\n]*)')
+    r'"explanation"\s*:\s*"(?P<explanation>(?:(?!"\s*\}\s*\{\s*")[^\n])*)(?:"\s*\})?')
 
 
 def parse_final(text: str) -> tuple[list[dict], bool, int, list[str]]:
@@ -166,7 +167,7 @@ def parse_final(text: str) -> tuple[list[dict], bool, int, list[str]]:
             obj, end = LENIENT_JSON.raw_decode(text, m.start())
         except json.JSONDecodeError:
             if (r := LINE_FINDING.match(text, m.start())):
-                explanation = re.sub(r'"\s*\}\s*$', "", r["explanation"]).strip()
+                explanation = re.sub(r'"\s*\}\s*$', "", r["explanation"]).strip()  # closing "} at line end
                 findings.append({"file": re.sub(r"^\./", "", r["file"]), "line": int(r["line"]),
                                  "explanation": explanation, "recovered": True})
                 spans.append((m.start(), r.end()))

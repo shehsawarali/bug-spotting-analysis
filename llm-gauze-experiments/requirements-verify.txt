@@ -1,0 +1,8 @@
+# What verify.sh and analyze.py need, at the versions analyze-output.txt was made with.
+# Other versions can change the last digit of a fitted number, and verify.sh would report it.
+# Python 3.11+ (pandas 3 needs it); made on Python 3.13.
+numpy==2.5.3
+pandas==3.0.5
+patsy==1.0.3
+scipy==1.18.1
+statsmodels==0.15.0

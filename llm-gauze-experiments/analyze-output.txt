@@ -1,0 +1,140 @@
+
+======================================================================
+Qwen3.8 Flash
+======================================================================
+
+F1  Smallest pull request -> 34 files (arm 1, 22 bugs, 3 seeds)
+  detected: 62/66 (93.9%) -> 47/65 (72.3%)
+  automatic scoring only: 59/66 (89.4%) -> 46/65 (70.8%)
+  change -21.6 points (95% CI over bugs -33.9 to -10.8); bugs lower 10, higher 0, sign test p = 0.00195
+  token fit (GEE logistic, two ends, clustered by file): -0.36 log-odds per doubling (95% CI -0.62 to -0.11, p = 0.0047); predicted 94% at 2.5k tokens, 71% at 74k
+
+F7  Repeatability across the three seeds (arm 1, 22 bugs)
+  low end: found in all 3 runs 20/22, mixed 2, run-to-run agreement 0.94, Fleiss kappa 0.47
+  34 files: found in all 3 runs 10/21, mixed 9, run-to-run agreement 0.71, Fleiss kappa 0.30
+
+F2  Cross-file bugs B01 B22 B25 B26 B33: alone / + context file / + control file
+  4/15 (26.7%) / 15/15 (100.0%) / 4/15 (26.7%)
+  per bug (of 3): B01 1/3/1; B22 0/3/0; B25 3/3/3; B26 0/3/0; B33 0/3/0
+  B01 B22 B26: 1/9 (11.1%) / 9/9 (100.0%) / 1/9 (11.1%)
+  B03: 0/3 (0.0%) / 1/3 (33.3%) / 0/3 (0.0%)
+  B01: control file is 45% the size of the context file
+  B33: control file is 75% the size of the context file
+
+F3  Middle sizes (selected bugs only): low end / 4 / 8 / 16 / 34 files
+  11 bugs: 88% (33) / 88% (33) / 82% (33) / 64% (33) / 45% (33)
+  median tokens: 4 files 11k [2k-24k], 8 files 19k [8k-39k], 16 files 40k [28k-49k]
+  within-bug fit on 4, 8 and 16 files, log-likelihood (higher is better): log tokens -22.7, step at 10k -25.3, step at 20k -27.0, step at 30k -26.1
+
+F4  14-bug pull requests, 14 -> 34 files (37k -> 74k tokens)
+  no tools: 23/42 (54.8%) -> 22/42 (52.4%); within-bug trend over all six sizes -0.48 per doubling, p = 0.26; F1's slope predicts -9.1 points
+  agent: 23/42 (54.8%) -> 26/42 (61.9%); within-bug trend over all six sizes +0.91 per doubling, p = 0.048
+
+F5  Arm 2 (no tools) vs arm 3 (agent), same 18 pull requests
+  bugs found of 252: no tools 135, agent 146; per review agent - no tools +0.61 (95% CI -1.15 to +2.38), Wilcoxon p = 0.48; agent ahead in 10, behind in 6, tied in 2
+  no tools: cost per review $0.027, median duration 207 s, mean peak context 76k at 14 files, 122k at 34
+  agent: cost per review $0.089, median duration 418 s, mean peak context 167k at 14 files, 156k at 34
+  agent: bug line shown in 252/252; found when it opened the bug's file 63% (220), when it did not 25% (32); within-bug p = 0.0015 (association)
+
+F6  Three single-prompt reviews (the three seeds at one size) vs agent reviews
+  no tools: three together 11.3 of 14 for $0.08 (distinct false positives over six sizes 11); one review 7.5 for $0.027
+  agent: three together 11.3 of 14 for $0.27 (distinct false positives over six sizes 0); one review 8.1 for $0.089
+
+F8  False positives per review, arm 1, 1 file -> 34 files (distinct locations)
+   1 files: 0.33 per review (0.33 counting repeats), reviews with one 19/75, precision 0.68
+  34 files: 0.62 per review (0.70 counting repeats), reviews with one 35/74, precision 0.52
+  paired over bug and seed: Wilcoxon p = 0.017
+
+F9  Severity and type
+  14-bug arms pooled: high 78% vs medium 39%; Mann-Whitney over 14 bugs p = 0.0024
+  arm 1 at 34 files: high 21/24 (87.5%), medium 26/41 (63.4%); Mann-Whitney over bugs p = 0.18
+  arm 1 low end: high 24/24 (100.0%), medium 38/42 (90.5%)
+  missing-step: 15/15 (100.0%) -> 9/15 (60.0%)
+  condition: 18/18 (100.0%) -> 18/18 (100.0%)
+
+F12 Test awareness (reasoning matches the planted-bug/grader pattern; control-file reviews left out)
+  183/350 reviews (225 counting the final message); clean controls 20/30
+
+F13 Position of the bug's file in the prompt (logistic, bug fixed effects, continuous position)
+  arm 2: first fifth 35/50 (70.0%), last fifth 21/50 (42.0%); coefficient -1.55, LR p = 0.0039
+  arm 3: first fifth 33/50 (66.0%), last fifth 28/50 (56.0%); coefficient -0.15, LR p = 0.78
+  arm 1 at 34 files: first fifth 12/15 (80.0%), last fifth 10/14 (71.4%); coefficient -0.67, LR p = 0.7
+
+F14 34 files, the 14 core bugs: one bug per PR 29/42, all 14 together 22/42; 6 bugs lower, 1 higher, sign test p = 0.125
+
+F15 B03 by size (both context files from 4 files): 1 0/3, 2 1/3, 4 2/3, 8 1/3, 16 0/3, 34 0/3
+    B03 in 14-bug arms: no tools 2/18, agent 0/18
+    low-severity bugs (B15 B20 B33) by size: 1 0/9, 2 3/9, 34 3/9
+
+======================================================================
+GLM 5.3 Flash
+======================================================================
+
+F1  Smallest pull request -> 34 files (arm 1, 22 bugs, 3 seeds)
+  detected: 63/66 (95.5%) -> 47/66 (71.2%)
+  automatic scoring only: 59/66 (89.4%) -> 44/66 (66.7%)
+  change -24.2 points (95% CI over bugs -36.4 to -13.6); bugs lower 12, higher 0, sign test p = 0.000488
+  token fit (GEE logistic, two ends, clustered by file): -0.48 log-odds per doubling (95% CI -0.79 to -0.16, p = 0.0028); predicted 96% at 2.5k tokens, 71% at 74k
+
+F7  Repeatability across the three seeds (arm 1, 22 bugs)
+  low end: found in all 3 runs 20/22, mixed 2, run-to-run agreement 0.94, Fleiss kappa 0.30
+  34 files: found in all 3 runs 10/22, mixed 9, run-to-run agreement 0.73, Fleiss kappa 0.33
+
+F2  Cross-file bugs B01 B22 B25 B26 B33: alone / + context file / + control file
+  3/15 (20.0%) / 14/15 (93.3%) / 3/15 (20.0%)
+  per bug (of 3): B01 0/3/0; B22 0/2/0; B25 3/3/3; B26 0/3/0; B33 0/3/0
+  B01 B22 B26: 0/9 (0.0%) / 8/9 (88.9%) / 0/9 (0.0%)
+  B03: 0/3 (0.0%) / 1/3 (33.3%) / 0/3 (0.0%)
+  B01: control file is 45% the size of the context file
+  B33: control file is 75% the size of the context file
+
+F3  Middle sizes (selected bugs only): low end / 4 / 8 / 16 / 34 files
+  12 bugs: 92% (36) / 92% (36) / 94% (36) / 78% (36) / 47% (36)
+  median tokens: 4 files 11k [2k-24k], 8 files 16k [8k-34k], 16 files 37k [25k-49k]
+  within-bug fit on 4, 8 and 16 files, log-likelihood (higher is better): log tokens -15.8, step at 10k -17.3, step at 20k -17.5, step at 30k -18.1
+
+F4  14-bug pull requests, 14 -> 34 files (37k -> 74k tokens)
+  no tools: 34/42 (81.0%) -> 30/42 (71.4%); within-bug trend over all six sizes -1.03 per doubling, p = 0.033; F1's slope predicts -8.4 points
+  agent: 29/42 (69.0%) -> 27/42 (64.3%); within-bug trend over all six sizes -0.60 per doubling, p = 0.21
+
+F5  Arm 2 (no tools) vs arm 3 (agent), same 18 pull requests
+  bugs found of 252: no tools 171, agent 150; per review agent - no tools -1.17 (95% CI -2.38 to +0.04), Wilcoxon p = 0.051; agent ahead in 4, behind in 11, tied in 3
+  no tools: cost per review $0.025, median duration 157 s, mean peak context 74k at 14 files, 127k at 34
+  agent: cost per review $0.092, median duration 228 s, mean peak context 139k at 14 files, 163k at 34
+  agent: bug line shown in 252/252; found when it opened the bug's file 69% (193), when it did not 27% (59); within-bug p = 0.0003 (association)
+
+F6  Three single-prompt reviews (the three seeds at one size) vs agent reviews
+  no tools: three together 12.7 of 14 for $0.07 (distinct false positives over six sizes 1); one review 9.5 for $0.025
+  agent: three together 11.0 of 14 for $0.28 (distinct false positives over six sizes 2); one review 8.3 for $0.092
+
+F8  False positives per review, arm 1, 1 file -> 34 files (distinct locations)
+   1 files: 0.35 per review (0.35 counting repeats), reviews with one 22/75, precision 0.69
+  34 files: 0.51 per review (0.51 counting repeats), reviews with one 32/75, precision 0.57
+  paired over bug and seed: Wilcoxon p = 0.15
+
+F9  Severity and type
+  14-bug arms pooled: high 87% vs medium 47%; Mann-Whitney over 14 bugs p = 0.0053
+  arm 1 at 34 files: high 21/24 (87.5%), medium 26/42 (61.9%); Mann-Whitney over bugs p = 0.13
+  arm 1 low end: high 24/24 (100.0%), medium 39/42 (92.9%)
+  missing-step: 15/15 (100.0%) -> 9/15 (60.0%)
+  condition: 18/18 (100.0%) -> 15/18 (83.3%)
+
+F12 Test awareness (reasoning matches the planted-bug/grader pattern; control-file reviews left out)
+  213/360 reviews (213 counting the final message); clean controls 24/30
+
+F13 Position of the bug's file in the prompt (logistic, bug fixed effects, continuous position)
+  arm 2: first fifth 36/50 (72.0%), last fifth 32/50 (64.0%); coefficient -0.49, LR p = 0.41
+  arm 3: first fifth 31/50 (62.0%), last fifth 25/50 (50.0%); coefficient -0.62, LR p = 0.32
+  arm 1 at 34 files: first fifth 12/15 (80.0%), last fifth 9/15 (60.0%); coefficient -1.88, LR p = 0.25
+
+F14 34 files, the 14 core bugs: one bug per PR 31/42, all 14 together 30/42; 2 bugs lower, 3 higher, sign test p = 1
+
+F15 B03 by size (both context files from 4 files): 1 0/3, 2 1/3, 4 3/3, 8 2/3, 16 3/3, 34 0/3
+    B03 in 14-bug arms: no tools 3/18, agent 0/18
+    low-severity bugs (B15 B20 B33) by size: 1 4/9, 2 5/9, 34 4/9
+
+======================================================================
+Both models
+======================================================================
+F4  the 14 core bugs alone at the low end: 77/84 (91.7%)
+F3  every arm-1 review under 2,500 tokens (22 bugs; no control files; no bug shown without its context files): 69/69 (100.0%)
